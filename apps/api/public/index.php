@@ -16,6 +16,7 @@ require_once dirname(__DIR__) . '/src/Database.php';
 require_once dirname(__DIR__) . '/src/Controllers/BootstrapController.php';
 require_once dirname(__DIR__) . '/src/Controllers/ChecadasController.php';
 require_once dirname(__DIR__) . '/src/Controllers/RondinesController.php';
+require_once dirname(__DIR__) . '/src/Controllers/UniformesController.php';
 
 $uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
@@ -74,6 +75,18 @@ try {
     }
     if ($method === 'POST' && $route === '/rondines/recorridos/finalizar') {
         echo json_encode(\CepsSuite\Controllers\RondinesController::finalizar(), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'GET' && $route === '/uniformes/catalogo') {
+        echo json_encode(\CepsSuite\Controllers\UniformesController::catalogo(), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'POST' && $route === '/uniformes/movimientos') {
+        echo json_encode(\CepsSuite\Controllers\UniformesController::registrarMovimiento(), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'POST' && $route === '/uniformes/movimientos/autorizar') {
+        echo json_encode(\CepsSuite\Controllers\UniformesController::autorizarMovimiento(), JSON_UNESCAPED_UNICODE);
         exit;
     }
 
