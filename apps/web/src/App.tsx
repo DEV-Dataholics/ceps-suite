@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ShieldCheck, Clock, Route, Package } from 'lucide-react'
 import { ChecadorPanel } from './components/ChecadorPanel'
+import { RondinesPanel } from './components/RondinesPanel'
 
 interface HealthState {
   status: string
@@ -74,11 +75,10 @@ export default function App() {
             incidencias={catalogos.incidencias}
           />
         )}
-        {tab !== 'checador' && (
+        {tab === 'rondines' && <RondinesPanel />}
+        {tab === 'uniformes' && (
           <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 12, padding: 20 }}>
-            <h2 style={{ marginTop: 0, fontSize: 18 }}>
-              {tab === 'rondines' ? 'MOD-02: Control de Rondines y Checkpoints' : 'MOD-03: Almacén e Inventario de Uniformes'}
-            </h2>
+            <h2 style={{ marginTop: 0, fontSize: 18 }}>MOD-03: Almacén e Inventario de Uniformes</h2>
             <p style={{ color: 'var(--text-muted)', fontSize: 14 }}>Módulo en despliegue secuencial.</p>
           </div>
         )}

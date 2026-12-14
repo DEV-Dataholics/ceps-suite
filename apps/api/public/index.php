@@ -15,6 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 require_once dirname(__DIR__) . '/src/Database.php';
 require_once dirname(__DIR__) . '/src/Controllers/BootstrapController.php';
 require_once dirname(__DIR__) . '/src/Controllers/ChecadasController.php';
+require_once dirname(__DIR__) . '/src/Controllers/RondinesController.php';
 
 $uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
@@ -50,6 +51,30 @@ try {
     }
     if ($method === 'GET' && preg_match('#^/checadas/selfie/([^/]+)$#', $route, $m)) {
         \CepsSuite\Controllers\ChecadasController::servirSelfie($m[1]);
+    }
+    if ($method === 'GET' && $route === '/rondines/circuitos') {
+        echo json_encode(\CepsSuite\Controllers\RondinesController::circuitos(), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'POST' && $route === '/rondines/circuitos') {
+        echo json_encode(\CepsSuite\Controllers\RondinesController::crearCircuito(), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'GET' && $route === '/rondines/recorridos') {
+        echo json_encode(\CepsSuite\Controllers\RondinesController::recorridos(), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'POST' && $route === '/rondines/recorridos/iniciar') {
+        echo json_encode(\CepsSuite\Controllers\RondinesController::iniciar(), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'POST' && $route === '/rondines/recorridos/escanear') {
+        echo json_encode(\CepsSuite\Controllers\RondinesController::escanear(), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'POST' && $route === '/rondines/recorridos/finalizar') {
+        echo json_encode(\CepsSuite\Controllers\RondinesController::finalizar(), JSON_UNESCAPED_UNICODE);
+        exit;
     }
 
     http_response_code(404);
