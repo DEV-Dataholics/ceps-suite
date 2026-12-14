@@ -1,0 +1,548 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Edit2, FileSpreadsheet, Plus, Printer, QrCode, Search, Upload, Users, X } from 'lucide-react'
+import * as XLSX from 'xlsx'
+import QRCode from 'qrcode'
+import { apiFetch } from '../lib/api'
+
+interface PlantaOption {
+  id: number
+  codigo_planta: string
+  nombre: string
+  zona_nombre: string
+}
+
+interface PuestoOption {
+  id: number
+  codigo_sufijo: string
+  nombre: string
+}
+
+interface EmpleadoRow {
+  id: number
+  numero_empleado: string
+  folio_rh: string | null
+  nombre_completo: string
+  puesto_id: number | null
+  planta_base_id: number | null
+  qr_token: string
+  turno: 'MATUTINO' | 'NOCTURNO' | 'MIXTO'
+  estatus: 'Activo' | 'Suspendido' | 'Baja'
+  puesto_nombre: string | null
+  codigo_sufijo: string | null
+  planta_nombre: string | null
+}
+
+interface ImportPreviewRow {
+  numero_empleado: string
+  folio_rh: string
+  nombre_completo: string
+  punto_base: string
+  turno: string
+  puesto: string
+}
+
+interface Props {
+  plantas: PlantaOption[]
+  puestos: PuestoOption[]
+  onCatalogRefresh: () => void
+}
+
+export function PersonalPanel({ plantas, puestos, onCatalogRefresh }: Props) {
+  const [empleados, setEmpleados] = useState<EmpleadoRow[]>([])
+  const [loading, setLoading] = useState(true)
+  const [busqueda, setBusqueda] = useState('')
+  const [filtroEstatus, setFiltroEstatus] = useState<'TODOS' | 'Activo' | 'Suspendido' | 'Baja'>('TODOS')
+  const [err, setErr] = useState('')
+  const [msg, setMsg] = useState('')
+
+  // Form modal state (null = closed, 0 = new, >0 = edit id)
+  const [editId, setEditId] = useState<number | null>(null)
+  const [fNum, setFNum] = useState('')
+  const [fFolio, setFFolio] = useState('')
+  const [fNombre, setFNombre] = useState('')
+  const [fPlanta, setFPlanta] = useState<string>('')
+  const [fTurno, setFTurno] = useState<'MATUTINO' | 'NOCTURNO' | 'MIXTO'>('MATUTINO')
+  const [fPuesto, setFPuesto] = useState<string>('')
+  const [fEstatus, setFEstatus] = useState<'Activo' | 'Suspendido' | 'Baja'>('Activo')
+  const [saving, setSaving] = useState(false)
+
+  // Excel/CSV import preview
+  const fileRef = useRef<HTMLInputElement | null>(null)
+  const [importRows, setImportRows] = useState<ImportPreviewRow[]>([])
+  const [importing, setImporting] = useState(false)
+
+  // QR credential modal
+  const [qrEmp, setQrEmp] = useState<EmpleadoRow | null>(null)
+  const [qrDataUrl, setQrDataUrl] = useState('')
+
+  const cargar = async () => {
+    setLoading(true)
+    setErr('')
+    try {
+      const r = await apiFetch('/api/v1/empleados')
+      const d = await r.json()
+      if (!r.ok || d.status !== 'ok') throw new Error(d.message || 'Error cargando padrón')
+      setEmpleados(d.data || [])
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Error cargando padrón')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void cargar()
+  }, [])
+
+  useEffect(() => {
+    if (!qrEmp) {
+      setQrDataUrl('')
+      return
+    }
+    QRCode.toDataURL(qrEmp.qr_token, { width: 260, margin: 2 })
+      .then((url) => setQrDataUrl(url))
+      .catch(() => setQrDataUrl(''))
+  }, [qrEmp])
+
+  const filtrados = useMemo(() => {
+    const q = busqueda.trim().toLowerCase()
+    return empleados.filter((e) => {
+      if (filtroEstatus !== 'TODOS' && e.estatus !== filtroEstatus) return false
+      if (!q) return true
+      const hay = `${e.nombre_completo} ${e.numero_empleado} ${e.folio_rh || ''} ${e.planta_nombre || ''} ${e.estatus}`.toLowerCase()
+      return hay.includes(q)
+    })
+  }, [empleados, busqueda, filtroEstatus])
+
+  const openNew = () => {
+    setEditId(0)
+    setFNum('')
+    setFFolio('')
+    setFNombre('')
+    setFPlanta(plantas[0] ? String(plantas[0].id) : '')
+    setFTurno('MATUTINO')
+    setFPuesto(puestos[0] ? String(puestos[0].id) : '')
+    setFEstatus('Activo')
+  }
+
+  const openEdit = (e: EmpleadoRow) => {
+    setEditId(e.id)
+    setFNum(e.numero_empleado)
+    setFFolio(e.folio_rh || '')
+    setFNombre(e.nombre_completo)
+    setFPlanta(e.planta_base_id ? String(e.planta_base_id) : '')
+    setFTurno(e.turno || 'MATUTINO')
+    setFPuesto(e.puesto_id ? String(e.puesto_id) : '')
+    setFEstatus(e.estatus || 'Activo')
+  }
+
+  const guardarEmpleado = async (ev: React.FormEvent) => {
+    ev.preventDefault()
+    setErr('')
+    setMsg('')
+    setSaving(true)
+    try {
+      const payload = {
+        numero_empleado: fNum.trim(),
+        folio_rh: fFolio.trim(),
+        nombre_completo: fNombre.trim(),
+        planta_base_id: fPlanta ? Number(fPlanta) : null,
+        puesto_id: fPuesto ? Number(fPuesto) : null,
+        turno: fTurno,
+        estatus: fEstatus,
+      }
+      const r = await apiFetch(editId === 0 ? '/api/v1/empleados' : `/api/v1/empleados/${editId}`, {
+        method: editId === 0 ? 'POST' : 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const d = await r.json()
+      if (!r.ok || d.status !== 'ok') throw new Error(d.message || 'No se pudo guardar')
+      setMsg(editId === 0 ? 'Guardia registrado con credencial QR.' : 'Datos del guardia actualizados.')
+      setEditId(null)
+      await cargar()
+      onCatalogRefresh()
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Error guardando empleado')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleExcelFile = async (file: File | undefined) => {
+    if (!file) return
+    setErr('')
+    setMsg('')
+    try {
+      const buf = await file.arrayBuffer()
+      const wb = XLSX.read(buf, { type: 'array' })
+      const sheet = wb.Sheets[wb.SheetNames[0]]
+      const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: '' })
+
+      const pick = (row: Record<string, unknown>, keys: string[]): string => {
+        for (const k of Object.keys(row)) {
+          const nk = k.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim()
+          if (keys.some((target) => nk === target || nk.includes(target))) {
+            const v = String(row[k] ?? '').trim()
+            if (v !== '') return v
+          }
+        }
+        return ''
+      }
+
+      const parsed: ImportPreviewRow[] = []
+      for (const r of rawRows) {
+        const nombre = pick(r, ['nombre de empleado', 'nombre_completo', 'nombre'])
+        const num = pick(r, ['no. empleado', 'numero_empleado', 'no.', 'num'])
+        const folio = pick(r, ['folio rh', 'folio_rh', 'folio'])
+        const pb = pick(r, ['punto base', 'planta', 'punto'])
+        const turno = pick(r, ['turno']) || 'MATUTINO'
+        const puesto = pick(r, ['puesto', 'cargo']) || 'Oficial'
+        if (nombre && (num || folio)) {
+          parsed.push({
+            numero_empleado: num,
+            folio_rh: folio,
+            nombre_completo: nombre,
+            punto_base: pb || 'OTROS',
+            turno,
+            puesto,
+          })
+        }
+      }
+      if (parsed.length === 0) {
+        throw new Error('No se detectaron filas válidas. Verifique las columnas No. Empleado, Nombre de Empleado, Punto Base, Turno y Puesto.')
+      }
+      setImportRows(parsed)
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Error leyendo archivo Excel/CSV')
+    } finally {
+      if (fileRef.current) fileRef.current.value = ''
+    }
+  }
+
+  const confirmarImportacion = async () => {
+    if (importRows.length === 0) return
+    setImporting(true)
+    setErr('')
+    setMsg('')
+    try {
+      const r = await apiFetch('/api/v1/empleados/importar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rows: importRows }),
+      })
+      const d = await r.json()
+      if (!r.ok || d.status !== 'ok') throw new Error(d.message || 'Error importando padrón')
+      setMsg(`Importación completada: ${d.inserted} nuevos y ${d.updated} actualizados sin duplicados.`)
+      setImportRows([])
+      await cargar()
+      onCatalogRefresh()
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Error importando padrón')
+    } finally {
+      setImporting(false)
+    }
+  }
+
+  const imprimirCredencial = () => {
+    if (!qrEmp || !qrDataUrl) return
+    const w = window.open('', '_blank', 'width=420,height=520')
+    if (!w) return
+    w.document.write(`
+      <html><head><title>Credencial ${qrEmp.numero_empleado}</title></head>
+      <body style="font-family:Arial,sans-serif;text-align:center;padding:24px;">
+        <h2 style="margin:0 0 4px;">CEPS SUITE</h2>
+        <p style="margin:0 0 16px;color:#475569;font-size:12px;">Credencial de Asistencia QR</p>
+        <img src="${qrDataUrl}" style="width:220px;height:220px;border:1px solid #cbd5e1;border-radius:12px;" />
+        <h3 style="margin:14px 0 4px;">${qrEmp.nombre_completo}</h3>
+        <p style="margin:0;font-size:13px;"><strong>No.:</strong> ${qrEmp.numero_empleado} · <strong>Turno:</strong> ${qrEmp.turno}</p>
+        <p style="margin:4px 0;font-size:12px;color:#334155;"><strong>Punto Base:</strong> ${qrEmp.planta_nombre || 'OTROS'}</p>
+        <p style="margin:8px 0 0;font-family:monospace;font-size:11px;color:#64748b;">${qrEmp.qr_token}</p>
+        <script>window.onload=function(){window.print();}</script>
+      </body></html>
+    `)
+    w.document.close()
+  }
+
+  return (
+    <div className="space-y-5">
+      <section className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 sm:p-6 shadow-xl">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+          <div className="flex items-center gap-2.5">
+            <Users className="w-5 h-5 text-sky-400" />
+            <div>
+              <span className="text-[11px] font-mono uppercase tracking-widest text-sky-400">[DDL-00] Recursos Humanos y Operación</span>
+              <h2 className="text-lg sm:text-xl font-extrabold text-white">Padrón de Personal ({empleados.length})</h2>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              className="hidden"
+              onChange={(e) => void handleExcelFile(e.target.files?.[0])}
+            />
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 text-xs font-bold transition"
+            >
+              <FileSpreadsheet className="w-4 h-4" /> Importar Padrón Excel / CSV
+            </button>
+            <button
+              type="button"
+              onClick={openNew}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold transition"
+            >
+              <Plus className="w-4 h-4" /> Alta Guardia
+            </button>
+          </div>
+        </div>
+
+        {err && <div className="mb-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs font-semibold text-rose-300">{err}</div>}
+        {msg && <div className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs font-semibold text-emerald-300">{msg}</div>}
+
+        {/* Search & Status Filter */}
+        <div className="flex flex-col sm:flex-row gap-3 mb-4">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Buscar por nombre, No. Empleado, Folio RH o Punto Base..."
+              className="w-full rounded-xl border border-white/10 bg-slate-950/70 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500"
+            />
+          </div>
+          <div className="flex gap-1.5 flex-wrap">
+            {(['TODOS', 'Activo', 'Suspendido', 'Baja'] as const).map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setFiltroEstatus(st)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                  filtroEstatus === st
+                    ? 'bg-sky-500/20 border-sky-400 text-sky-300'
+                    : 'bg-slate-950/50 border-white/10 text-slate-400 hover:text-white'
+                }`}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Excel Import Preview Box */}
+        {importRows.length > 0 && (
+          <div className="mb-5 rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-bold text-emerald-300">
+                Vista previa lista para importar: {importRows.length} guardias detectados
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setImportRows([])}
+                  className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={importing}
+                  onClick={() => void confirmarImportacion()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-bold"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  {importing ? 'Importando...' : `Confirmar Importación (${importRows.length})`}
+                </button>
+              </div>
+            </div>
+            <div className="max-h-48 overflow-y-auto text-[11px]">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-white/10 text-slate-400">
+                    <th className="py-1.5 px-2">No. / Folio</th>
+                    <th className="py-1.5 px-2">Nombre</th>
+                    <th className="py-1.5 px-2">Punto Base</th>
+                    <th className="py-1.5 px-2">Turno</th>
+                    <th className="py-1.5 px-2">Puesto</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {importRows.slice(0, 50).map((r, i) => (
+                    <tr key={i} className="border-b border-white/5 text-slate-200">
+                      <td className="py-1 px-2 font-mono">{r.numero_empleado || r.folio_rh}</td>
+                      <td className="py-1 px-2">{r.nombre_completo}</td>
+                      <td className="py-1 px-2">{r.punto_base}</td>
+                      <td className="py-1 px-2">{r.turno}</td>
+                      <td className="py-1 px-2">{r.puesto}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {loading ? (
+          <div className="py-8 text-center text-xs text-slate-400">Cargando padrón de personal...</div>
+        ) : filtrados.length === 0 ? (
+          <div className="py-8 text-center text-xs text-slate-400">
+            No hay guardias registrados que coincidan con el filtro. Use "Alta Guardia" o "Importar Padrón Excel / CSV".
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-white/10 text-slate-400">
+                  <th className="py-2.5 px-3">No. Empleado / Folio</th>
+                  <th className="py-2.5 px-3">Nombre Completo</th>
+                  <th className="py-2.5 px-3">Punto Base</th>
+                  <th className="py-2.5 px-3">Turno / Puesto</th>
+                  <th className="py-2.5 px-3">Estatus</th>
+                  <th className="py-2.5 px-3">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtrados.map((e) => (
+                  <tr key={e.id} className="border-b border-white/5 hover:bg-white/[0.02]">
+                    <td className="py-2.5 px-3 font-mono font-bold text-sky-300">
+                      {e.numero_empleado}
+                      {e.folio_rh && <div className="text-[10px] text-slate-400">RH: {e.folio_rh}</div>}
+                    </td>
+                    <td className="py-2.5 px-3 text-white font-semibold">{e.nombre_completo}</td>
+                    <td className="py-2.5 px-3 text-slate-300">{e.planta_nombre || 'OTROS'}</td>
+                    <td className="py-2.5 px-3 text-slate-300">
+                      {e.turno} · {e.puesto_nombre || 'Oficial'} {e.codigo_sufijo ? `(${e.codigo_sufijo})` : ''}
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                        e.estatus === 'Activo'
+                          ? 'bg-emerald-500/15 text-emerald-300'
+                          : e.estatus === 'Suspendido'
+                          ? 'bg-amber-500/15 text-amber-300'
+                          : 'bg-rose-500/15 text-rose-300'
+                      }`}>
+                        {e.estatus}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openEdit(e)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-white/15 text-slate-200 hover:bg-white/10 text-[11px] font-bold"
+                        >
+                          <Edit2 className="w-3 h-3" /> Editar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setQrEmp(e)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-sky-500/30 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20 text-[11px] font-bold"
+                        >
+                          <QrCode className="w-3 h-3" /> Credencial QR
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* Create / Edit Modal */}
+      {editId !== null && (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+          <form onSubmit={(ev) => void guardarEmpleado(ev)} className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#0B1120] p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-extrabold text-white">{editId === 0 ? 'Alta de Guardia' : 'Editar Guardia'}</h3>
+              <button type="button" onClick={() => setEditId(null)} className="text-slate-400 hover:text-white"><X className="w-5 h-5" /></button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-400 mb-1">No. Empleado</label>
+                <input type="text" value={fNum} onChange={(e) => setFNum(e.target.value)} placeholder="Ej. 10452" className="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white" />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-400 mb-1">Folio RH (Recién ingreso)</label>
+                <input type="text" value={fFolio} onChange={(e) => setFFolio(e.target.value)} placeholder="Opcional" className="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-bold text-slate-400 mb-1">Nombre Completo *</label>
+                <input type="text" required value={fNombre} onChange={(e) => setFNombre(e.target.value)} className="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-bold text-slate-400 mb-1">Punto Base</label>
+                <select value={fPlanta} onChange={(e) => setFPlanta(e.target.value)} className="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white">
+                  {plantas.map((p) => (
+                    <option key={p.id} value={p.id}>{p.zona_nombre} · {p.nombre}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-400 mb-1">Turno</label>
+                <select value={fTurno} onChange={(e) => setFTurno(e.target.value as 'MATUTINO' | 'NOCTURNO' | 'MIXTO')} className="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white">
+                  <option value="MATUTINO">MATUTINO</option>
+                  <option value="NOCTURNO">NOCTURNO</option>
+                  <option value="MIXTO">MIXTO</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-400 mb-1">Puesto</label>
+                <select value={fPuesto} onChange={(e) => setFPuesto(e.target.value)} className="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white">
+                  {puestos.map((p) => (
+                    <option key={p.id} value={p.id}>{p.nombre} {p.codigo_sufijo ? `(${p.codigo_sufijo})` : ''}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-bold text-slate-400 mb-1">Estatus</label>
+                <select value={fEstatus} onChange={(e) => setFEstatus(e.target.value as 'Activo' | 'Suspendido' | 'Baja')} className="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white">
+                  <option value="Activo">Activo</option>
+                  <option value="Suspendido">Suspendido</option>
+                  <option value="Baja">Baja</option>
+                </select>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setEditId(null)} className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">Cancelar</button>
+              <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold">
+                {saving ? 'Guardando...' : 'Guardar'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* QR Credential Modal */}
+      {qrEmp && (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+          <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#0B1120] p-6 text-center space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-sky-400 uppercase tracking-wider">Credencial QR</span>
+              <button type="button" onClick={() => setQrEmp(null)} className="text-slate-400 hover:text-white"><X className="w-5 h-5" /></button>
+            </div>
+            {qrDataUrl && <img src={qrDataUrl} alt={qrEmp.qr_token} className="w-52 h-52 mx-auto rounded-xl border border-white/15 bg-white p-2" />}
+            <div>
+              <div className="text-base font-extrabold text-white">{qrEmp.nombre_completo}</div>
+              <div className="text-xs text-slate-300 mt-0.5">No.: {qrEmp.numero_empleado} · {qrEmp.turno}</div>
+              <div className="text-xs text-slate-400">{qrEmp.planta_nombre || 'OTROS'}</div>
+              <div className="text-[11px] font-mono text-sky-400 mt-1">{qrEmp.qr_token}</div>
+            </div>
+            <button
+              type="button"
+              onClick={imprimirCredencial}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-sky-500 hover:bg-sky-400 px-4 py-2.5 text-xs font-bold text-white"
+            >
+              <Printer className="w-4 h-4" /> Imprimir Credencial QR
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

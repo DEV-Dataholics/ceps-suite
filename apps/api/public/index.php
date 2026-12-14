@@ -16,6 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 require_once dirname(__DIR__) . '/src/Database.php';
 require_once dirname(__DIR__) . '/src/Controllers/AuthController.php';
+require_once dirname(__DIR__) . '/src/Controllers/EmpleadosController.php';
 require_once dirname(__DIR__) . '/src/Controllers/BootstrapController.php';
 require_once dirname(__DIR__) . '/src/Controllers/ChecadasController.php';
 require_once dirname(__DIR__) . '/src/Controllers/RondinesController.php';
@@ -73,6 +74,23 @@ try {
     }
     if ($method === 'PATCH' && preg_match('#^/usuarios/(\d+)$#', $route, $m)) {
         echo json_encode(\CepsSuite\Controllers\AuthController::updateUsuario($actor, (int) $m[1]), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    if ($method === 'GET' && $route === '/empleados') {
+        echo json_encode(\CepsSuite\Controllers\EmpleadosController::index($actor), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'POST' && $route === '/empleados') {
+        echo json_encode(\CepsSuite\Controllers\EmpleadosController::create($actor), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'POST' && $route === '/empleados/importar') {
+        echo json_encode(\CepsSuite\Controllers\EmpleadosController::importar($actor), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'PATCH' && preg_match('#^/empleados/(\d+)$#', $route, $m)) {
+        echo json_encode(\CepsSuite\Controllers\EmpleadosController::update($actor, (int) $m[1]), JSON_UNESCAPED_UNICODE);
         exit;
     }
 

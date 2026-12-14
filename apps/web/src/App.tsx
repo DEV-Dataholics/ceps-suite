@@ -1,26 +1,44 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { ShieldCheck, Clock, Route, Users, LogOut } from 'lucide-react'
+import { ShieldCheck, Clock, Route, Users, LogOut, IdCard } from 'lucide-react'
 import { apiFetch, getAuthToken, setAuthToken, setOnUnauthorized, type AuthUser } from './lib/api'
 import { LoginView } from './components/LoginView'
 
 const ChecadorPanel = lazy(() => import('./components/ChecadorPanel').then((m) => ({ default: m.ChecadorPanel })))
 const RondinesPanel = lazy(() => import('./components/RondinesPanel').then((m) => ({ default: m.RondinesPanel })))
+const PersonalPanel = lazy(() => import('./components/PersonalPanel').then((m) => ({ default: m.PersonalPanel })))
 const UsuariosPanel = lazy(() => import('./components/UsuariosPanel').then((m) => ({ default: m.UsuariosPanel })))
 
 interface CatalogosState {
   plantas: Array<{ id: number; codigo_planta: string; nombre: string; zona_nombre: string; cruza_medianoche: number }>
+  puestos: Array<{ id: number; codigo_sufijo: string; nombre: string }>
   empleados: Array<{ id: number; numero_empleado: string; nombre_completo: string; qr_token: string; planta_base_id: number | null }>
   incidencias: Array<{ codigo: string; nombre: string }>
 }
 
-type TabId = 'checador' | 'rondines' | 'usuarios'
+type TabId = 'checador' | 'rondines' | 'personal' | 'usuarios'
 
 export default function App() {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [checkingAuth, setCheckingAuth] = useState<boolean>(Boolean(getAuthToken()))
   const [tab, setTab] = useState<TabId>('checador')
-  const [catalogos, setCatalogos] = useState<CatalogosState>({ plantas: [], empleados: [], incidencias: [] })
+  const [catalogos, setCatalogos] = useState<CatalogosState>({ plantas: [], puestos: [], empleados: [], incidencias: [] })
   const [serverTime, setServerTime] = useState<string>('')
+
+  const cargarCatalogos = () => {
+    apiFetch('/api/v1/catalogos')
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.status === 'ok') {
+          setCatalogos({
+            plantas: d.plantas || [],
+            puestos: d.puestos || [],
+            empleados: d.empleados || [],
+            incidencias: d.incidencias || [],
+          })
+        }
+      })
+      .catch(() => undefined)
+  }
 
   const handleLogout = async () => {
     try {
@@ -30,14 +48,14 @@ export default function App() {
     }
     setAuthToken(null)
     setUser(null)
-    setCatalogos({ plantas: [], empleados: [], incidencias: [] })
+    setCatalogos({ plantas: [], puestos: [], empleados: [], incidencias: [] })
     setTab('checador')
   }
 
   useEffect(() => {
     setOnUnauthorized(() => {
       setUser(null)
-      setCatalogos({ plantas: [], empleados: [], incidencias: [] })
+      setCatalogos({ plantas: [], puestos: [], empleados: [], incidencias: [] })
     })
     const tok = getAuthToken()
     if (!tok) {
@@ -60,14 +78,7 @@ export default function App() {
 
   useEffect(() => {
     if (!user) return
-    apiFetch('/api/v1/catalogos')
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.status === 'ok') {
-          setCatalogos({ plantas: d.plantas || [], empleados: d.empleados || [], incidencias: d.incidencias || [] })
-        }
-      })
-      .catch(() => undefined)
+    cargarCatalogos()
   }, [user])
 
   if (checkingAuth) {
@@ -90,9 +101,13 @@ export default function App() {
     )
   }
 
+  const canPersonal = user.perfil === 'Recursos Humanos' || user.perfil === 'Nóminas y Cumplimiento STPS' || user.perfil === 'Administrador'
   const tabs: Array<{ id: TabId; label: string; desktopLabel: string; icon: typeof Clock }> = [
     { id: 'checador', label: 'Checador', desktopLabel: 'Checador Móvil', icon: Clock },
     { id: 'rondines', label: 'Rondines', desktopLabel: 'Rondines y Patrullaje', icon: Route },
+    ...(canPersonal
+      ? [{ id: 'personal' as const, label: 'Personal', desktopLabel: 'Padrón de Personal', icon: IdCard }]
+      : []),
     ...(user.perfil === 'Administrador'
       ? [{ id: 'usuarios' as const, label: 'Usuarios', desktopLabel: 'Gestión de Usuarios', icon: Users }]
       : []),
@@ -177,6 +192,13 @@ export default function App() {
             />
           )}
           {tab === 'rondines' && <RondinesPanel />}
+          {tab === 'personal' && canPersonal && (
+            <PersonalPanel
+              plantas={catalogos.plantas}
+              puestos={catalogos.puestos}
+              onCatalogRefresh={cargarCatalogos}
+            />
+          )}
           {tab === 'usuarios' && user.perfil === 'Administrador' && <UsuariosPanel />}
         </Suspense>
       </main>
