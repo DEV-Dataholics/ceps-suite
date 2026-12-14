@@ -17,6 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 require_once dirname(__DIR__) . '/src/Database.php';
 require_once dirname(__DIR__) . '/src/Controllers/AuthController.php';
 require_once dirname(__DIR__) . '/src/Controllers/EmpleadosController.php';
+require_once dirname(__DIR__) . '/src/Controllers/ConsignaController.php';
 require_once dirname(__DIR__) . '/src/Controllers/BootstrapController.php';
 require_once dirname(__DIR__) . '/src/Controllers/ChecadasController.php';
 require_once dirname(__DIR__) . '/src/Controllers/RondinesController.php';
@@ -108,6 +109,26 @@ try {
     }
     if ($method === 'PATCH' && preg_match('#^/plantas/(\d+)/selfie-config$#', $route, $m)) {
         echo json_encode(\CepsSuite\Controllers\ChecadasController::togglePlantaSelfie($actor, (int) $m[1]), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'GET' && $route === '/equipos-consigna') {
+        echo json_encode(\CepsSuite\Controllers\ConsignaController::indexEquipos($actor), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'POST' && $route === '/equipos-consigna') {
+        echo json_encode(\CepsSuite\Controllers\ConsignaController::createEquipo($actor), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'PATCH' && preg_match('#^/equipos-consigna/(\d+)$#', $route, $m)) {
+        echo json_encode(\CepsSuite\Controllers\ConsignaController::updateEquipo($actor, (int) $m[1]), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'GET' && $route === '/manifiestos-lft') {
+        echo json_encode(\CepsSuite\Controllers\ConsignaController::indexManifiestos($actor), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'POST' && $route === '/manifiestos-lft') {
+        echo json_encode(\CepsSuite\Controllers\ConsignaController::firmarManifiesto(), JSON_UNESCAPED_UNICODE);
         exit;
     }
     if ($method === 'GET' && $route === '/checadas/export-excel') {

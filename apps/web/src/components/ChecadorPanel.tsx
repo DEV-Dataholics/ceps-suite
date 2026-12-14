@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Camera, MapPin, QrCode, FileSpreadsheet, FileText, CheckCircle2, Search, UserPlus, Sun, Moon, ShieldAlert } from 'lucide-react'
 import { Html5Qrcode } from 'html5-qrcode'
 import { apiFetch, withTokenUrl, type AuthUser } from '../lib/api'
+import { ManifiestoLftModal } from './ManifiestoLftModal'
 
 interface Props {
   user: AuthUser
@@ -80,6 +81,7 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
   const [selfieB64, setSelfieB64] = useState('')
   const [scanning, setScanning] = useState(false)
   const [guardando, setGuardando] = useState(false)
+  const [manifestEmp, setManifestEmp] = useState<{ id: number; nombre: string } | null>(null)
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
   const scannerRef = useRef<Html5Qrcode | null>(null)
@@ -251,6 +253,11 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
         }),
       })
       const d = await res.json()
+      if (res.status === 428 && d.requires_manifest && d.empleado_id) {
+        const empObj = empleados.find((e) => e.id === Number(d.empleado_id))
+        setManifestEmp({ id: Number(d.empleado_id), nombre: empObj?.nombre_completo || 'Guardia CEPS' })
+        return
+      }
       if (!res.ok || d.status !== 'ok') throw new Error(d.message || 'Error al registrar')
       const hrsInfo = d.horas_laboradas_min ? ` · ${Math.floor(d.horas_laboradas_min / 60)}h ${String(d.horas_laboradas_min % 60).padStart(2, '0')}m` : ''
       setMsg(`Registro guardado (${d.codigo_desglose} · ${d.fecha_operativa}${hrsInfo})`)
@@ -672,6 +679,21 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
           </table>
         </div>
       </section>
+
+      {manifestEmp && (
+        <ManifiestoLftModal
+          empleadoId={manifestEmp.id}
+          guardiaNombre={manifestEmp.nombre}
+          plantaId={Number(plantaId)}
+          plantaNombre={plantaSeleccionada?.nombre || 'Planta CEPS'}
+          coords={coords}
+          onClose={() => setManifestEmp(null)}
+          onSigned={() => {
+            setManifestEmp(null)
+            void registrar()
+          }}
+        />
+      )}
     </div>
   )
 }

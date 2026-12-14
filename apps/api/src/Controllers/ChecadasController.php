@@ -101,6 +101,22 @@ class ChecadasController
             return ['status' => 'error', 'message' => 'Seleccione un guardia o capture nombre de cubre-descanso.'];
         }
 
+        // Verificar Manifiesto Legal LFT firmado en primer registro del guardia
+        if ($empId !== null) {
+            ConsignaController::ensureSchema();
+            $mStmt = $pdo->prepare("SELECT id FROM ceps_manifiestos_lft WHERE empleado_id = ? LIMIT 1");
+            $mStmt->execute([$empId]);
+            if (!$mStmt->fetchColumn()) {
+                http_response_code(428);
+                return [
+                    'status'            => 'error',
+                    'requires_manifest' => true,
+                    'empleado_id'       => $empId,
+                    'message'           => 'Firma de Manifiesto Legal LFT requerida antes de su primer registro.',
+                ];
+            }
+        }
+
         $esContingencia = filter_var($data['es_contingencia'] ?? false, FILTER_VALIDATE_BOOLEAN) ? 1 : 0;
         $contingenciaMotivo = trim((string) ($data['contingencia_motivo'] ?? '')) ?: null;
         if ($esContingencia === 1) {

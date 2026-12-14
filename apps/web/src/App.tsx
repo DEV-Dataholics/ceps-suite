@@ -1,11 +1,12 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { ShieldCheck, Clock, Route, Users, LogOut, IdCard } from 'lucide-react'
+import { ShieldCheck, Clock, Route, Users, LogOut, IdCard, Smartphone } from 'lucide-react'
 import { apiFetch, getAuthToken, setAuthToken, setOnUnauthorized, type AuthUser } from './lib/api'
 import { LoginView } from './components/LoginView'
 
 const ChecadorPanel = lazy(() => import('./components/ChecadorPanel').then((m) => ({ default: m.ChecadorPanel })))
 const RondinesPanel = lazy(() => import('./components/RondinesPanel').then((m) => ({ default: m.RondinesPanel })))
 const PersonalPanel = lazy(() => import('./components/PersonalPanel').then((m) => ({ default: m.PersonalPanel })))
+const EquiposConsignaPanel = lazy(() => import('./components/EquiposConsignaPanel').then((m) => ({ default: m.EquiposConsignaPanel })))
 const UsuariosPanel = lazy(() => import('./components/UsuariosPanel').then((m) => ({ default: m.UsuariosPanel })))
 
 interface CatalogosState {
@@ -15,7 +16,7 @@ interface CatalogosState {
   incidencias: Array<{ codigo: string; nombre: string }>
 }
 
-type TabId = 'checador' | 'rondines' | 'personal' | 'usuarios'
+type TabId = 'checador' | 'rondines' | 'personal' | 'consigna' | 'usuarios'
 
 export default function App() {
   const [user, setUser] = useState<AuthUser | null>(null)
@@ -102,11 +103,15 @@ export default function App() {
   }
 
   const canPersonal = user.perfil === 'Recursos Humanos' || user.perfil === 'Nóminas y Cumplimiento STPS' || user.perfil === 'Administrador'
+  const canConsigna = user.perfil === 'Nóminas y Cumplimiento STPS' || user.perfil === 'Administrador'
   const tabs: Array<{ id: TabId; label: string; desktopLabel: string; icon: typeof Clock }> = [
     { id: 'checador', label: 'Checador', desktopLabel: 'Checador Móvil', icon: Clock },
     { id: 'rondines', label: 'Rondines', desktopLabel: 'Rondines y Patrullaje', icon: Route },
     ...(canPersonal
       ? [{ id: 'personal' as const, label: 'Personal', desktopLabel: 'Padrón de Personal', icon: IdCard }]
+      : []),
+    ...(canConsigna
+      ? [{ id: 'consigna' as const, label: 'Consigna', desktopLabel: 'Equipos en Consigna', icon: Smartphone }]
       : []),
     ...(user.perfil === 'Administrador'
       ? [{ id: 'usuarios' as const, label: 'Usuarios', desktopLabel: 'Gestión de Usuarios', icon: Users }]
@@ -202,6 +207,7 @@ export default function App() {
               onCatalogRefresh={cargarCatalogos}
             />
           )}
+          {tab === 'consigna' && canConsigna && <EquiposConsignaPanel plantas={catalogos.plantas} />}
           {tab === 'usuarios' && user.perfil === 'Administrador' && <UsuariosPanel />}
         </Suspense>
       </main>
