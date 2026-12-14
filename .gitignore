@@ -1,0 +1,21 @@
+# Secrets & Local Credentials (NEVER UPLOAD / COMMIT)
+credentials/
+credentials.json
+.env
+.env.*
+*.pem
+*.key
+
+# Dependencies & Build Artifacts
+node_modules/
+dist/
+vendor/
+apps/web/node_modules/
+apps/web/dist/
+apps/api/vendor/
+apps/api/writable/logs/*
+apps/api/writable/cache/*
+apps/api/writable/session/*
+apps/api/writable/uploads/*
+.DS_Store
+Thumbs.db
