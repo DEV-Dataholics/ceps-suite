@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+date_default_timezone_set('America/Ciudad_Juarez');
+
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET, POST, PATCH, DELETE, OPTIONS');
@@ -13,6 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 }
 
 require_once dirname(__DIR__) . '/src/Database.php';
+require_once dirname(__DIR__) . '/src/Controllers/AuthController.php';
 require_once dirname(__DIR__) . '/src/Controllers/BootstrapController.php';
 require_once dirname(__DIR__) . '/src/Controllers/ChecadasController.php';
 require_once dirname(__DIR__) . '/src/Controllers/RondinesController.php';
@@ -21,7 +24,6 @@ require_once dirname(__DIR__) . '/src/Controllers/UniformesController.php';
 $uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
-// Normalize /api/v1 prefix
 if (str_starts_with($uri, '/api/v1')) {
     $route = substr($uri, 7) ?: '/';
 } elseif (str_starts_with($uri, '/api')) {
@@ -31,10 +33,49 @@ if (str_starts_with($uri, '/api/v1')) {
 }
 
 try {
+    // Rutas públicas mínimas
     if ($method === 'GET' && ($route === '/health' || $route === '/')) {
-        echo json_encode(\CepsSuite\Controllers\BootstrapController::health(), JSON_UNESCAPED_UNICODE);
+        echo json_encode([
+            'status'      => 'ok',
+            'server_time' => date('Y-m-d H:i:s'),
+            'timezone'    => 'America/Ciudad_Juarez',
+        ], JSON_UNESCAPED_UNICODE);
         exit;
     }
+    if ($method === 'POST' && $route === '/auth/login') {
+        echo json_encode(\CepsSuite\Controllers\AuthController::login(), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // Todas las demás rutas requieren sesión válida y usuario activo
+    $actor = \CepsSuite\Controllers\AuthController::requireAuth();
+
+    if ($method === 'GET' && $route === '/auth/me') {
+        echo json_encode([
+            'status'      => 'ok',
+            'user'        => $actor,
+            'server_time' => date('Y-m-d H:i:s'),
+            'timezone'    => 'America/Ciudad_Juarez',
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'POST' && $route === '/auth/logout') {
+        echo json_encode(\CepsSuite\Controllers\AuthController::logout(), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'GET' && $route === '/usuarios') {
+        echo json_encode(\CepsSuite\Controllers\AuthController::indexUsuarios($actor), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'POST' && $route === '/usuarios') {
+        echo json_encode(\CepsSuite\Controllers\AuthController::createUsuario($actor), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'PATCH' && preg_match('#^/usuarios/(\d+)$#', $route, $m)) {
+        echo json_encode(\CepsSuite\Controllers\AuthController::updateUsuario($actor, (int) $m[1]), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
     if ($method === 'GET' && $route === '/catalogos') {
         echo json_encode(\CepsSuite\Controllers\BootstrapController::catalogos(), JSON_UNESCAPED_UNICODE);
         exit;

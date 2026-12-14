@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Camera, MapPin, QrCode, FileSpreadsheet, FileText, CheckCircle2, Search, UserPlus, Sun, Moon } from 'lucide-react'
 import { Html5Qrcode } from 'html5-qrcode'
+import { apiFetch, withTokenUrl } from '../lib/api'
 
 interface Props {
   plantas: Array<{ id: number; codigo_planta: string; nombre: string; zona_nombre: string; cruza_medianoche: number }>
@@ -55,7 +56,7 @@ export function ChecadorPanel({ plantas, empleados, incidencias }: Props) {
   const scannerRef = useRef<Html5Qrcode | null>(null)
 
   const cargar = useCallback(async () => {
-    const r = await fetch('/api/v1/checadas')
+    const r = await apiFetch('/api/v1/checadas')
     const d = await r.json()
     if (d.status === 'ok') setRegistros(d.data || [])
   }, [])
@@ -137,7 +138,7 @@ export function ChecadorPanel({ plantas, empleados, incidencias }: Props) {
     setMsg('')
     setGuardando(true)
     try {
-      const res = await fetch('/api/v1/checadas', {
+      const res = await apiFetch('/api/v1/checadas', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -192,7 +193,7 @@ export function ChecadorPanel({ plantas, empleados, incidencias }: Props) {
           </div>
           <div className="flex flex-wrap gap-2">
             <a
-              href="/api/v1/checadas/export-excel"
+              href={withTokenUrl('/api/v1/checadas/export-excel')}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 text-xs font-bold transition"
             >
               <FileSpreadsheet className="w-4 h-4" /> Excel Nómina (B–U)

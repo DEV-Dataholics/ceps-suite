@@ -1,15 +1,11 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { ShieldCheck, Clock, Route, Package } from 'lucide-react'
+import { ShieldCheck, Clock, Route, Users, LogOut } from 'lucide-react'
+import { apiFetch, getAuthToken, setAuthToken, setOnUnauthorized, type AuthUser } from './lib/api'
+import { LoginView } from './components/LoginView'
 
 const ChecadorPanel = lazy(() => import('./components/ChecadorPanel').then((m) => ({ default: m.ChecadorPanel })))
 const RondinesPanel = lazy(() => import('./components/RondinesPanel').then((m) => ({ default: m.RondinesPanel })))
-const UniformesPanel = lazy(() => import('./components/UniformesPanel').then((m) => ({ default: m.UniformesPanel })))
-
-interface HealthState {
-  status: string
-  plantas: number
-  incidencias: number
-}
+const UsuariosPanel = lazy(() => import('./components/UsuariosPanel').then((m) => ({ default: m.UsuariosPanel })))
 
 interface CatalogosState {
   plantas: Array<{ id: number; codigo_planta: string; nombre: string; zona_nombre: string; cruza_medianoche: number }>
@@ -17,23 +13,54 @@ interface CatalogosState {
   incidencias: Array<{ codigo: string; nombre: string }>
 }
 
-const TABS = [
-  { id: 'checador' as const, label: 'Checador', desktopLabel: 'Checador Móvil', icon: Clock },
-  { id: 'rondines' as const, label: 'Rondines', desktopLabel: 'Rondines y Patrullaje', icon: Route },
-  { id: 'uniformes' as const, label: 'Uniformes', desktopLabel: 'Almacén de Uniformes', icon: Package },
-]
+type TabId = 'checador' | 'rondines' | 'usuarios'
 
 export default function App() {
-  const [tab, setTab] = useState<'checador' | 'rondines' | 'uniformes'>('checador')
-  const [health, setHealth] = useState<HealthState | null>(null)
+  const [user, setUser] = useState<AuthUser | null>(null)
+  const [checkingAuth, setCheckingAuth] = useState<boolean>(Boolean(getAuthToken()))
+  const [tab, setTab] = useState<TabId>('checador')
   const [catalogos, setCatalogos] = useState<CatalogosState>({ plantas: [], empleados: [], incidencias: [] })
+  const [serverTime, setServerTime] = useState<string>('')
+
+  const handleLogout = async () => {
+    try {
+      await apiFetch('/api/v1/auth/logout', { method: 'POST' })
+    } catch {
+      // ignore network error on logout
+    }
+    setAuthToken(null)
+    setUser(null)
+    setCatalogos({ plantas: [], empleados: [], incidencias: [] })
+    setTab('checador')
+  }
 
   useEffect(() => {
-    fetch('/api/v1/health')
+    setOnUnauthorized(() => {
+      setUser(null)
+      setCatalogos({ plantas: [], empleados: [], incidencias: [] })
+    })
+    const tok = getAuthToken()
+    if (!tok) {
+      setCheckingAuth(false)
+      return
+    }
+    apiFetch('/api/v1/auth/me')
       .then((r) => r.json())
-      .then((d: HealthState) => setHealth(d))
-      .catch(() => setHealth(null))
-    fetch('/api/v1/catalogos')
+      .then((d) => {
+        if (d.status === 'ok' && d.user) {
+          setUser(d.user as AuthUser)
+          setServerTime(d.server_time || '')
+        } else {
+          setAuthToken(null)
+        }
+      })
+      .catch(() => setAuthToken(null))
+      .finally(() => setCheckingAuth(false))
+  }, [])
+
+  useEffect(() => {
+    if (!user) return
+    apiFetch('/api/v1/catalogos')
       .then((r) => r.json())
       .then((d) => {
         if (d.status === 'ok') {
@@ -41,7 +68,35 @@ export default function App() {
         }
       })
       .catch(() => undefined)
-  }, [])
+  }, [user])
+
+  if (checkingAuth) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#070B14] text-slate-400 text-sm">
+        Verificando sesión...
+      </div>
+    )
+  }
+
+  if (!user) {
+    return (
+      <LoginView
+        onLogin={(loggedUser, srvTime) => {
+          setUser(loggedUser)
+          if (srvTime) setServerTime(srvTime)
+          setTab('checador')
+        }}
+      />
+    )
+  }
+
+  const tabs: Array<{ id: TabId; label: string; desktopLabel: string; icon: typeof Clock }> = [
+    { id: 'checador', label: 'Checador', desktopLabel: 'Checador Móvil', icon: Clock },
+    { id: 'rondines', label: 'Rondines', desktopLabel: 'Rondines y Patrullaje', icon: Route },
+    ...(user.perfil === 'Administrador'
+      ? [{ id: 'usuarios' as const, label: 'Usuarios', desktopLabel: 'Gestión de Usuarios', icon: Users }]
+      : []),
+  ]
 
   return (
     <div className="min-h-screen flex flex-col bg-[#070B14] text-slate-100 pb-24 md:pb-10">
@@ -57,14 +112,14 @@ export default function App() {
                 CEPS <span className="text-sky-400">SUITE</span>
               </div>
               <div className="text-[11px] text-slate-400 hidden sm:block">
-                Control de Asistencia, Rondines y Almacén de Uniformes
+                Control de Asistencia LFT/STPS y Rondines de Patrullaje
               </div>
             </div>
           </div>
 
-          {/* Desktop Navigation */}
+          {/* Desktop Navigation (Etapa 1: sin Almacén de Uniformes) */}
           <nav className="hidden md:flex items-center gap-1.5 bg-slate-900/80 p-1 rounded-xl border border-white/10">
-            {TABS.map((t) => {
+            {tabs.map((t) => {
               const Icon = t.icon
               const active = tab === t.id
               return (
@@ -84,22 +139,22 @@ export default function App() {
             })}
           </nav>
 
-          {/* Live API Health Pill */}
-          <div
-            className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-bold border ${
-              health?.status === 'ok'
-                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
-                : 'bg-amber-500/10 border-amber-500/30 text-amber-400'
-            }`}
-          >
-            <span
-              className={`w-2 h-2 rounded-full ${
-                health?.status === 'ok' ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
-              }`}
-            />
-            {health?.status === 'ok'
-              ? `${health.plantas} plantas · ${health.incidencias} cód.`
-              : 'Conectando...'}
+          {/* Connected User + Profile + Logout */}
+          <div className="flex items-center gap-2.5">
+            <div className="text-right hidden sm:block">
+              <div className="text-xs font-bold text-white leading-tight">{user.nombre_completo}</div>
+              <div className="text-[10px] font-semibold text-sky-400">
+                {user.perfil}{serverTime ? ` · Juárez ${serverTime.slice(11, 16)}` : ''}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 text-xs font-bold transition"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Cerrar Sesión</span>
+            </button>
           </div>
         </div>
       </header>
@@ -122,13 +177,13 @@ export default function App() {
             />
           )}
           {tab === 'rondines' && <RondinesPanel />}
-          {tab === 'uniformes' && <UniformesPanel />}
+          {tab === 'usuarios' && user.perfil === 'Administrador' && <UsuariosPanel />}
         </Suspense>
       </main>
 
-      {/* Mobile-First Thumb Bottom Dock */}
+      {/* Mobile-First Thumb Bottom Dock (Etapa 1: sin Uniformes) */}
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-50 border-t border-white/10 bg-[#0B1120]/95 backdrop-blur-lg px-3 py-2 flex items-center justify-around">
-        {TABS.map((t) => {
+        {tabs.map((t) => {
           const Icon = t.icon
           const active = tab === t.id
           return (
@@ -140,7 +195,7 @@ export default function App() {
               }`}
             >
               <Icon className="w-5 h-5" />
-              <span className="text-[11px] font-bold">{t.label}</span>
+              <span className="text-[10px] font-bold">{t.label}</span>
             </button>
           )
         })}

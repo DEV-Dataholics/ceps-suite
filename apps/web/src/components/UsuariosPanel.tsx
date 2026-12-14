@@ -1,0 +1,249 @@
+import { useEffect, useState } from 'react'
+import { KeyRound, Plus, Shield, UserCheck, UserX } from 'lucide-react'
+import { apiFetch, PERFILES_OPERATIVOS, type PerfilOperativo } from '../lib/api'
+
+interface UsuarioRow {
+  id: number
+  usuario: string
+  nombre_completo: string
+  perfil: PerfilOperativo
+  activo: number
+  ultimo_acceso: string | null
+  created_at: string
+}
+
+export function UsuariosPanel() {
+  const [usuarios, setUsuarios] = useState<UsuarioRow[]>([])
+  const [loading, setLoading] = useState(true)
+  const [err, setErr] = useState('')
+  const [msg, setMsg] = useState('')
+
+  const [nuevoUsuario, setNuevoUsuario] = useState('')
+  const [nuevoNombre, setNuevoNombre] = useState('')
+  const [nuevoPerfil, setNuevoPerfil] = useState<PerfilOperativo>('Caseta / Guardia')
+  const [nuevaPass, setNuevaPass] = useState('')
+  const [creando, setCreando] = useState(false)
+
+  const [resetId, setResetId] = useState<number | null>(null)
+  const [resetPass, setResetPass] = useState('')
+
+  const cargar = async () => {
+    setLoading(true)
+    setErr('')
+    try {
+      const r = await apiFetch('/api/v1/usuarios')
+      const d = await r.json()
+      if (!r.ok || d.status !== 'ok') throw new Error(d.message || 'Error cargando usuarios')
+      setUsuarios(d.usuarios || [])
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Error cargando usuarios')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void cargar()
+  }, [])
+
+  const crear = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setErr('')
+    setMsg('')
+    setCreando(true)
+    try {
+      const r = await apiFetch('/api/v1/usuarios', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          usuario: nuevoUsuario.trim(),
+          nombre_completo: nuevoNombre.trim(),
+          perfil: nuevoPerfil,
+          password: nuevaPass,
+          activo: 1,
+        }),
+      })
+      const d = await r.json()
+      if (!r.ok || d.status !== 'ok') throw new Error(d.message || 'No se pudo crear el usuario')
+      setMsg(`Cuenta '${nuevoUsuario.trim()}' creada con perfil ${nuevoPerfil}.`)
+      setNuevoUsuario('')
+      setNuevoNombre('')
+      setNuevaPass('')
+      await cargar()
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Error creando usuario')
+    } finally {
+      setCreando(false)
+    }
+  }
+
+  const actualizar = async (id: number, patch: Partial<{ perfil: PerfilOperativo; activo: number; password: string }>, okText: string) => {
+    setErr('')
+    setMsg('')
+    try {
+      const r = await apiFetch(`/api/v1/usuarios/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      })
+      const d = await r.json()
+      if (!r.ok || d.status !== 'ok') throw new Error(d.message || 'Error actualizando usuario')
+      setMsg(okText)
+      setResetId(null)
+      setResetPass('')
+      await cargar()
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Error actualizando usuario')
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      <section className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 sm:p-6 shadow-xl">
+        <div className="flex items-center gap-2.5 mb-4">
+          <Shield className="w-5 h-5 text-sky-400" />
+          <div>
+            <span className="text-[11px] font-mono uppercase tracking-widest text-sky-400">[DDL-00] Administración de Accesos</span>
+            <h2 className="text-lg font-extrabold text-white">Gestión de Usuarios y Perfiles Operativos</h2>
+          </div>
+        </div>
+
+        {err && <div className="mb-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs font-semibold text-rose-300">{err}</div>}
+        {msg && <div className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs font-semibold text-emerald-300">{msg}</div>}
+
+        <form onSubmit={(e) => void crear(e)} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mb-6 p-4 rounded-xl bg-slate-950/60 border border-white/10">
+          <input
+            type="text"
+            required
+            placeholder="Usuario (ej. rh.juarez)"
+            value={nuevoUsuario}
+            onChange={(e) => setNuevoUsuario(e.target.value)}
+            className="rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-xs text-white placeholder-slate-500"
+          />
+          <input
+            type="text"
+            required
+            placeholder="Nombre completo"
+            value={nuevoNombre}
+            onChange={(e) => setNuevoNombre(e.target.value)}
+            className="rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-xs text-white placeholder-slate-500"
+          />
+          <select
+            value={nuevoPerfil}
+            onChange={(e) => setNuevoPerfil(e.target.value as PerfilOperativo)}
+            className="rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-xs text-white"
+          >
+            {PERFILES_OPERATIVOS.map((p) => (
+              <option key={p} value={p}>{p}</option>
+            ))}
+          </select>
+          <input
+            type="password"
+            required
+            minLength={6}
+            placeholder="Contraseña (mín. 6)"
+            value={nuevaPass}
+            onChange={(e) => setNuevaPass(e.target.value)}
+            className="rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-xs text-white placeholder-slate-500"
+          />
+          <button
+            type="submit"
+            disabled={creando}
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 px-3 py-2 text-xs font-bold text-white"
+          >
+            <Plus className="w-4 h-4" />
+            {creando ? 'Guardando...' : 'Crear Cuenta'}
+          </button>
+        </form>
+
+        {loading ? (
+          <div className="text-xs text-slate-400 py-6 text-center">Cargando cuentas de acceso...</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-white/10 text-slate-400">
+                  <th className="py-2.5 px-3">Usuario</th>
+                  <th className="py-2.5 px-3">Nombre</th>
+                  <th className="py-2.5 px-3">Perfil Operativo</th>
+                  <th className="py-2.5 px-3">Estado</th>
+                  <th className="py-2.5 px-3">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {usuarios.map((u) => (
+                  <tr key={u.id} className="border-b border-white/5 hover:bg-white/[0.02]">
+                    <td className="py-2.5 px-3 font-mono font-bold text-sky-300">{u.usuario}</td>
+                    <td className="py-2.5 px-3 text-white font-semibold">{u.nombre_completo}</td>
+                    <td className="py-2.5 px-3">
+                      <select
+                        value={u.perfil}
+                        onChange={(e) => void actualizar(u.id, { perfil: e.target.value as PerfilOperativo }, `Perfil de '${u.usuario}' actualizado.`)}
+                        className="rounded-lg border border-white/10 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                      >
+                        {PERFILES_OPERATIVOS.map((p) => (
+                          <option key={p} value={p}>{p}</option>
+                        ))}
+                      </select>
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${Number(u.activo) === 1 ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300'}`}>
+                        {Number(u.activo) === 1 ? 'Activo' : 'Desactivado'}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void actualizar(u.id, { activo: Number(u.activo) === 1 ? 0 : 1 }, `Acceso de '${u.usuario}' ${Number(u.activo) === 1 ? 'desactivado' : 'reactivado'}.`)}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border ${Number(u.activo) === 1 ? 'border-rose-500/30 text-rose-300 hover:bg-rose-500/15' : 'border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/15'}`}
+                        >
+                          {Number(u.activo) === 1 ? <UserX className="w-3.5 h-3.5" /> : <UserCheck className="w-3.5 h-3.5" />}
+                          {Number(u.activo) === 1 ? 'Desactivar' : 'Activar'}
+                        </button>
+                        {resetId === u.id ? (
+                          <div className="inline-flex items-center gap-1">
+                            <input
+                              type="password"
+                              minLength={6}
+                              placeholder="Nueva clave"
+                              value={resetPass}
+                              onChange={(e) => setResetPass(e.target.value)}
+                              className="w-28 rounded-lg border border-white/15 bg-slate-950 px-2 py-1 text-[11px] text-white"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => void actualizar(u.id, { password: resetPass }, `Contraseña de '${u.usuario}' restablecida.`)}
+                              className="px-2 py-1 rounded-lg bg-sky-500 text-white text-[11px] font-bold"
+                            >
+                              Guardar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => { setResetId(null); setResetPass('') }}
+                              className="px-2 py-1 rounded-lg bg-slate-800 text-slate-300 text-[11px]"
+                            >
+                              Cancelar
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => { setResetId(u.id); setResetPass('') }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-amber-500/30 text-amber-300 hover:bg-amber-500/15 text-[11px] font-bold"
+                          >
+                            <KeyRound className="w-3.5 h-3.5" /> Restablecer clave
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  )
+}

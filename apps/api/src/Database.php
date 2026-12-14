@@ -13,6 +13,8 @@ class Database
         if (self::$pdo !== null) {
             return self::$pdo;
         }
+        date_default_timezone_set('America/Ciudad_Juarez');
+
         $envPath = dirname(__DIR__) . '/.env';
         $env = [];
         if (is_file($envPath)) {
@@ -34,6 +36,12 @@ class Database
             PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         ]);
+        try {
+            self::$pdo->exec("SET time_zone = 'America/Ciudad_Juarez'");
+        } catch (\Throwable $e) {
+            $offset = (new \DateTime('now', new \DateTimeZone('America/Ciudad_Juarez')))->format('P');
+            self::$pdo->exec("SET time_zone = '{$offset}'");
+        }
         return self::$pdo;
     }
 }

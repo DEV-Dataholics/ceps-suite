@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Play, QrCode, CheckCircle2, AlertTriangle, FileText } from 'lucide-react'
+import { apiFetch } from '../lib/api'
 
 interface Circuito {
   id: number
@@ -34,8 +35,8 @@ export function RondinesPanel() {
 
   const cargar = useCallback(async () => {
     const [rc, rr] = await Promise.all([
-      fetch('/api/v1/rondines/circuitos').then((r) => r.json()),
-      fetch('/api/v1/rondines/recorridos').then((r) => r.json()),
+      apiFetch('/api/v1/rondines/circuitos').then((r) => r.json()),
+      apiFetch('/api/v1/rondines/recorridos').then((r) => r.json()),
     ])
     if (rc.status === 'ok') {
       setCircuitos(rc.data || [])
@@ -51,7 +52,7 @@ export function RondinesPanel() {
   const iniciar = async () => {
     setErr('')
     setMsg('')
-    const r = await fetch('/api/v1/rondines/recorridos/iniciar', {
+    const r = await apiFetch('/api/v1/rondines/recorridos/iniciar', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ circuito_id: Number(circuitoId), supervisor_nombre: supervisor }),
@@ -67,7 +68,7 @@ export function RondinesPanel() {
   const escanear = async () => {
     if (!recorridoActivo || !codigoScan.trim()) return
     setErr('')
-    const r = await fetch('/api/v1/rondines/recorridos/escanear', {
+    const r = await apiFetch('/api/v1/rondines/recorridos/escanear', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ recorrido_id: recorridoActivo.id, codigo_qr_nfc: codigoScan.trim(), metodo: 'QR' }),
@@ -82,7 +83,7 @@ export function RondinesPanel() {
   }
 
   const finalizar = async (id: number) => {
-    const r = await fetch('/api/v1/rondines/recorridos/finalizar', {
+    const r = await apiFetch('/api/v1/rondines/recorridos/finalizar', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ recorrido_id: id }),
