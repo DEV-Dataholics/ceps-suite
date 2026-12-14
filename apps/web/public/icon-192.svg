@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+  <rect width="192" height="192" rx="36" fill="#0f172a"/>
+  <path d="M96 28L152 52V96C152 130 128 156 96 168C64 156 40 130 40 96V52L96 28Z" fill="#0ea5e9" opacity="0.2" stroke="#38bdf8" stroke-width="6"/>
+  <text x="96" y="108" font-family="Arial, sans-serif" font-size="38" font-weight="bold" fill="#ffffff" text-anchor="middle">CEPS</text>
+</svg>

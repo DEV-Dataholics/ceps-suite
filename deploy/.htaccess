@@ -1,0 +1,10 @@
+RewriteEngine On
+
+# API requests -> api/public/index.php
+RewriteCond %{REQUEST_URI} ^/api/
+RewriteRule ^api/(.*)$ api/public/index.php [QSA,L]
+
+# SPA fallback -> index.html
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.html [L]
