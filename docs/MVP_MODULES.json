@@ -1,0 +1,42 @@
+[
+  {
+    "module_id": "MOD-01",
+    "name": "Control de Asistencia (Checador Móvil)",
+    "priority": "ESENCIAL_MVP",
+    "phase": "Fase 1 (Diciembre - Urgente)",
+    "investment_mxn": 34870.0,
+    "description": "Web App / PWA móvil con logotipo CEPS para instalación en celulares de plantas sin teclear URLs. Integra escaneo de credenciales QR y código de barras, captura obligatoria de fotografía selfie en el momento de checar, geolocalización GPS en mapa y catálogo dinámico de plantas (BRP, Lear) con predictivo por inicial para eliminar errores tipográficos de los guardias. Incluye botón 'Otros' para cubrir incidencias y guardias de relevo (cubre-descansos), así como exportación instantánea de bitácora a Excel y PDF para nómina.",
+    "acceptance_criteria": [
+      "La PWA debe instalarse directamente en el celular con el icono y estrella de CEPS sin requerir navegación abierta en Google.",
+      "El registro de entrada/salida debe capturar simultáneamente: Código escaneado (QR/Barras), Foto frontal tipo selfie, Coordenadas GPS y Hora exacta del servidor.",
+      "El selector de guardia debe filtrar predictivamente por inicial según la planta seleccionada y permitir el modo 'Otros' para cubre-descansos.",
+      "La exportación de bitácora debe generar archivos Excel estructurados con todos los campos y reportes ejecutivos en PDF."
+    ]
+  },
+  {
+    "module_id": "MOD-02",
+    "name": "Control de Rondines y Patrullaje",
+    "priority": "ESENCIAL_MVP",
+    "phase": "Fase 1 (Diciembre - Urgente)",
+    "investment_mxn": 12220.0,
+    "description": "Módulo de supervisión de patrullaje perimetral para plantas industriales. Permite registrar checkpoints mediante lectura de tags (QR o NFC) de 30 a 200 puntos por instalación. Cuenta con un semáforo visual de cumplimiento en tiempo real (Verde: Ronda en tiempo / Rojo: Retardo o punto omitido) y métricas de tiempo de recorrido por guardia para auditoría de clientes.",
+    "acceptance_criteria": [
+      "El sistema debe permitir dar de alta entre 30 y 200 checkpoints por planta con geocercas o tags de verificación.",
+      "La interfaz de supervisión debe mostrar el semáforo visual de estatus en verde para rondas puntuales y rojo para incidencias.",
+      "Debe calcular y reportar la duración total y por tramo de cada patrullaje realizado en los turnos."
+    ]
+  },
+  {
+    "module_id": "MOD-03",
+    "name": "Control de Almacén (Inventario de Uniformes)",
+    "priority": "FASE_2",
+    "phase": "Fase 2 (Enero/Febrero)",
+    "investment_mxn": 18745.0,
+    "description": "Software administrativo para estación de trabajo de PC que reemplaza las hojas de cálculo de Excel. Administra el kardex individual de uniformes, calzado y equipo por guardia de seguridad, catálogo de prendas por talla, control de existencias mínimas con alertas y flujo de autorización de gerencia para reposición de equipo.",
+    "acceptance_criteria": [
+      "Cada guardia debe contar con un kardex digital que registre fecha de entrega, tipo de prenda, talla, estado y firma/acuse de recibido.",
+      "El inventario debe descontar automáticamente las existencias y alertar cuando se alcancen niveles críticos por talla.",
+      "Debe registrar recepciones de proveedor y bloquear entregas extraordinarias sin autorización previa de gerencia."
+    ]
+  }
+]
