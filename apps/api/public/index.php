@@ -103,7 +103,11 @@ try {
         exit;
     }
     if ($method === 'POST' && $route === '/checadas') {
-        echo json_encode(\CepsSuite\Controllers\ChecadasController::create(), JSON_UNESCAPED_UNICODE);
+        echo json_encode(\CepsSuite\Controllers\ChecadasController::create($actor), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'PATCH' && preg_match('#^/plantas/(\d+)/selfie-config$#', $route, $m)) {
+        echo json_encode(\CepsSuite\Controllers\ChecadasController::togglePlantaSelfie($actor, (int) $m[1]), JSON_UNESCAPED_UNICODE);
         exit;
     }
     if ($method === 'GET' && $route === '/checadas/export-excel') {

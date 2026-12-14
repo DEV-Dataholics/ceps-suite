@@ -9,9 +9,9 @@ const PersonalPanel = lazy(() => import('./components/PersonalPanel').then((m) =
 const UsuariosPanel = lazy(() => import('./components/UsuariosPanel').then((m) => ({ default: m.UsuariosPanel })))
 
 interface CatalogosState {
-  plantas: Array<{ id: number; codigo_planta: string; nombre: string; zona_nombre: string; cruza_medianoche: number }>
+  plantas: Array<{ id: number; codigo_planta: string; nombre: string; zona_nombre: string; cruza_medianoche: number; codigo_matutino?: string | null; codigo_nocturno?: string | null; requiere_selfie?: number }>
   puestos: Array<{ id: number; codigo_sufijo: string; nombre: string }>
-  empleados: Array<{ id: number; numero_empleado: string; nombre_completo: string; qr_token: string; planta_base_id: number | null }>
+  empleados: Array<{ id: number; numero_empleado: string; folio_rh?: string | null; nombre_completo: string; qr_token: string; planta_base_id: number | null; codigo_sufijo?: string | null }>
   incidencias: Array<{ codigo: string; nombre: string }>
 }
 
@@ -186,9 +186,12 @@ export default function App() {
         >
           {tab === 'checador' && (
             <ChecadorPanel
+              user={user}
               plantas={catalogos.plantas}
+              puestos={catalogos.puestos}
               empleados={catalogos.empleados}
               incidencias={catalogos.incidencias}
+              onCatalogRefresh={cargarCatalogos}
             />
           )}
           {tab === 'rondines' && <RondinesPanel />}
