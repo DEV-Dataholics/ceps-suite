@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Camera, MapPin, QrCode, FileSpreadsheet, FileText, CheckCircle2 } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Camera, MapPin, QrCode, FileSpreadsheet, FileText, CheckCircle2, Search, UserPlus, Sun, Moon } from 'lucide-react'
 import { Html5Qrcode } from 'html5-qrcode'
-import { jsPDF } from 'jspdf'
 
 interface Props {
   plantas: Array<{ id: number; codigo_planta: string; nombre: string; zona_nombre: string; cruza_medianoche: number }>
@@ -28,8 +27,17 @@ interface ChecadaRow {
   selfie_path: string | null
 }
 
+const EVENTOS: Array<{ id: 'ENTRADA' | 'SALIDA' | 'SALIDA_PERMISO' | 'ENTRADA_PERMISO'; label: string }> = [
+  { id: 'ENTRADA', label: 'Entrada' },
+  { id: 'SALIDA', label: 'Salida' },
+  { id: 'SALIDA_PERMISO', label: 'Sal. Permiso' },
+  { id: 'ENTRADA_PERMISO', label: 'Ent. Permiso' },
+]
+
 export function ChecadorPanel({ plantas, empleados, incidencias }: Props) {
   const [registros, setRegistros] = useState<ChecadaRow[]>([])
+  const [zonaFiltro, setZonaFiltro] = useState<string>('TODAS')
+  const [busquedaPlanta, setBusquedaPlanta] = useState('')
   const [plantaId, setPlantaId] = useState<string>('')
   const [empleadoId, setEmpleadoId] = useState<string>('')
   const [esOtros, setEsOtros] = useState(false)
@@ -41,6 +49,7 @@ export function ChecadorPanel({ plantas, empleados, incidencias }: Props) {
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null)
   const [selfieB64, setSelfieB64] = useState('')
   const [scanning, setScanning] = useState(false)
+  const [guardando, setGuardando] = useState(false)
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
   const scannerRef = useRef<Html5Qrcode | null>(null)
@@ -53,8 +62,27 @@ export function ChecadorPanel({ plantas, empleados, incidencias }: Props) {
 
   useEffect(() => {
     void cargar()
-    if (!plantaId && plantas.length > 0) setPlantaId(String(plantas[0].id))
-  }, [cargar, plantaId, plantas])
+  }, [cargar])
+
+  const zonas = useMemo(() => {
+    const set = new Set(plantas.map((p) => p.zona_nombre))
+    return ['TODAS', ...Array.from(set)]
+  }, [plantas])
+
+  const plantasFiltradas = useMemo(() => {
+    const q = busquedaPlanta.trim().toLowerCase()
+    return plantas.filter((p) => {
+      if (zonaFiltro !== 'TODAS' && p.zona_nombre !== zonaFiltro) return false
+      if (!q) return true
+      return p.nombre.toLowerCase().includes(q) || p.codigo_planta.toLowerCase().includes(q)
+    })
+  }, [plantas, zonaFiltro, busquedaPlanta])
+
+  useEffect(() => {
+    if (plantasFiltradas.length > 0 && !plantasFiltradas.some((p) => String(p.id) === plantaId)) {
+      setPlantaId(String(plantasFiltradas[0].id))
+    }
+  }, [plantasFiltradas, plantaId])
 
   const capturarGps = () => {
     if (!navigator.geolocation) return
@@ -107,6 +135,7 @@ export function ChecadorPanel({ plantas, empleados, incidencias }: Props) {
   const registrar = async () => {
     setErr('')
     setMsg('')
+    setGuardando(true)
     try {
       const res = await fetch('/api/v1/checadas', {
         method: 'POST',
@@ -133,10 +162,13 @@ export function ChecadorPanel({ plantas, empleados, incidencias }: Props) {
       await cargar()
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Error registrando checada')
+    } finally {
+      setGuardando(false)
     }
   }
 
-  const exportarPdf = () => {
+  const exportarPdf = async () => {
+    const { jsPDF } = await import('jspdf')
     const doc = new jsPDF({ orientation: 'landscape' })
     doc.setFontSize(14)
     doc.text('CEPS Suite — Bitácora de Asistencia y Checador', 14, 14)
@@ -150,120 +182,273 @@ export function ChecadorPanel({ plantas, empleados, incidencias }: Props) {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 12, padding: 16 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
-          <h3 style={{ margin: 0, fontSize: 16 }}>Registro de Asistencia en Campo (QR / GPS / Selfie)</h3>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <a href="/api/v1/checadas/export-excel" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 12px', borderRadius: 8, background: 'rgba(16,185,129,0.15)', color: '#10b981', textDecoration: 'none', fontWeight: 700, fontSize: 12.5 }}>
-              <FileSpreadsheet size={15} /> Excel Nómina (B–U)
+    <div className="space-y-5">
+      {/* Main Tactile Check-In Card */}
+      <section className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 sm:p-6 shadow-xl">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+          <div>
+            <span className="text-[11px] font-mono uppercase tracking-widest text-sky-400">[MOD-01] Checador en Campo</span>
+            <h2 className="text-lg sm:text-xl font-extrabold text-white">Registro de Asistencia QR / GPS / Selfie</h2>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <a
+              href="/api/v1/checadas/export-excel"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 text-xs font-bold transition"
+            >
+              <FileSpreadsheet className="w-4 h-4" /> Excel Nómina (B–U)
             </a>
-            <button onClick={exportarPdf} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 12px', borderRadius: 8, background: 'rgba(242,98,15,0.15)', color: '#F2620F', border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 12.5 }}>
-              <FileText size={15} /> Exportar PDF
+            <button
+              onClick={() => void exportarPdf()}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-orange-500/15 border border-orange-500/30 text-orange-300 hover:bg-orange-500/25 text-xs font-bold transition"
+            >
+              <FileText className="w-4 h-4" /> PDF
             </button>
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, marginBottom: 12 }}>
-          <label style={{ fontSize: 12, color: 'var(--text-muted)' }}>Planta / Punto (121 precargadas)
-            <select value={plantaId} onChange={(e) => setPlantaId(e.target.value)} style={{ width: '100%', padding: 9, borderRadius: 8, background: 'var(--bg-input)', color: '#fff', border: '1px solid var(--border-subtle)', marginTop: 4 }}>
-              {plantas.map((p) => (
-                <option key={p.id} value={p.id}>{`[${p.zona_nombre}] ${p.codigo_planta} — ${p.nombre}`}</option>
-              ))}
-            </select>
-          </label>
+        {/* Step 1: Zone Filter Chips + Searchable 121-Plant Picker */}
+        <div className="space-y-2.5 mb-5">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            {zonas.map((z) => (
+              <button
+                key={z}
+                type="button"
+                onClick={() => setZonaFiltro(z)}
+                className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition ${
+                  zonaFiltro === z
+                    ? 'bg-sky-500 text-white shadow-sm shadow-sky-500/30'
+                    : 'bg-slate-800/80 text-slate-400 hover:text-white border border-white/5'
+                }`}
+              >
+                {z}
+              </button>
+            ))}
+          </div>
 
-          <label style={{ fontSize: 12, color: 'var(--text-muted)' }}>Guardia / Padrón
-            <select disabled={esOtros} value={empleadoId} onChange={(e) => setEmpleadoId(e.target.value)} style={{ width: '100%', padding: 9, borderRadius: 8, background: 'var(--bg-input)', color: '#fff', border: '1px solid var(--border-subtle)', marginTop: 4 }}>
-              <option value="">— Escanear QR o seleccionar —</option>
-              {empleados.map((e) => (
-                <option key={e.id} value={e.id}>{`${e.numero_empleado} — ${e.nombre_completo}`}</option>
-              ))}
-            </select>
-          </label>
-
-          <label style={{ fontSize: 12, color: 'var(--text-muted)' }}>Turno &amp; Evento
-            <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
-              <select value={turno} onChange={(e) => setTurno(e.target.value as 'MATUTINO' | 'NOCTURNO')} style={{ flex: 1, padding: 9, borderRadius: 8, background: 'var(--bg-input)', color: '#fff', border: '1px solid var(--border-subtle)' }}>
-                <option value="MATUTINO">Matutino</option>
-                <option value="NOCTURNO">Nocturno (12h)</option>
-              </select>
-              <select value={tipoEvento} onChange={(e) => setTipoEvento(e.target.value as typeof tipoEvento)} style={{ flex: 1, padding: 9, borderRadius: 8, background: 'var(--bg-input)', color: '#fff', border: '1px solid var(--border-subtle)' }}>
-                <option value="ENTRADA">ENTRADA</option>
-                <option value="SALIDA">SALIDA</option>
-                <option value="SALIDA_PERMISO">SALIDA PERMISO</option>
-                <option value="ENTRADA_PERMISO">ENTRADA PERMISO</option>
-              </select>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+              <input
+                value={busquedaPlanta}
+                onChange={(e) => setBusquedaPlanta(e.target.value)}
+                placeholder="Buscar planta (ej. BRP, Lear, 71)..."
+                className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500/50"
+              />
             </div>
-          </label>
 
-          <label style={{ fontSize: 12, color: 'var(--text-muted)' }}>Incidencia (15 siglas)
-            <select value={incidencia} onChange={(e) => setIncidencia(e.target.value)} style={{ width: '100%', padding: 9, borderRadius: 8, background: 'var(--bg-input)', color: '#fff', border: '1px solid var(--border-subtle)', marginTop: 4 }}>
-              {incidencias.map((i) => (
-                <option key={i.codigo} value={i.codigo}>{`${i.codigo} — ${i.nombre}`}</option>
+            <select
+              value={plantaId}
+              onChange={(e) => setPlantaId(e.target.value)}
+              className="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500/50"
+            >
+              {plantasFiltradas.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {`[${p.zona_nombre}] ${p.codigo_planta} — ${p.nombre}`}
+                </option>
               ))}
             </select>
-          </label>
+          </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
-            <input type="checkbox" checked={esOtros} onChange={(e) => setEsOtros(e.target.checked)} />
+        {/* Step 2: Guard Selection or Otros */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-5">
+          <div>
+            <label className="block text-xs font-semibold text-slate-400 mb-1.5">Guardia en Padrón</label>
+            <select
+              disabled={esOtros}
+              value={empleadoId}
+              onChange={(e) => setEmpleadoId(e.target.value)}
+              className="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-sm text-white disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-sky-500/50"
+            >
+              <option value="">— Escanear QR o seleccionar guardia —</option>
+              {empleados.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {`${e.numero_empleado} — ${e.nombre_completo}`}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-400 mb-1.5">Incidencia (15 Siglas)</label>
+            <select
+              value={incidencia}
+              onChange={(e) => setIncidencia(e.target.value)}
+              className="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500/50"
+            >
+              {incidencias.map((i) => (
+                <option key={i.codigo} value={i.codigo}>
+                  {`${i.codigo} — ${i.nombre}`}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Cubre-Descanso Toggle */}
+        <div className="mb-5 p-3 rounded-xl bg-slate-950/50 border border-white/10 flex flex-col sm:flex-row sm:items-center gap-3">
+          <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-200 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={esOtros}
+              onChange={(e) => setEsOtros(e.target.checked)}
+              className="w-4 h-4 rounded accent-sky-500"
+            />
+            <UserPlus className="w-4 h-4 text-sky-400" />
             Otros (Guardia Cubre-Descanso)
           </label>
           {esOtros && (
-            <input value={nombreExterno} onChange={(e) => setNombreExterno(e.target.value)} placeholder="Nombre completo del cubre-descanso" style={{ flex: 1, minWidth: 220, padding: 8, borderRadius: 8, background: 'var(--bg-input)', color: '#fff', border: '1px solid var(--border-subtle)' }} />
+            <input
+              value={nombreExterno}
+              onChange={(e) => setNombreExterno(e.target.value)}
+              placeholder="Nombre completo del guardia cubre-descanso"
+              className="flex-1 px-3 py-2 rounded-lg bg-slate-900 border border-white/10 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500/50"
+            />
           )}
         </div>
 
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-          <button type="button" onClick={() => void toggleScanner()} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '9px 14px', borderRadius: 8, border: '1px solid var(--border-subtle)', background: 'var(--bg-input)', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>
-            <QrCode size={16} /> {scanning ? 'Detener Cámara' : 'Escanear QR / Barras'}
+        {/* Step 3: Tactile Shift & Event Segmented Controls */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-5">
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-950/80 border border-white/10">
+            <button
+              type="button"
+              onClick={() => setTurno('MATUTINO')}
+              className={`inline-flex items-center justify-center gap-1.5 py-2.5 rounded-lg text-xs font-bold transition ${
+                turno === 'MATUTINO' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'text-slate-400'
+              }`}
+            >
+              <Sun className="w-4 h-4" /> Matutino
+            </button>
+            <button
+              type="button"
+              onClick={() => setTurno('NOCTURNO')}
+              className={`inline-flex items-center justify-center gap-1.5 py-2.5 rounded-lg text-xs font-bold transition ${
+                turno === 'NOCTURNO' ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/40' : 'text-slate-400'
+              }`}
+            >
+              <Moon className="w-4 h-4" /> Nocturno (12h)
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl bg-slate-950/80 border border-white/10">
+            {EVENTOS.map((ev) => (
+              <button
+                key={ev.id}
+                type="button"
+                onClick={() => setTipoEvento(ev.id)}
+                className={`py-2 px-2 rounded-lg text-[11px] font-bold transition ${
+                  tipoEvento === ev.id ? 'bg-sky-500 text-white shadow-sm' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {ev.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Step 4: Verification Bar (QR, GPS, Selfie, Submit) */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => void toggleScanner()}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-xs font-bold text-white transition"
+          >
+            <QrCode className="w-4 h-4 text-sky-400" /> {scanning ? 'Detener Cámara' : 'Escanear QR'}
           </button>
-          <button type="button" onClick={capturarGps} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '9px 14px', borderRadius: 8, border: '1px solid var(--border-subtle)', background: 'var(--bg-input)', color: coords ? '#10b981' : '#fff', fontWeight: 700, cursor: 'pointer' }}>
-            <MapPin size={16} /> {coords ? `GPS: ${coords.lat}, ${coords.lng}` : 'Capturar GPS'}
+
+          <button
+            type="button"
+            onClick={capturarGps}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs font-bold transition ${
+              coords
+                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                : 'bg-slate-800 hover:bg-slate-700 border-white/10 text-white'
+            }`}
+          >
+            <MapPin className="w-4 h-4" /> {coords ? `${coords.lat}, ${coords.lng}` : 'Capturar GPS'}
           </button>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '9px 14px', borderRadius: 8, border: '1px solid var(--border-subtle)', background: 'var(--bg-input)', color: selfieB64 ? '#10b981' : '#fff', fontWeight: 700, cursor: 'pointer', fontSize: 13 }}>
-            <Camera size={16} /> {selfieB64 ? 'Selfie Lista ✓' : 'Tomar Selfie'}
-            <input type="file" accept="image/*" capture="user" style={{ display: 'none' }} onChange={(e) => handleSelfie(e.target.files?.[0])} />
+
+          <label
+            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs font-bold cursor-pointer transition ${
+              selfieB64
+                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                : 'bg-slate-800 hover:bg-slate-700 border-white/10 text-white'
+            }`}
+          >
+            <Camera className="w-4 h-4" /> {selfieB64 ? 'Selfie Lista ✓' : 'Tomar Selfie'}
+            <input type="file" accept="image/*" capture="user" className="hidden" onChange={(e) => handleSelfie(e.target.files?.[0])} />
           </label>
-          <button type="button" onClick={() => void registrar()} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '9px 18px', borderRadius: 8, border: 'none', background: '#0ea5e9', color: '#fff', fontWeight: 800, cursor: 'pointer', marginLeft: 'auto' }}>
-            <CheckCircle2 size={16} /> Registrar Checada
+
+          {selfieB64 && (
+            <img src={selfieB64} alt="Selfie preview" className="w-10 h-10 rounded-xl object-cover border border-emerald-400/50" />
+          )}
+
+          <button
+            type="button"
+            disabled={guardando}
+            onClick={() => void registrar()}
+            className="w-full sm:w-auto sm:ml-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-[0.98] text-white text-sm font-extrabold shadow-lg shadow-sky-500/25 transition disabled:opacity-50"
+          >
+            <CheckCircle2 className="w-4 h-4" /> {guardando ? 'Guardando...' : 'Registrar Checada'}
           </button>
         </div>
 
-        {scanning && <div id="ceps-qr-reader" style={{ maxWidth: 320, marginTop: 12 }} />}
-        {msg && <div style={{ marginTop: 10, color: '#10b981', fontWeight: 700, fontSize: 13 }}>{msg}</div>}
-        {err && <div style={{ marginTop: 10, color: '#ef4444', fontWeight: 700, fontSize: 13 }}>{err}</div>}
-      </div>
+        {scanning && <div id="ceps-qr-reader" className="max-w-xs mt-4 rounded-xl overflow-hidden border border-sky-500/40" />}
+        {msg && <div className="mt-3 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold">{msg}</div>}
+        {err && <div className="mt-3 px-3 py-2 rounded-xl bg-red-500/15 border border-red-500/30 text-red-300 text-xs font-bold">{err}</div>}
+      </section>
 
-      <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 12, padding: 16, overflowX: 'auto' }}>
-        <h3 style={{ marginTop: 0, fontSize: 15 }}>Bitácora Reciente</h3>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
-          <thead>
-            <tr style={{ borderBottom: '1px solid var(--border-subtle)', textAlign: 'left', color: 'var(--text-muted)' }}>
-              <th style={{ padding: 8 }}>Fecha / Hora</th>
-              <th style={{ padding: 8 }}>Desglose</th>
-              <th style={{ padding: 8 }}>Guardia</th>
-              <th style={{ padding: 8 }}>Planta Cubierta</th>
-              <th style={{ padding: 8 }}>Evento</th>
-              <th style={{ padding: 8 }}>Inc.</th>
-            </tr>
-          </thead>
-          <tbody>
-            {registros.map((r) => (
-              <tr key={r.id} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-                <td style={{ padding: 8 }}>{r.fecha_operativa} {r.hora_registro.slice(11, 16)}</td>
-                <td style={{ padding: 8, fontWeight: 800 }}>{r.codigo_desglose}</td>
-                <td style={{ padding: 8 }}>{r.guardia_nombre}</td>
-                <td style={{ padding: 8 }}>{r.planta_cubierta_nombre}</td>
-                <td style={{ padding: 8 }}>{r.tipo_evento} ({r.turno})</td>
-                <td style={{ padding: 8 }}>{r.incidencia_codigo}</td>
+      {/* Responsive Log: Cards on Mobile, Table on Desktop */}
+      <section className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 sm:p-6">
+        <h3 className="text-sm font-extrabold text-white mb-3">Bitácora Reciente ({registros.length})</h3>
+
+        {/* Mobile Cards */}
+        <div className="grid grid-cols-1 gap-2.5 md:hidden">
+          {registros.slice(0, 20).map((r) => (
+            <div key={r.id} className="p-3.5 rounded-xl bg-slate-950/70 border border-white/10 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-xs font-extrabold text-sky-400">{r.codigo_desglose}</span>
+                <span className="text-[11px] text-slate-400">{r.fecha_operativa} · {r.hora_registro.slice(11, 16)}</span>
+              </div>
+              <div className="font-bold text-sm text-white">{r.guardia_nombre}</div>
+              <div className="text-xs text-slate-400">{r.planta_cubierta_nombre}</div>
+              <div className="flex items-center gap-2 pt-1">
+                <span className="px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-300 text-[10px] font-bold">{r.tipo_evento}</span>
+                <span className="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 text-[10px] font-bold">{r.turno}</span>
+                <span className="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 text-[10px] font-bold">{r.incidencia_codigo}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Desktop Table */}
+        <div className="hidden md:block overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="border-b border-white/10 text-slate-400">
+                <th className="py-2.5 px-3">Fecha / Hora</th>
+                <th className="py-2.5 px-3">Desglose</th>
+                <th className="py-2.5 px-3">Guardia</th>
+                <th className="py-2.5 px-3">Planta Cubierta</th>
+                <th className="py-2.5 px-3">Evento</th>
+                <th className="py-2.5 px-3">Inc.</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody className="divide-y divide-white/5">
+              {registros.map((r) => (
+                <tr key={r.id} className="hover:bg-white/[0.02]">
+                  <td className="py-2.5 px-3 font-mono text-slate-300">{r.fecha_operativa} {r.hora_registro.slice(11, 16)}</td>
+                  <td className="py-2.5 px-3 font-mono font-extrabold text-sky-400">{r.codigo_desglose}</td>
+                  <td className="py-2.5 px-3 font-semibold text-white">{r.guardia_nombre}</td>
+                  <td className="py-2.5 px-3 text-slate-300">{r.planta_cubierta_nombre}</td>
+                  <td className="py-2.5 px-3">{r.tipo_evento} ({r.turno})</td>
+                  <td className="py-2.5 px-3 font-bold text-amber-300">{r.incidencia_codigo}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   )
 }

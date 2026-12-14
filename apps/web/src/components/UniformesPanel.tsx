@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Package, CheckCircle2, ShieldCheck } from 'lucide-react'
+import { Package, CheckCircle2, ShieldCheck, AlertTriangle, X } from 'lucide-react'
 
 interface Prenda {
   id: number
@@ -36,6 +36,7 @@ export function UniformesPanel() {
   const [guardia, setGuardia] = useState('')
   const [proveedor, setProveedor] = useState('')
   const [gerente, setGerente] = useState('Gerencia CEPS')
+  const [firmaModal, setFirmaModal] = useState<Movimiento | null>(null)
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
 
@@ -83,86 +84,152 @@ export function UniformesPanel() {
     })
     const d = await r.json()
     if (d.status === 'ok') {
+      setFirmaModal(null)
       setMsg(`Movimiento #${id} autorizado con firma digital (${String(d.firma_digital_hash).slice(0, 14)}...).`)
       await cargar()
     }
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 12, padding: 16 }}>
-        <h3 style={{ marginTop: 0, fontSize: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Package size={18} color="#38bdf8" /> Almacén de Uniformes y Kardex
-        </h3>
+    <div className="space-y-5">
+      {/* Stock Cards Strip */}
+      <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        {prendas.map((p) => {
+          const bajo = p.stock_actual <= p.stock_minimo
+          return (
+            <div key={p.id} className={`p-3.5 rounded-2xl border bg-slate-900/70 backdrop-blur-md ${bajo ? 'border-red-500/40' : 'border-white/10'}`}>
+              <div className="flex items-center justify-between mb-1">
+                <span className="font-mono text-[10px] text-sky-400 font-bold">{p.sku}</span>
+                {bajo && <AlertTriangle className="w-3.5 h-3.5 text-red-400" />}
+              </div>
+              <div className="text-xs font-bold text-white line-clamp-1">{p.nombre}</div>
+              <div className="mt-2 flex items-baseline justify-between">
+                <span className="text-[11px] text-slate-400">Talla {p.talla}</span>
+                <span className={`text-lg font-extrabold font-mono ${bajo ? 'text-red-400' : 'text-emerald-400'}`}>{p.stock_actual}</span>
+              </div>
+            </div>
+          )
+        })}
+      </section>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginBottom: 12 }}>
-          <label style={{ fontSize: 12, color: 'var(--text-muted)' }}>Prenda / Talla
-            <select value={uniformeId} onChange={(e) => setUniformeId(e.target.value)} style={{ width: '100%', padding: 9, borderRadius: 8, background: 'var(--bg-input)', color: '#fff', border: '1px solid var(--border-subtle)', marginTop: 4 }}>
-              {prendas.map((p) => <option key={p.id} value={p.id}>{`${p.sku} — ${p.nombre} (${p.talla}) · Stock: ${p.stock_actual}`}</option>)}
+      {/* Kardex Movement Form */}
+      <section className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 sm:p-6 shadow-xl">
+        <div className="mb-4">
+          <span className="text-[11px] font-mono uppercase tracking-widest text-sky-400">[MOD-03] Control de Almacén</span>
+          <h2 className="text-lg sm:text-xl font-extrabold text-white flex items-center gap-2">
+            <Package className="w-5 h-5 text-sky-400" /> Entradas, Salidas y Kardex
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+          <div>
+            <label className="block text-xs font-semibold text-slate-400 mb-1.5">Prenda / Talla</label>
+            <select value={uniformeId} onChange={(e) => setUniformeId(e.target.value)} className="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-sm text-white">
+              {prendas.map((p) => <option key={p.id} value={p.id}>{`${p.sku} — ${p.nombre} (${p.talla})`}</option>)}
             </select>
-          </label>
-          <label style={{ fontSize: 12, color: 'var(--text-muted)' }}>Tipo Movimiento
-            <select value={tipo} onChange={(e) => setTipo(e.target.value as typeof tipo)} style={{ width: '100%', padding: 9, borderRadius: 8, background: 'var(--bg-input)', color: '#fff', border: '1px solid var(--border-subtle)', marginTop: 4 }}>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-400 mb-1.5">Tipo Movimiento</label>
+            <select value={tipo} onChange={(e) => setTipo(e.target.value as typeof tipo)} className="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-sm text-white">
               <option value="SALIDA_GUARDIA">Entrega a Guardia (Salida)</option>
               <option value="ENTRADA_PROVEEDOR">Entrada de Proveedor</option>
             </select>
-          </label>
-          <label style={{ fontSize: 12, color: 'var(--text-muted)' }}>Cantidad
-            <input type="number" min={1} value={cantidad} onChange={(e) => setCantidad(Number(e.target.value))} style={{ width: '100%', padding: 9, borderRadius: 8, background: 'var(--bg-input)', color: '#fff', border: '1px solid var(--border-subtle)', marginTop: 4 }} />
-          </label>
-          <label style={{ fontSize: 12, color: 'var(--text-muted)' }}>{tipo === 'SALIDA_GUARDIA' ? 'Guardia' : 'Proveedor'}
-            <input value={tipo === 'SALIDA_GUARDIA' ? guardia : proveedor} onChange={(e) => tipo === 'SALIDA_GUARDIA' ? setGuardia(e.target.value) : setProveedor(e.target.value)} placeholder={tipo === 'SALIDA_GUARDIA' ? 'Nombre del guardia' : 'Nombre del proveedor'} style={{ width: '100%', padding: 9, borderRadius: 8, background: 'var(--bg-input)', color: '#fff', border: '1px solid var(--border-subtle)', marginTop: 4 }} />
-          </label>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-400 mb-1.5">Cantidad</label>
+            <input type="number" min={1} value={cantidad} onChange={(e) => setCantidad(Number(e.target.value))} className="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-sm text-white" />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-400 mb-1.5">{tipo === 'SALIDA_GUARDIA' ? 'Guardia' : 'Proveedor'}</label>
+            <input
+              value={tipo === 'SALIDA_GUARDIA' ? guardia : proveedor}
+              onChange={(e) => (tipo === 'SALIDA_GUARDIA' ? setGuardia(e.target.value) : setProveedor(e.target.value))}
+              placeholder={tipo === 'SALIDA_GUARDIA' ? 'Nombre del guardia' : 'Nombre del proveedor'}
+              className="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-sm text-white"
+            />
+          </div>
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-          <label style={{ fontSize: 12, color: 'var(--text-muted)' }}>Firmante Gerencia:
-            <input value={gerente} onChange={(e) => setGerente(e.target.value)} style={{ marginLeft: 8, padding: 6, borderRadius: 6, background: 'var(--bg-input)', color: '#fff', border: '1px solid var(--border-subtle)' }} />
-          </label>
-          <button onClick={() => void registrar()} style={{ padding: '9px 16px', borderRadius: 8, border: 'none', background: '#0ea5e9', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>
+        <div className="flex justify-end">
+          <button onClick={() => void registrar()} className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-sm font-extrabold shadow-lg shadow-sky-500/25 transition">
             Registrar en Kardex
           </button>
         </div>
-        {msg && <div style={{ marginTop: 10, color: '#10b981', fontWeight: 700, fontSize: 13 }}>{msg}</div>}
-        {err && <div style={{ marginTop: 10, color: '#ef4444', fontWeight: 700, fontSize: 13 }}>{err}</div>}
-      </div>
 
-      <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 12, padding: 16 }}>
-        <h3 style={{ marginTop: 0, fontSize: 15 }}>Kardex y Autorización con Firma Digital</h3>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
-          <thead>
-            <tr style={{ borderBottom: '1px solid var(--border-subtle)', textAlign: 'left', color: 'var(--text-muted)' }}>
-              <th style={{ padding: 8 }}>Prenda / Talla</th>
-              <th style={{ padding: 8 }}>Tipo</th>
-              <th style={{ padding: 8 }}>Cant.</th>
-              <th style={{ padding: 8 }}>Guardia / Proveedor</th>
-              <th style={{ padding: 8 }}>Estatus / Firma Digital</th>
-            </tr>
-          </thead>
-          <tbody>
-            {movimientos.map((m) => (
-              <tr key={m.id} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-                <td style={{ padding: 8 }}>{m.prenda_nombre} ({m.talla})</td>
-                <td style={{ padding: 8 }}>{m.tipo}</td>
-                <td style={{ padding: 8, fontWeight: 700 }}>{m.cantidad}</td>
-                <td style={{ padding: 8 }}>{m.guardia_nombre || m.proveedor || '—'}</td>
-                <td style={{ padding: 8 }}>
-                  {m.estatus === 'PENDIENTE_FIRMA' ? (
-                    <button onClick={() => void autorizar(m.id)} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 6, border: 'none', background: '#10b981', color: '#fff', fontWeight: 700, fontSize: 11.5, cursor: 'pointer' }}>
-                      <ShieldCheck size={13} /> Autorizar (Firma Digital)
-                    </button>
-                  ) : (
-                    <span style={{ color: '#10b981', fontWeight: 700 }}>
-                      <CheckCircle2 size={12} style={{ display: 'inline', marginRight: 4 }} />
-                      {m.autorizado_por} ({String(m.firma_digital_hash || '').slice(0, 10)})
-                    </span>
-                  )}
-                </td>
+        {msg && <div className="mt-3 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold">{msg}</div>}
+        {err && <div className="mt-3 px-3 py-2 rounded-xl bg-red-500/15 border border-red-500/30 text-red-300 text-xs font-bold">{err}</div>}
+      </section>
+
+      {/* Kardex History */}
+      <section className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 sm:p-6">
+        <h3 className="text-sm font-extrabold text-white mb-3">Kardex y Autorizaciones Gerenciales</h3>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="border-b border-white/10 text-slate-400">
+                <th className="py-2.5 px-3">Prenda / Talla</th>
+                <th className="py-2.5 px-3">Tipo</th>
+                <th className="py-2.5 px-3">Cant.</th>
+                <th className="py-2.5 px-3">Guardia / Proveedor</th>
+                <th className="py-2.5 px-3">Estatus / Firma Digital</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody className="divide-y divide-white/5">
+              {movimientos.map((m) => (
+                <tr key={m.id} className="hover:bg-white/[0.02]">
+                  <td className="py-2.5 px-3 font-semibold text-white">{m.prenda_nombre} ({m.talla})</td>
+                  <td className="py-2.5 px-3">{m.tipo}</td>
+                  <td className="py-2.5 px-3 font-mono font-extrabold">{m.cantidad}</td>
+                  <td className="py-2.5 px-3 text-slate-300">{m.guardia_nombre || m.proveedor || '—'}</td>
+                  <td className="py-2.5 px-3">
+                    {m.estatus === 'PENDIENTE_FIRMA' ? (
+                      <button
+                        onClick={() => setFirmaModal(m)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-white font-bold transition"
+                      >
+                        <ShieldCheck className="w-3.5 h-3.5" /> Autorizar (Firma Digital)
+                      </button>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-emerald-400 font-bold">
+                        <CheckCircle2 className="w-3.5 h-3.5" /> {m.autorizado_por} · <code className="font-mono">{String(m.firma_digital_hash || '').slice(0, 10)}</code>
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Manager Digital Signature Modal */}
+      {firmaModal && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-slate-900 p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h4 className="font-extrabold text-base text-white flex items-center gap-2">
+                <ShieldCheck className="w-5 h-5 text-emerald-400" /> Firma Digital Gerencial
+              </h4>
+              <button onClick={() => setFirmaModal(null)} className="text-slate-400 hover:text-white"><X className="w-5 h-5" /></button>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-950/80 border border-white/10 text-xs space-y-1 text-slate-300">
+              <div><strong>Prenda:</strong> {firmaModal.prenda_nombre} ({firmaModal.talla})</div>
+              <div><strong>Movimiento:</strong> {firmaModal.tipo} · Cantidad: <strong>{firmaModal.cantidad}</strong></div>
+              <div><strong>Destino / Origen:</strong> {firmaModal.guardia_nombre || firmaModal.proveedor || '—'}</div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-400 mb-1.5">Nombre del Gerente Autorizador</label>
+              <input value={gerente} onChange={(e) => setGerente(e.target.value)} className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-white/10 text-sm text-white" />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setFirmaModal(null)} className="px-4 py-2 rounded-xl border border-white/10 text-xs font-bold text-slate-300">Cancelar</button>
+              <button onClick={() => void autorizar(firmaModal.id)} className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-extrabold">
+                Firmar y Actualizar Stock
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

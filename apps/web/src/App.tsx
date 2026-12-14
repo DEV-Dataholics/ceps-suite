@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { ShieldCheck, Clock, Route, Package } from 'lucide-react'
-import { ChecadorPanel } from './components/ChecadorPanel'
-import { RondinesPanel } from './components/RondinesPanel'
-import { UniformesPanel } from './components/UniformesPanel'
+
+const ChecadorPanel = lazy(() => import('./components/ChecadorPanel').then((m) => ({ default: m.ChecadorPanel })))
+const RondinesPanel = lazy(() => import('./components/RondinesPanel').then((m) => ({ default: m.RondinesPanel })))
+const UniformesPanel = lazy(() => import('./components/UniformesPanel').then((m) => ({ default: m.UniformesPanel })))
 
 interface HealthState {
   status: string
@@ -16,69 +17,134 @@ interface CatalogosState {
   incidencias: Array<{ codigo: string; nombre: string }>
 }
 
+const TABS = [
+  { id: 'checador' as const, label: 'Checador', desktopLabel: 'Checador Móvil', icon: Clock },
+  { id: 'rondines' as const, label: 'Rondines', desktopLabel: 'Rondines y Patrullaje', icon: Route },
+  { id: 'uniformes' as const, label: 'Uniformes', desktopLabel: 'Almacén de Uniformes', icon: Package },
+]
+
 export default function App() {
   const [tab, setTab] = useState<'checador' | 'rondines' | 'uniformes'>('checador')
   const [health, setHealth] = useState<HealthState | null>(null)
   const [catalogos, setCatalogos] = useState<CatalogosState>({ plantas: [], empleados: [], incidencias: [] })
 
   useEffect(() => {
-    fetch('/api/v1/health').then((r) => r.json()).then((d: HealthState) => setHealth(d)).catch(() => setHealth(null))
-    fetch('/api/v1/catalogos').then((r) => r.json()).then((d) => {
-      if (d.status === 'ok') {
-        setCatalogos({ plantas: d.plantas || [], empleados: d.empleados || [], incidencias: d.incidencias || [] })
-      }
-    }).catch(() => undefined)
+    fetch('/api/v1/health')
+      .then((r) => r.json())
+      .then((d: HealthState) => setHealth(d))
+      .catch(() => setHealth(null))
+    fetch('/api/v1/catalogos')
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.status === 'ok') {
+          setCatalogos({ plantas: d.plantas || [], empleados: d.empleados || [], incidencias: d.incidencias || [] })
+        }
+      })
+      .catch(() => undefined)
   }, [])
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-      <header style={{ background: '#0f172a', borderBottom: '2px solid var(--accent)', padding: '14px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <ShieldCheck size={28} color="#38bdf8" />
-          <div>
-            <div style={{ fontWeight: 800, fontSize: 17, letterSpacing: '0.03em' }}>CEPS SUITE</div>
-            <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Control de Asistencia, Rondines y Almacén de Uniformes</div>
+    <div className="min-h-screen flex flex-col bg-[#070B14] text-slate-100 pb-24 md:pb-10">
+      {/* Glassmorphic Top Header */}
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0B1120]/85 backdrop-blur-md">
+        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center shadow-lg shadow-sky-500/10">
+              <ShieldCheck className="w-6 h-6 text-sky-400" />
+            </div>
+            <div>
+              <div className="font-extrabold tracking-tight text-base sm:text-lg text-white leading-tight">
+                CEPS <span className="text-sky-400">SUITE</span>
+              </div>
+              <div className="text-[11px] text-slate-400 hidden sm:block">
+                Control de Asistencia, Rondines y Almacén de Uniformes
+              </div>
+            </div>
           </div>
-        </div>
-        <div style={{ fontSize: 12, color: health?.status === 'ok' ? '#10b981' : '#f59e0b', fontWeight: 700 }}>
-          {health?.status === 'ok'
-            ? `● API Conectada (${health.plantas} plantas · ${health.incidencias} códigos)`
-            : '● Conectando API...'}
+
+          {/* Desktop Navigation */}
+          <nav className="hidden md:flex items-center gap-1.5 bg-slate-900/80 p-1 rounded-xl border border-white/10">
+            {TABS.map((t) => {
+              const Icon = t.icon
+              const active = tab === t.id
+              return (
+                <button
+                  key={t.id}
+                  onClick={() => setTab(t.id)}
+                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all duration-200 ${
+                    active
+                      ? 'bg-sky-500 text-white shadow-md shadow-sky-500/25'
+                      : 'text-slate-400 hover:text-white hover:bg-white/5'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  {t.desktopLabel}
+                </button>
+              )
+            })}
+          </nav>
+
+          {/* Live API Health Pill */}
+          <div
+            className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-bold border ${
+              health?.status === 'ok'
+                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                : 'bg-amber-500/10 border-amber-500/30 text-amber-400'
+            }`}
+          >
+            <span
+              className={`w-2 h-2 rounded-full ${
+                health?.status === 'ok' ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
+              }`}
+            />
+            {health?.status === 'ok'
+              ? `${health.plantas} plantas · ${health.incidencias} cód.`
+              : 'Conectando...'}
+          </div>
         </div>
       </header>
 
-      <nav style={{ display: 'flex', gap: 8, padding: '12px 20px', background: 'var(--bg-card)', borderBottom: '1px solid var(--border-subtle)', overflowX: 'auto' }}>
-        <button
-          onClick={() => setTab('checador')}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '9px 14px', borderRadius: 8, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, background: tab === 'checador' ? 'var(--accent)' : 'var(--bg-input)', color: '#fff' }}
+      {/* Main Content */}
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 pt-5">
+        <Suspense
+          fallback={
+            <div className="space-y-4 animate-pulse">
+              <div className="h-44 rounded-2xl bg-slate-900/70 border border-white/10" />
+              <div className="h-64 rounded-2xl bg-slate-900/70 border border-white/10" />
+            </div>
+          }
         >
-          <Clock size={16} /> Checador Móvil
-        </button>
-        <button
-          onClick={() => setTab('rondines')}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '9px 14px', borderRadius: 8, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, background: tab === 'rondines' ? 'var(--accent)' : 'var(--bg-input)', color: '#fff' }}
-        >
-          <Route size={16} /> Rondines y Patrullaje
-        </button>
-        <button
-          onClick={() => setTab('uniformes')}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '9px 14px', borderRadius: 8, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, background: tab === 'uniformes' ? 'var(--accent)' : 'var(--bg-input)', color: '#fff' }}
-        >
-          <Package size={16} /> Almacén de Uniformes
-        </button>
-      </nav>
-
-      <main style={{ flex: 1, padding: 20, maxWidth: 1200, width: '100%', margin: '0 auto' }}>
-        {tab === 'checador' && (
-          <ChecadorPanel
-            plantas={catalogos.plantas}
-            empleados={catalogos.empleados}
-            incidencias={catalogos.incidencias}
-          />
-        )}
-        {tab === 'rondines' && <RondinesPanel />}
-        {tab === 'uniformes' && <UniformesPanel />}
+          {tab === 'checador' && (
+            <ChecadorPanel
+              plantas={catalogos.plantas}
+              empleados={catalogos.empleados}
+              incidencias={catalogos.incidencias}
+            />
+          )}
+          {tab === 'rondines' && <RondinesPanel />}
+          {tab === 'uniformes' && <UniformesPanel />}
+        </Suspense>
       </main>
+
+      {/* Mobile-First Thumb Bottom Dock */}
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-50 border-t border-white/10 bg-[#0B1120]/95 backdrop-blur-lg px-3 py-2 flex items-center justify-around">
+        {TABS.map((t) => {
+          const Icon = t.icon
+          const active = tab === t.id
+          return (
+            <button
+              key={t.id}
+              onClick={() => setTab(t.id)}
+              className={`flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl transition-all ${
+                active ? 'text-sky-400 bg-sky-500/10' : 'text-slate-400'
+              }`}
+            >
+              <Icon className="w-5 h-5" />
+              <span className="text-[11px] font-bold">{t.label}</span>
+            </button>
+          )
+        })}
+      </nav>
     </div>
   )
 }
