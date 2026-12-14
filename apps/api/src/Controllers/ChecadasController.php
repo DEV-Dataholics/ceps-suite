@@ -1,0 +1,218 @@
+<?php
+
+namespace CepsSuite\Controllers;
+
+use CepsSuite\Database;
+
+class ChecadasController
+{
+    public static function index(): array
+    {
+        $pdo = Database::conn();
+        $fecha = $_GET['fecha'] ?? '';
+        $sql = "SELECT c.*,
+                    e.numero_empleado, e.folio_rh,
+                    COALESCE(e.nombre_completo, c.nombre_externo) AS guardia_nombre,
+                    pu.codigo_sufijo, pu.nombre AS puesto_nombre,
+                    pb.codigo_planta AS planta_base_codigo, pb.nombre AS planta_base_nombre,
+                    pc.codigo_planta AS planta_cubierta_codigo, pc.nombre AS planta_cubierta_nombre,
+                    pc.cruza_medianoche, z.nombre AS zona_nombre
+                FROM ceps_checadas c
+                LEFT JOIN ceps_empleados e ON e.id = c.empleado_id
+                LEFT JOIN ceps_puestos pu ON pu.id = e.puesto_id
+                LEFT JOIN ceps_plantas pb ON pb.id = c.planta_base_id
+                JOIN ceps_plantas pc ON pc.id = c.planta_cubierta_id
+                JOIN ceps_zonas z ON z.id = pc.zona_id";
+        $params = [];
+        if ($fecha !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha)) {
+            $sql .= ' WHERE c.fecha_operativa = ?';
+            $params[] = $fecha;
+        }
+        $sql .= ' ORDER BY c.hora_registro DESC LIMIT 250';
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+        return ['status' => 'ok', 'data' => $stmt->fetchAll()];
+    }
+
+    public static function create(): array
+    {
+        $pdo = Database::conn();
+        $raw = json_decode(file_get_contents('php://input') ?: '[]', true);
+        $data = is_array($raw) && ! empty($raw) ? $raw : $_POST;
+
+        $plantaCubId = (int) ($data['planta_cubierta_id'] ?? 0);
+        if ($plantaCubId <= 0) {
+            http_response_code(422);
+            return ['status' => 'error', 'message' => 'Seleccione una planta cubierta.'];
+        }
+
+        $esOtros = filter_var($data['es_cubre_descanso'] ?? false, FILTER_VALIDATE_BOOLEAN) ? 1 : 0;
+        $empId = ! empty($data['empleado_id']) ? (int) $data['empleado_id'] : null;
+        $qrToken = trim((string) ($data['qr_token'] ?? ''));
+
+        if ($empId === null && $qrToken !== '' && ! $esOtros) {
+            $sEmp = $pdo->prepare('SELECT id, planta_base_id, puesto_id FROM ceps_empleados WHERE qr_token = ? OR numero_empleado = ? LIMIT 1');
+            $sEmp->execute([$qrToken, $qrToken]);
+            $found = $sEmp->fetch();
+            if ($found) {
+                $empId = (int) $found['id'];
+            }
+        }
+
+        $nombreExterno = trim((string) ($data['nombre_externo'] ?? '')) ?: null;
+        if (! $empId && ! $nombreExterno) {
+            http_response_code(422);
+            return ['status' => 'error', 'message' => 'Seleccione un guardia o capture nombre de cubre-descanso (Otros).'];
+        }
+
+        $tipoEvento = in_array($data['tipo_evento'] ?? 'ENTRADA', ['ENTRADA', 'SALIDA', 'SALIDA_PERMISO', 'ENTRADA_PERMISO'], true)
+            ? $data['tipo_evento']
+            : 'ENTRADA';
+        $turno = ($data['turno'] ?? 'MATUTINO') === 'NOCTURNO' ? 'NOCTURNO' : 'MATUTINO';
+        $metodo = in_array($data['metodo_escaneo'] ?? 'QR', ['QR', 'BARRAS', 'MANUAL'], true) ? $data['metodo_escaneo'] : 'QR';
+        $incidencia = trim((string) ($data['incidencia_codigo'] ?? 'A')) ?: 'A';
+
+        $ahora = date('Y-m-d H:i:s');
+        $horaInt = (int) date('H');
+        // Turno nocturno cruzando medianoche: salidas antes de 08:00 pertenecen a la fecha operativa anterior
+        $fechaOp = ($turno === 'NOCTURNO' && $horaInt < 8)
+            ? date('Y-m-d', strtotime('-1 day'))
+            : date('Y-m-d');
+
+        $festivoStmt = $pdo->prepare('SELECT COUNT(*) FROM ceps_dias_festivos WHERE fecha = ? AND es_lft = 1');
+        $festivoStmt->execute([$fechaOp]);
+        $esFestivo = (int) $festivoStmt->fetchColumn() > 0 ? 1 : 0;
+
+        // Código desglose: codigo_planta + sufijo_puesto (ej. 71JG, 01)
+        $plStmt = $pdo->prepare('SELECT codigo_planta, cruza_medianoche FROM ceps_plantas WHERE id = ?');
+        $plStmt->execute([$plantaCubId]);
+        $plRow = $plStmt->fetch();
+        $codigoPlanta = $plRow ? (string) $plRow['codigo_planta'] : (string) $plantaCubId;
+
+        $plBaseId = ! empty($data['planta_base_id']) ? (int) $data['planta_base_id'] : null;
+        $sufijo = '';
+        if ($empId) {
+            $eStmt = $pdo->prepare('SELECT e.planta_base_id, p.codigo_sufijo FROM ceps_empleados e LEFT JOIN ceps_puestos p ON p.id = e.puesto_id WHERE e.id = ?');
+            $eStmt->execute([$empId]);
+            $eRow = $eStmt->fetch();
+            if ($eRow) {
+                $plBaseId = $plBaseId ?: ($eRow['planta_base_id'] ? (int) $eRow['planta_base_id'] : null);
+                $sufijo = (string) ($eRow['codigo_sufijo'] ?? '');
+            }
+        }
+        $codigoDesglose = $codigoPlanta . $sufijo;
+
+        // Guardar selfie si viene en base64
+        $selfiePath = null;
+        $selfieB64 = (string) ($data['selfie_base64'] ?? '');
+        if ($selfieB64 !== '' && preg_match('/^data:image\/(png|jpeg|jpg|webp);base64,(.+)$/i', $selfieB64, $m)) {
+            $dir = dirname(__DIR__, 2) . '/writable/selfies';
+            if (! is_dir($dir)) {
+                mkdir($dir, 0775, true);
+            }
+            $ext = strtolower($m[1]) === 'jpeg' ? 'jpg' : strtolower($m[1]);
+            $fn = 'selfie_' . date('YmdHis') . '_' . bin2hex(random_bytes(3)) . '.' . $ext;
+            file_put_contents($dir . '/' . $fn, base64_decode($m[2]));
+            $selfiePath = '/api/v1/checadas/selfie/' . $fn;
+        }
+
+        // Calcular minutos de permiso intrajornada si es ENTRADA_PERMISO y horas laboradas si es SALIDA
+        $permisoMin = 0;
+        $horasLabMin = 0;
+        if ($tipoEvento === 'ENTRADA_PERMISO' && $empId) {
+            $pStmt = $pdo->prepare("SELECT hora_registro FROM ceps_checadas WHERE empleado_id = ? AND fecha_operativa = ? AND tipo_evento = 'SALIDA_PERMISO' ORDER BY id DESC LIMIT 1");
+            $pStmt->execute([$empId, $fechaOp]);
+            $salPerm = $pStmt->fetchColumn();
+            if ($salPerm) {
+                $permisoMin = max(0, (int) round((strtotime($ahora) - strtotime((string) $salPerm)) / 60));
+            }
+        }
+        if ($tipoEvento === 'SALIDA' && $empId) {
+            $inStmt = $pdo->prepare("SELECT hora_registro FROM ceps_checadas WHERE empleado_id = ? AND fecha_operativa = ? AND tipo_evento = 'ENTRADA' ORDER BY id ASC LIMIT 1");
+            $inStmt->execute([$empId, $fechaOp]);
+            $ent = $inStmt->fetchColumn();
+            $sumPermStmt = $pdo->prepare("SELECT COALESCE(SUM(permiso_minutos), 0) FROM ceps_checadas WHERE empleado_id = ? AND fecha_operativa = ? AND tipo_evento = 'ENTRADA_PERMISO'");
+            $sumPermStmt->execute([$empId, $fechaOp]);
+            $totalPerm = (int) $sumPermStmt->fetchColumn();
+            if ($ent) {
+                $bruto = max(0, (int) round((strtotime($ahora) - strtotime((string) $ent)) / 60));
+                $horasLabMin = max(0, $bruto - $totalPerm);
+            }
+        }
+
+        $ins = $pdo->prepare('INSERT INTO ceps_checadas (empleado_id, es_cubre_descanso, nombre_externo, planta_base_id, planta_cubierta_id, tipo_evento, turno, fecha_operativa, hora_registro, metodo_escaneo, latitud, longitud, selfie_path, codigo_desglose, incidencia_codigo, es_festivo_lft, permiso_minutos, horas_laboradas_min, notas) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+        $ins->execute([
+            $empId,
+            $esOtros,
+            $nombreExterno,
+            $plBaseId,
+            $plantaCubId,
+            $tipoEvento,
+            $turno,
+            $fechaOp,
+            $ahora,
+            $metodo,
+            isset($data['latitud']) && $data['latitud'] !== '' ? (float) $data['latitud'] : null,
+            isset($data['longitud']) && $data['longitud'] !== '' ? (float) $data['longitud'] : null,
+            $selfiePath,
+            $codigoDesglose,
+            $incidencia,
+            $esFestivo,
+            $permisoMin,
+            $horasLabMin,
+            trim((string) ($data['notas'] ?? '')) ?: null,
+        ]);
+
+        return [
+            'status'          => 'ok',
+            'id'              => (int) $pdo->lastInsertId(),
+            'fecha_operativa' => $fechaOp,
+            'codigo_desglose' => $codigoDesglose,
+            'es_festivo_lft'  => (bool) $esFestivo,
+            'permiso_minutos' => $permisoMin,
+        ];
+    }
+
+    public static function exportExcel(): void
+    {
+        $rows = self::index()['data'];
+        header('Content-Type: application/vnd.ms-excel; charset=utf-8');
+        header('Content-Disposition: attachment; filename="CEPS_Checador_Nomina_' . date('Y-m-d') . '.xls"');
+        $safe = static function ($v): string {
+            $s = str_replace(["\r", "\n"], ' ', (string) ($v ?? ''));
+            if (preg_match('/^[=+\-@]/', $s)) {
+                $s = "'" . $s;
+            }
+            return htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        };
+        echo "\xEF\xBB\xBF<html><head><meta charset='utf-8'></head><body><table border='1'><thead><tr>";
+        $cols = ['Fecha', 'Zona', 'Cod. Planta', 'Planta Cubierta', 'Punto Base', 'Clave Desglose', 'Llave Fecha+Desglose', 'No. Emp', 'Folio RH', 'Guardia', 'Puesto', 'Turno', 'Cruza Medianoche', 'Festivo LFT', 'Incidencia', 'Evento', 'Hora', 'Min. Permiso', 'Horas Lab.', 'GPS'];
+        foreach ($cols as $c) {
+            echo "<th>{$safe($c)}</th>";
+        }
+        echo '</tr></thead><tbody>';
+        foreach ($rows as $r) {
+            $llave = ($r['fecha_operativa'] ?? '') . '_' . ($r['codigo_desglose'] ?? '');
+            $hrs = $r['horas_laboradas_min'] ? sprintf('%02d:%02d', intdiv((int) $r['horas_laboradas_min'], 60), (int) $r['horas_laboradas_min'] % 60) : '00:00';
+            $gps = ($r['latitud'] && $r['longitud']) ? ($r['latitud'] . ', ' . $r['longitud']) : '';
+            echo '<tr>';
+            echo "<td>{$safe($r['fecha_operativa'])}</td><td>{$safe($r['zona_nombre'])}</td><td>{$safe($r['planta_cubierta_codigo'])}</td><td>{$safe($r['planta_cubierta_nombre'])}</td><td>{$safe($r['planta_base_nombre'] ?: 'Cubre-Descanso')}</td><td>{$safe($r['codigo_desglose'])}</td><td>{$safe($llave)}</td><td>{$safe($r['numero_empleado'] ?: 'OTRO')}</td><td>{$safe($r['folio_rh'])}</td><td>{$safe($r['guardia_nombre'])}</td><td>{$safe($r['puesto_nombre'] ?: 'Oficial')}</td><td>{$safe($r['turno'])}</td><td>{$safe($r['cruza_medianoche'] ? 'SI' : 'NO')}</td><td>{$safe($r['es_festivo_lft'] ? 'SI' : 'NO')}</td><td>{$safe($r['incidencia_codigo'])}</td><td>{$safe($r['tipo_evento'])}</td><td>{$safe($r['hora_registro'])}</td><td>{$safe($r['permiso_minutos'])}</td><td>{$safe($hrs)}</td><td>{$safe($gps)}</td>";
+            echo '</tr>';
+        }
+        echo '</tbody></table></body></html>';
+        exit;
+    }
+
+    public static function servirSelfie(string $file): void
+    {
+        $safe = basename($file);
+        $path = dirname(__DIR__, 2) . '/writable/selfies/' . $safe;
+        if (! is_file($path)) {
+            http_response_code(404);
+            exit;
+        }
+        header('Content-Type: ' . (mime_content_type($path) ?: 'image/jpeg'));
+        readfile($path);
+        exit;
+    }
+}

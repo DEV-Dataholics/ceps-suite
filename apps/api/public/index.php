@@ -14,6 +14,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 require_once dirname(__DIR__) . '/src/Database.php';
 require_once dirname(__DIR__) . '/src/Controllers/BootstrapController.php';
+require_once dirname(__DIR__) . '/src/Controllers/ChecadasController.php';
 
 $uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
@@ -35,6 +36,20 @@ try {
     if ($method === 'GET' && $route === '/catalogos') {
         echo json_encode(\CepsSuite\Controllers\BootstrapController::catalogos(), JSON_UNESCAPED_UNICODE);
         exit;
+    }
+    if ($method === 'GET' && $route === '/checadas') {
+        echo json_encode(\CepsSuite\Controllers\ChecadasController::index(), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'POST' && $route === '/checadas') {
+        echo json_encode(\CepsSuite\Controllers\ChecadasController::create(), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'GET' && $route === '/checadas/export-excel') {
+        \CepsSuite\Controllers\ChecadasController::exportExcel();
+    }
+    if ($method === 'GET' && preg_match('#^/checadas/selfie/([^/]+)$#', $route, $m)) {
+        \CepsSuite\Controllers\ChecadasController::servirSelfie($m[1]);
     }
 
     http_response_code(404);

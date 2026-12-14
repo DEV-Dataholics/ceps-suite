@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ShieldCheck, Clock, Route, Package } from 'lucide-react'
+import { ChecadorPanel } from './components/ChecadorPanel'
 
 interface HealthState {
   status: string
@@ -7,15 +8,24 @@ interface HealthState {
   incidencias: number
 }
 
+interface CatalogosState {
+  plantas: Array<{ id: number; codigo_planta: string; nombre: string; zona_nombre: string; cruza_medianoche: number }>
+  empleados: Array<{ id: number; numero_empleado: string; nombre_completo: string; qr_token: string; planta_base_id: number | null }>
+  incidencias: Array<{ codigo: string; nombre: string }>
+}
+
 export default function App() {
   const [tab, setTab] = useState<'checador' | 'rondines' | 'uniformes'>('checador')
   const [health, setHealth] = useState<HealthState | null>(null)
+  const [catalogos, setCatalogos] = useState<CatalogosState>({ plantas: [], empleados: [], incidencias: [] })
 
   useEffect(() => {
-    fetch('/api/v1/health')
-      .then((r) => r.json())
-      .then((d: HealthState) => setHealth(d))
-      .catch(() => setHealth(null))
+    fetch('/api/v1/health').then((r) => r.json()).then((d: HealthState) => setHealth(d)).catch(() => setHealth(null))
+    fetch('/api/v1/catalogos').then((r) => r.json()).then((d) => {
+      if (d.status === 'ok') {
+        setCatalogos({ plantas: d.plantas || [], empleados: d.empleados || [], incidencias: d.incidencias || [] })
+      }
+    }).catch(() => undefined)
   }, [])
 
   return (
@@ -57,16 +67,21 @@ export default function App() {
       </nav>
 
       <main style={{ flex: 1, padding: 20, maxWidth: 1200, width: '100%', margin: '0 auto' }}>
-        <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 12, padding: 20 }}>
-          <h2 style={{ marginTop: 0, fontSize: 18 }}>
-            {tab === 'checador' && 'MOD-01: Checador Móvil QR/GPS/Selfie'}
-            {tab === 'rondines' && 'MOD-02: Control de Rondines y Checkpoints'}
-            {tab === 'uniformes' && 'MOD-03: Almacén e Inventario de Uniformes'}
-          </h2>
-          <p style={{ color: 'var(--text-muted)', fontSize: 14 }}>
-            Infraestructura base lista (DDL-00). Los módulos operativos se activan progresivamente.
-          </p>
-        </div>
+        {tab === 'checador' && (
+          <ChecadorPanel
+            plantas={catalogos.plantas}
+            empleados={catalogos.empleados}
+            incidencias={catalogos.incidencias}
+          />
+        )}
+        {tab !== 'checador' && (
+          <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 12, padding: 20 }}>
+            <h2 style={{ marginTop: 0, fontSize: 18 }}>
+              {tab === 'rondines' ? 'MOD-02: Control de Rondines y Checkpoints' : 'MOD-03: Almacén e Inventario de Uniformes'}
+            </h2>
+            <p style={{ color: 'var(--text-muted)', fontSize: 14 }}>Módulo en despliegue secuencial.</p>
+          </div>
+        )}
       </main>
     </div>
   )
