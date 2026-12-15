@@ -273,6 +273,24 @@ export function ChecadorPanel({ plantas, empleados, puestos, equiposConsigna, pe
     }
   }
 
+  const descargarExcelNomina = async () => {
+    try {
+      const r = await fetch('/api/v1/checadas/export-excel')
+      if (!r.ok) throw new Error('Error generando Excel')
+      const blob = await r.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `CEPS_Nomina_${new Date().toISOString().slice(0, 10)}.xlsx`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'No se pudo descargar el Excel')
+    }
+  }
+
   const exportarPdf = async () => {
     const { jsPDF } = await import('jspdf')
     const doc = new jsPDF({ orientation: 'landscape' })
@@ -298,12 +316,7 @@ export function ChecadorPanel({ plantas, empleados, puestos, equiposConsigna, pe
           </div>
           {!esCaseta && puedeExportar && (
             <div className="flex flex-wrap gap-2">
-              <a
-                href="/api/v1/checadas/export-excel"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 text-xs font-bold transition"
-              >
-                <FileSpreadsheet className="w-4 h-4" /> Excel Nómina (B–U)
-              </a>
+              <button type="button" onClick={() => void descargarExcelNomina()} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 text-xs font-bold transition"><FileSpreadsheet className="w-4 h-4" /> Excel Nómina (B–U)</button>
               <button
                 onClick={() => void exportarPdf()}
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-orange-500/15 border border-orange-500/30 text-orange-300 hover:bg-orange-500/25 text-xs font-bold transition"

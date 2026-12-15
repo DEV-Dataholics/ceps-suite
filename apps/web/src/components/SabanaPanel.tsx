@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { CalendarDays, Search, AlertTriangle, CheckCircle2, Users, X, Sparkles } from 'lucide-react'
+import { CalendarDays, Search, AlertTriangle, CheckCircle2, Users, X, Sparkles, FileSpreadsheet } from 'lucide-react'
 import type { PerfilCeps } from '../App'
 
 interface Props {
@@ -212,6 +212,25 @@ export function SabanaPanel({ zonas, plantas, perfil }: Props) {
     }
   }
 
+  const descargarExcelSabana = async () => {
+    try {
+      const qs = new URLSearchParams({ anio: String(anio), semana: String(semana), zona, planta_id: plantaId })
+      const r = await fetch(`/api/v1/checadas/export-excel?${qs.toString()}`)
+      if (!r.ok) throw new Error('Error generando Excel')
+      const blob = await r.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `CEPS_Nomina_Sem${semana}_${anio}.xlsx`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'No se pudo descargar el Excel')
+    }
+  }
+
   const excInfo = EXCEPCIONES.find((e) => e.codigo === excCodigo)
 
   return (
@@ -229,15 +248,25 @@ export function SabanaPanel({ zonas, plantas, perfil }: Props) {
             )}
           </div>
 
-          <button
-            type="button"
-            disabled={vaciosVisibles.length === 0 || guardando}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => void descargarExcelSabana()}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 text-xs font-extrabold transition"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              Excel Nómina (B–U)
+            </button>
+            <button
+              type="button"
+              disabled={vaciosVisibles.length === 0 || guardando}
             onClick={() => setConfirmDescansos(true)}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 text-xs font-extrabold transition disabled:opacity-40"
           >
             <Sparkles className="w-4 h-4" />
             Asignar Descanso (D) a vacíos visibles ({vaciosVisibles.length})
           </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 mb-4">
