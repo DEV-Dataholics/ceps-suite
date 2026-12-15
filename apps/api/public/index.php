@@ -17,6 +17,7 @@ require_once dirname(__DIR__) . '/src/XlsxBuilder.php';
 require_once dirname(__DIR__) . '/src/Controllers/BootstrapController.php';
 require_once dirname(__DIR__) . '/src/Controllers/ChecadasController.php';
 require_once dirname(__DIR__) . '/src/Controllers/SabanaController.php';
+require_once dirname(__DIR__) . '/src/Controllers/ReportesStpsController.php';
 require_once dirname(__DIR__) . '/src/Controllers/RondinesController.php';
 require_once dirname(__DIR__) . '/src/Controllers/UniformesController.php';
 
@@ -106,6 +107,16 @@ try {
     if ($method === 'POST' && $route === '/uniformes/movimientos/autorizar') {
         echo json_encode(\CepsSuite\Controllers\UniformesController::autorizarMovimiento(), JSON_UNESCAPED_UNICODE);
         exit;
+    }
+
+    if ($method === 'GET' && $route === '/reportes-stps/reporte1') {
+        \CepsSuite\Controllers\ReportesStpsController::reporte1();
+    }
+    if ($method === 'GET' && $route === '/reportes-stps/reporte2') {
+        \CepsSuite\Controllers\ReportesStpsController::reporte2();
+    }
+    if ($method === 'GET' && $route === '/reportes-stps/export-excel') {
+        \CepsSuite\Controllers\ReportesStpsController::exportExcel();
     }
 
     http_response_code(404);
