@@ -1,11 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Camera, MapPin, QrCode, FileSpreadsheet, FileText, CheckCircle2, Search, UserPlus, Sun, Moon } from 'lucide-react'
+import { Camera, MapPin, QrCode, FileSpreadsheet, FileText, CheckCircle2, Search, UserPlus, Sun, Moon, Lock, ShieldAlert } from 'lucide-react'
 import { Html5Qrcode } from 'html5-qrcode'
+import type { PerfilCeps } from '../App'
 
 interface Props {
-  plantas: Array<{ id: number; codigo_planta: string; nombre: string; zona_nombre: string; cruza_medianoche: number }>
+  plantas: Array<{
+    id: number
+    codigo_planta: string
+    nombre: string
+    zona_nombre: string
+    cruza_medianoche: number
+    requiere_evidencia_foto?: number
+  }>
   empleados: Array<{ id: number; numero_empleado: string; nombre_completo: string; qr_token: string; planta_base_id: number | null }>
-  incidencias: Array<{ codigo: string; nombre: string }>
+  puestos: Array<{ id: number; codigo_sufijo: string; nombre: string }>
+  equiposConsigna: Array<{ id: number; device_token: string; nombre_equipo: string; planta_id: number; codigo_planta: string; planta_nombre: string }>
+  perfil: PerfilCeps
+  deviceToken: string
+  onReloadCatalogos: () => void
 }
 
 interface ChecadaRow {
@@ -24,17 +36,32 @@ interface ChecadaRow {
   horas_laboradas_min: number
   latitud: string | null
   longitud: string | null
-  selfie_path: string | null
 }
 
-const EVENTOS: Array<{ id: 'ENTRADA' | 'SALIDA' | 'SALIDA_PERMISO' | 'ENTRADA_PERMISO'; label: string }> = [
+const EVENTOS: Array<{ id: 'ENTRADA' | 'COMIDA_30' | 'SALIDA_PERMISO' | 'ENTRADA_PERMISO' | 'SALIDA'; label: string }> = [
   { id: 'ENTRADA', label: 'Entrada' },
-  { id: 'SALIDA', label: 'Salida' },
+  { id: 'COMIDA_30', label: 'Comida (30 min)' },
   { id: 'SALIDA_PERMISO', label: 'Sal. Permiso' },
   { id: 'ENTRADA_PERMISO', label: 'Ent. Permiso' },
+  { id: 'SALIDA', label: 'Salida' },
 ]
 
-export function ChecadorPanel({ plantas, empleados, incidencias }: Props) {
+const COBERTURAS_CAMPO = [
+  { codigo: 'A', label: 'Normal (A)' },
+  { codigo: 'DT', label: 'Descanso Trabajado (DT)' },
+  { codigo: '/', label: 'Doblete (/)' },
+]
+
+export function ChecadorPanel({ plantas, empleados, puestos, equiposConsigna, perfil, deviceToken, onReloadCatalogos }: Props) {
+  const esCaseta = perfil === 'CASETA_GUARDIA'
+  const esSupervisorOAdmin = perfil === 'SUPERVISOR' || perfil === 'ADMIN'
+  const puedeExportar = perfil === 'ADMIN' || perfil === 'NOMINAS_STPS' || perfil === 'RECURSOS_HUMANOS'
+
+  const equipoAsignado = useMemo(
+    () => equiposConsigna.find((ec) => ec.device_token === deviceToken) || null,
+    [equiposConsigna, deviceToken],
+  )
+
   const [registros, setRegistros] = useState<ChecadaRow[]>([])
   const [zonaFiltro, setZonaFiltro] = useState<string>('TODAS')
   const [busquedaPlanta, setBusquedaPlanta] = useState('')
@@ -42,14 +69,17 @@ export function ChecadorPanel({ plantas, empleados, incidencias }: Props) {
   const [empleadoId, setEmpleadoId] = useState<string>('')
   const [esOtros, setEsOtros] = useState(false)
   const [nombreExterno, setNombreExterno] = useState('')
+  const [puestoCubierto, setPuestoCubierto] = useState('')
+  const [modoContingencia, setModoContingencia] = useState(false)
   const [qrToken, setQrToken] = useState('')
   const [turno, setTurno] = useState<'MATUTINO' | 'NOCTURNO'>('MATUTINO')
-  const [tipoEvento, setTipoEvento] = useState<'ENTRADA' | 'SALIDA' | 'SALIDA_PERMISO' | 'ENTRADA_PERMISO'>('ENTRADA')
+  const [tipoEvento, setTipoEvento] = useState<'ENTRADA' | 'COMIDA_30' | 'SALIDA_PERMISO' | 'ENTRADA_PERMISO' | 'SALIDA'>('ENTRADA')
   const [incidencia, setIncidencia] = useState('A')
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null)
-  const [selfieB64, setSelfieB64] = useState('')
+  const [evidenciaB64, setEvidenciaB64] = useState('')
   const [scanning, setScanning] = useState(false)
   const [guardando, setGuardando] = useState(false)
+  const [guardandoFotoCfg, setGuardandoFotoCfg] = useState(false)
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
   const scannerRef = useRef<Html5Qrcode | null>(null)
@@ -64,6 +94,13 @@ export function ChecadorPanel({ plantas, empleados, incidencias }: Props) {
     void cargar()
   }, [cargar])
 
+  useEffect(() => {
+    if (esCaseta) {
+      setEsOtros(false)
+      setIncidencia('A')
+    }
+  }, [esCaseta])
+
   const zonas = useMemo(() => {
     const set = new Set(plantas.map((p) => p.zona_nombre))
     return ['TODAS', ...Array.from(set)]
@@ -72,17 +109,73 @@ export function ChecadorPanel({ plantas, empleados, incidencias }: Props) {
   const plantasFiltradas = useMemo(() => {
     const q = busquedaPlanta.trim().toLowerCase()
     return plantas.filter((p) => {
-      if (zonaFiltro !== 'TODAS' && p.zona_nombre !== zonaFiltro) return false
-      if (!q) return true
-      return p.nombre.toLowerCase().includes(q) || p.codigo_planta.toLowerCase().includes(q)
+      if (!esCaseta && zonaFiltro !== 'TODAS' && p.zona_nombre !== zonaFiltro) return false
+      if (!esCaseta && q) {
+        return p.nombre.toLowerCase().includes(q) || p.codigo_planta.toLowerCase().includes(q)
+      }
+      return true
     })
-  }, [plantas, zonaFiltro, busquedaPlanta])
+  }, [plantas, zonaFiltro, busquedaPlanta, esCaseta])
 
   useEffect(() => {
+    if (esCaseta && equipoAsignado) {
+      setPlantaId(String(equipoAsignado.planta_id))
+      return
+    }
     if (plantasFiltradas.length > 0 && !plantasFiltradas.some((p) => String(p.id) === plantaId)) {
       setPlantaId(String(plantasFiltradas[0].id))
     }
-  }, [plantasFiltradas, plantaId])
+  }, [plantasFiltradas, plantaId, esCaseta, equipoAsignado])
+
+  const plantaSeleccionada = useMemo(
+    () => plantas.find((p) => String(p.id) === plantaId) || null,
+    [plantas, plantaId],
+  )
+  const requiereFotoEvidencia = Number(plantaSeleccionada?.requiere_evidencia_foto || 0) === 1
+
+  const toggleEvidenciaPlanta = async (checked: boolean) => {
+    if (!plantaSeleccionada) return
+    setGuardandoFotoCfg(true)
+    setErr('')
+    try {
+      const r = await fetch('/api/v1/plantas/evidencia-foto', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ planta_id: plantaSeleccionada.id, requiere_evidencia_foto: checked ? 1 : 0 }),
+      })
+      const d = await r.json()
+      if (!r.ok || d.status !== 'ok') throw new Error(d.message || 'No se pudo guardar configuración')
+      onReloadCatalogos()
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Error guardando configuración de fotografía')
+    } finally {
+      setGuardandoFotoCfg(false)
+    }
+  }
+
+  const toggleConsignaEquipo = async () => {
+    if (!plantaSeleccionada) return
+    setErr('')
+    try {
+      const activo = equipoAsignado && equipoAsignado.planta_id === plantaSeleccionada.id ? 0 : 1
+      const r = await fetch('/api/v1/equipos-consigna', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          device_token: deviceToken,
+          nombre_equipo: `Caseta ${plantaSeleccionada.codigo_planta}`,
+          planta_id: plantaSeleccionada.id,
+          activo,
+        }),
+      })
+      const d = await r.json()
+      if (!r.ok || d.status !== 'ok') throw new Error(d.message || 'Error configurando consigna')
+      setMsg(activo ? `Dispositivo vinculado en Equipos en Consigna a ${plantaSeleccionada.nombre}` : 'Dispositivo desvinculado de Equipos en Consigna')
+      onReloadCatalogos()
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Error configurando equipo en consigna')
+    }
+  }
 
   const capturarGps = () => {
     if (!navigator.geolocation) return
@@ -125,10 +218,10 @@ export function ChecadorPanel({ plantas, empleados, incidencias }: Props) {
     }, 100)
   }
 
-  const handleSelfie = (file: File | undefined) => {
+  const handleEvidencia = (file: File | undefined) => {
     if (!file) return
     const reader = new FileReader()
-    reader.onload = () => setSelfieB64(String(reader.result || ''))
+    reader.onload = () => setEvidenciaB64(String(reader.result || ''))
     reader.readAsDataURL(file)
   }
 
@@ -148,17 +241,18 @@ export function ChecadorPanel({ plantas, empleados, incidencias }: Props) {
           qr_token: qrToken,
           tipo_evento: tipoEvento,
           turno,
-          incidencia_codigo: incidencia,
+          incidencia_codigo: esCaseta ? 'A' : incidencia,
           latitud: coords?.lat ?? null,
           longitud: coords?.lng ?? null,
-          selfie_base64: selfieB64 || null,
+          evidencia_base64: requiereFotoEvidencia && evidenciaB64 ? evidenciaB64 : null,
           metodo_escaneo: qrToken ? 'QR' : 'MANUAL',
+          notas: [puestoCubierto ? `Puesto: ${puestoCubierto}` : '', modoContingencia ? 'Modo Contingencia' : ''].filter(Boolean).join(' | ') || null,
         }),
       })
       const d = await res.json()
       if (!res.ok || d.status !== 'ok') throw new Error(d.message || 'Error al registrar')
       setMsg(`Registro guardado (${d.codigo_desglose} · ${d.fecha_operativa})`)
-      setSelfieB64('')
+      setEvidenciaB64('')
       await cargar()
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Error registrando checada')
@@ -188,70 +282,122 @@ export function ChecadorPanel({ plantas, empleados, incidencias }: Props) {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
           <div>
             <span className="text-[11px] font-mono uppercase tracking-widest text-sky-400">[MOD-01] Checador en Campo</span>
-            <h2 className="text-lg sm:text-xl font-extrabold text-white">Registro de Asistencia QR / GPS / Selfie</h2>
+            <h2 className="text-lg sm:text-xl font-extrabold text-white">Registro de Asistencia QR y Ubicación en Caseta</h2>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <a
-              href="/api/v1/checadas/export-excel"
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 text-xs font-bold transition"
-            >
-              <FileSpreadsheet className="w-4 h-4" /> Excel Nómina (B–U)
-            </a>
-            <button
-              onClick={() => void exportarPdf()}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-orange-500/15 border border-orange-500/30 text-orange-300 hover:bg-orange-500/25 text-xs font-bold transition"
-            >
-              <FileText className="w-4 h-4" /> PDF
-            </button>
-          </div>
+          {!esCaseta && puedeExportar && (
+            <div className="flex flex-wrap gap-2">
+              <a
+                href="/api/v1/checadas/export-excel"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 text-xs font-bold transition"
+              >
+                <FileSpreadsheet className="w-4 h-4" /> Excel Nómina (B–U)
+              </a>
+              <button
+                onClick={() => void exportarPdf()}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-orange-500/15 border border-orange-500/30 text-orange-300 hover:bg-orange-500/25 text-xs font-bold transition"
+              >
+                <FileText className="w-4 h-4" /> PDF
+              </button>
+            </div>
+          )}
         </div>
 
-        {/* Step 1: Zone Filter Chips + Searchable 121-Plant Picker */}
+        {/* Step 1: Plant Selection (Clean Kiosk for Caseta/Consigna vs Full Filter for Supervisor/Admin) */}
         <div className="space-y-2.5 mb-5">
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-            {zonas.map((z) => (
+          {esCaseta && equipoAsignado ? (
+            <div className="flex items-center justify-between px-4 py-3 rounded-xl bg-sky-500/10 border border-sky-500/30">
+              <div className="flex items-center gap-2.5">
+                <Lock className="w-4 h-4 text-sky-400" />
+                <div>
+                  <div className="text-[11px] uppercase tracking-wider text-sky-300 font-bold">Planta Asignada en Consigna</div>
+                  <div className="text-sm font-extrabold text-white">{equipoAsignado.codigo_planta} — {equipoAsignado.planta_nombre}</div>
+                </div>
+              </div>
+              <span className="text-[11px] font-mono text-slate-400">{deviceToken}</span>
+            </div>
+          ) : (
+            <>
+              {!esCaseta && (
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                  {zonas.map((z) => (
+                    <button
+                      key={z}
+                      type="button"
+                      onClick={() => setZonaFiltro(z)}
+                      className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition ${
+                        zonaFiltro === z
+                          ? 'bg-sky-500 text-white shadow-sm shadow-sky-500/30'
+                          : 'bg-slate-800/80 text-slate-400 hover:text-white border border-white/5'
+                      }`}
+                    >
+                      {z}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className={`grid grid-cols-1 ${esCaseta ? '' : 'md:grid-cols-2'} gap-3`}>
+                {!esCaseta && (
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                    <input
+                      value={busquedaPlanta}
+                      onChange={(e) => setBusquedaPlanta(e.target.value)}
+                      placeholder="Buscar planta (ej. BRP, Lear, 71)..."
+                      className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500/50"
+                    />
+                  </div>
+                )}
+
+                <div>
+                  {esCaseta && <label className="block text-xs font-semibold text-slate-400 mb-1.5">Planta</label>}
+                  <select
+                    value={plantaId}
+                    onChange={(e) => setPlantaId(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500/50"
+                  >
+                    {plantasFiltradas.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {`[${p.zona_nombre}] ${p.codigo_planta} — ${p.nombre}`}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </>
+          )}
+
+          {esSupervisorOAdmin && plantaSeleccionada && (
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  disabled={guardandoFotoCfg}
+                  checked={requiereFotoEvidencia}
+                  onChange={(e) => void toggleEvidenciaPlanta(e.target.checked)}
+                  className="rounded border-white/20 bg-slate-950 text-sky-500 focus:ring-sky-500"
+                />
+                <span>Fotografía de evidencia del punto requerida en esta planta</span>
+              </label>
+
               <button
-                key={z}
                 type="button"
-                onClick={() => setZonaFiltro(z)}
-                className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition ${
-                  zonaFiltro === z
-                    ? 'bg-sky-500 text-white shadow-sm shadow-sky-500/30'
-                    : 'bg-slate-800/80 text-slate-400 hover:text-white border border-white/5'
+                onClick={() => void toggleConsignaEquipo()}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold border transition ${
+                  equipoAsignado?.planta_id === plantaSeleccionada.id
+                    ? 'bg-sky-500/20 border-sky-400/40 text-sky-300'
+                    : 'bg-slate-800/80 border-white/10 text-slate-300 hover:text-white'
                 }`}
               >
-                {z}
+                <Lock className="w-3.5 h-3.5" />
+                {equipoAsignado?.planta_id === plantaSeleccionada.id ? 'Equipos en Consigna: Vinculado' : 'Vincular en Equipos en Consigna'}
               </button>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-              <input
-                value={busquedaPlanta}
-                onChange={(e) => setBusquedaPlanta(e.target.value)}
-                placeholder="Buscar planta (ej. BRP, Lear, 71)..."
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500/50"
-              />
             </div>
-
-            <select
-              value={plantaId}
-              onChange={(e) => setPlantaId(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500/50"
-            >
-              {plantasFiltradas.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {`[${p.zona_nombre}] ${p.codigo_planta} — ${p.nombre}`}
-                </option>
-              ))}
-            </select>
-          </div>
+          )}
         </div>
 
-        {/* Step 2: Guard Selection or Otros */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-5">
+        {/* Step 2: Guard Selection */}
+        <div className={`grid grid-cols-1 ${esCaseta ? '' : 'md:grid-cols-2'} gap-3 mb-5`}>
           <div>
             <label className="block text-xs font-semibold text-slate-400 mb-1.5">Guardia en Padrón</label>
             <select
@@ -269,52 +415,71 @@ export function ChecadorPanel({ plantas, empleados, incidencias }: Props) {
             </select>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-400 mb-1.5">Incidencia (15 Siglas)</label>
-            <select
-              value={incidencia}
-              onChange={(e) => setIncidencia(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500/50"
-            >
-              {incidencias.map((i) => (
-                <option key={i.codigo} value={i.codigo}>
-                  {`${i.codigo} — ${i.nombre}`}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {/* Cubre-Descanso Toggle */}
-        <div className="mb-5 p-3 rounded-xl bg-slate-950/50 border border-white/10 flex flex-col sm:flex-row sm:items-center gap-3">
-          <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-200 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={esOtros}
-              onChange={(e) => setEsOtros(e.target.checked)}
-              className="w-4 h-4 rounded accent-sky-500"
-            />
-            <UserPlus className="w-4 h-4 text-sky-400" />
-            Otros (Guardia Cubre-Descanso)
-          </label>
-          {esOtros && (
-            <input
-              value={nombreExterno}
-              onChange={(e) => setNombreExterno(e.target.value)}
-              placeholder="Nombre completo del guardia cubre-descanso"
-              className="flex-1 px-3 py-2 rounded-lg bg-slate-900 border border-white/10 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500/50"
-            />
+          {!esCaseta && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-400 mb-1.5">Puesto Cubierto Hoy</label>
+              <select
+                value={puestoCubierto}
+                onChange={(e) => setPuestoCubierto(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500/50"
+              >
+                <option value="">— Puesto titular / estándar —</option>
+                {puestos.map((pu) => (
+                  <option key={pu.id} value={pu.codigo_sufijo}>
+                    {`${pu.codigo_sufijo} — ${pu.nombre}`}
+                  </option>
+                ))}
+              </select>
+            </div>
           )}
         </div>
 
-        {/* Step 3: Tactile Shift & Event Segmented Controls */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-5">
-          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-950/80 border border-white/10">
+        {/* Otros (Guardia Cubre-Descanso) & Modo Contingencia — Supervisor/Admin only */}
+        {!esCaseta && (
+          <div className="mb-5 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setEsOtros((v) => !v)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition ${
+                esOtros
+                  ? 'bg-amber-500/20 border-amber-400/50 text-amber-300'
+                  : 'bg-slate-800/70 border-white/10 text-slate-300 hover:text-white'
+              }`}
+            >
+              <UserPlus className="w-3.5 h-3.5" /> Otros (Guardia Cubre-Descanso)
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setModoContingencia((v) => !v)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition ${
+                modoContingencia
+                  ? 'bg-rose-500/20 border-rose-400/50 text-rose-300'
+                  : 'bg-slate-800/70 border-white/10 text-slate-300 hover:text-white'
+              }`}
+            >
+              <ShieldAlert className="w-3.5 h-3.5" /> Modo Contingencia
+            </button>
+
+            {esOtros && (
+              <input
+                value={nombreExterno}
+                onChange={(e) => setNombreExterno(e.target.value)}
+                placeholder="Nombre completo del guardia cubre-descanso..."
+                className="flex-1 min-w-[220px] px-3 py-1.5 rounded-lg bg-slate-950/70 border border-amber-500/30 text-sm text-white focus:outline-none"
+              />
+            )}
+          </div>
+        )}
+
+        {/* Step 3: Turno, 5 Eventos & Cobertura Trabajada (Supervisor/Admin only) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 mb-5">
+          <div className="lg:col-span-3 flex gap-2">
             <button
               type="button"
               onClick={() => setTurno('MATUTINO')}
-              className={`inline-flex items-center justify-center gap-1.5 py-2.5 rounded-lg text-xs font-bold transition ${
-                turno === 'MATUTINO' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'text-slate-400'
+              className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold border transition ${
+                turno === 'MATUTINO' ? 'bg-amber-500/20 border-amber-400 text-amber-300' : 'bg-slate-950/60 border-white/10 text-slate-400'
               }`}
             >
               <Sun className="w-4 h-4" /> Matutino
@@ -322,31 +487,52 @@ export function ChecadorPanel({ plantas, empleados, incidencias }: Props) {
             <button
               type="button"
               onClick={() => setTurno('NOCTURNO')}
-              className={`inline-flex items-center justify-center gap-1.5 py-2.5 rounded-lg text-xs font-bold transition ${
-                turno === 'NOCTURNO' ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/40' : 'text-slate-400'
+              className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold border transition ${
+                turno === 'NOCTURNO' ? 'bg-indigo-500/25 border-indigo-400 text-indigo-300' : 'bg-slate-950/60 border-white/10 text-slate-400'
               }`}
             >
               <Moon className="w-4 h-4" /> Nocturno (12h)
             </button>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl bg-slate-950/80 border border-white/10">
+          <div className={`${esCaseta ? 'lg:col-span-9' : 'lg:col-span-5'} grid grid-cols-2 sm:grid-cols-5 gap-1.5`}>
             {EVENTOS.map((ev) => (
               <button
                 key={ev.id}
                 type="button"
                 onClick={() => setTipoEvento(ev.id)}
-                className={`py-2 px-2 rounded-lg text-[11px] font-bold transition ${
-                  tipoEvento === ev.id ? 'bg-sky-500 text-white shadow-sm' : 'text-slate-400 hover:text-white'
+                className={`py-2.5 px-2 rounded-xl text-[11px] font-bold border transition ${
+                  tipoEvento === ev.id
+                    ? 'bg-sky-500 text-white border-sky-400 shadow-md shadow-sky-500/20'
+                    : 'bg-slate-950/60 border-white/10 text-slate-300 hover:bg-slate-800'
                 }`}
               >
                 {ev.label}
               </button>
             ))}
           </div>
+
+          {!esCaseta && (
+            <div className="lg:col-span-4 flex gap-1.5">
+              {COBERTURAS_CAMPO.map((cob) => (
+                <button
+                  key={cob.codigo}
+                  type="button"
+                  onClick={() => setIncidencia(cob.codigo)}
+                  className={`flex-1 py-2.5 px-2 rounded-xl text-[11px] font-bold border transition ${
+                    incidencia === cob.codigo
+                      ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300'
+                      : 'bg-slate-950/60 border-white/10 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {cob.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
-        {/* Step 4: Verification Bar (QR, GPS, Selfie, Submit) */}
+        {/* Step 4: Verification Bar (QR, GPS, Conditional Rear Evidencia, Submit) */}
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
@@ -368,19 +554,29 @@ export function ChecadorPanel({ plantas, empleados, incidencias }: Props) {
             <MapPin className="w-4 h-4" /> {coords ? `${coords.lat}, ${coords.lng}` : 'Capturar GPS'}
           </button>
 
-          <label
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs font-bold cursor-pointer transition ${
-              selfieB64
-                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                : 'bg-slate-800 hover:bg-slate-700 border-white/10 text-white'
-            }`}
-          >
-            <Camera className="w-4 h-4" /> {selfieB64 ? 'Selfie Lista ✓' : 'Tomar Selfie'}
-            <input type="file" accept="image/*" capture="user" className="hidden" onChange={(e) => handleSelfie(e.target.files?.[0])} />
-          </label>
+          {requiereFotoEvidencia && (
+            <>
+              <label
+                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs font-bold cursor-pointer transition ${
+                  evidenciaB64
+                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                    : 'bg-slate-800 hover:bg-slate-700 border-white/10 text-white'
+                }`}
+              >
+                <Camera className="w-4 h-4" /> {evidenciaB64 ? 'Evidencia Lista ✓' : 'Capturar Evidencia del Punto'}
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="hidden"
+                  onChange={(e) => handleEvidencia(e.target.files?.[0])}
+                />
+              </label>
 
-          {selfieB64 && (
-            <img src={selfieB64} alt="Selfie preview" className="w-10 h-10 rounded-xl object-cover border border-emerald-400/50" />
+              {evidenciaB64 && (
+                <img src={evidenciaB64} alt="Evidencia del punto" className="w-10 h-10 rounded-xl object-cover border border-emerald-400/50" />
+              )}
+            </>
           )}
 
           <button
@@ -398,11 +594,10 @@ export function ChecadorPanel({ plantas, empleados, incidencias }: Props) {
         {err && <div className="mt-3 px-3 py-2 rounded-xl bg-red-500/15 border border-red-500/30 text-red-300 text-xs font-bold">{err}</div>}
       </section>
 
-      {/* Responsive Log: Cards on Mobile, Table on Desktop */}
+      {/* Responsive Log */}
       <section className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 sm:p-6">
         <h3 className="text-sm font-extrabold text-white mb-3">Bitácora Reciente ({registros.length})</h3>
 
-        {/* Mobile Cards */}
         <div className="grid grid-cols-1 gap-2.5 md:hidden">
           {registros.slice(0, 20).map((r) => (
             <div key={r.id} className="p-3.5 rounded-xl bg-slate-950/70 border border-white/10 space-y-1.5">
@@ -421,28 +616,31 @@ export function ChecadorPanel({ plantas, empleados, incidencias }: Props) {
           ))}
         </div>
 
-        {/* Desktop Table */}
         <div className="hidden md:block overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
+          <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-white/10 text-slate-400">
-                <th className="py-2.5 px-3">Fecha / Hora</th>
-                <th className="py-2.5 px-3">Desglose</th>
-                <th className="py-2.5 px-3">Guardia</th>
-                <th className="py-2.5 px-3">Planta Cubierta</th>
-                <th className="py-2.5 px-3">Evento</th>
-                <th className="py-2.5 px-3">Inc.</th>
+              <tr className="border-b border-white/10 text-slate-400 uppercase tracking-wider text-[11px]">
+                <th className="py-2.5 px-2">Fecha</th>
+                <th className="py-2.5 px-2">Código</th>
+                <th className="py-2.5 px-2">Guardia</th>
+                <th className="py-2.5 px-2">Planta Cubierta</th>
+                <th className="py-2.5 px-2">Evento</th>
+                <th className="py-2.5 px-2">Turno</th>
+                <th className="py-2.5 px-2">Inc.</th>
+                <th className="py-2.5 px-2">Hora</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
-              {registros.map((r) => (
+              {registros.slice(0, 40).map((r) => (
                 <tr key={r.id} className="hover:bg-white/[0.02]">
-                  <td className="py-2.5 px-3 font-mono text-slate-300">{r.fecha_operativa} {r.hora_registro.slice(11, 16)}</td>
-                  <td className="py-2.5 px-3 font-mono font-extrabold text-sky-400">{r.codigo_desglose}</td>
-                  <td className="py-2.5 px-3 font-semibold text-white">{r.guardia_nombre}</td>
-                  <td className="py-2.5 px-3 text-slate-300">{r.planta_cubierta_nombre}</td>
-                  <td className="py-2.5 px-3">{r.tipo_evento} ({r.turno})</td>
-                  <td className="py-2.5 px-3 font-bold text-amber-300">{r.incidencia_codigo}</td>
+                  <td className="py-2.5 px-2 font-mono text-slate-300">{r.fecha_operativa}</td>
+                  <td className="py-2.5 px-2 font-mono font-bold text-sky-400">{r.codigo_desglose}</td>
+                  <td className="py-2.5 px-2 font-semibold text-white">{r.guardia_nombre}</td>
+                  <td className="py-2.5 px-2 text-slate-300">{r.planta_cubierta_nombre}</td>
+                  <td className="py-2.5 px-2"><span className="px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 font-bold">{r.tipo_evento}</span></td>
+                  <td className="py-2.5 px-2 text-slate-300">{r.turno}</td>
+                  <td className="py-2.5 px-2 font-bold text-amber-300">{r.incidencia_codigo}</td>
+                  <td className="py-2.5 px-2 font-mono text-slate-400">{r.hora_registro.slice(11, 16)}</td>
                 </tr>
               ))}
             </tbody>

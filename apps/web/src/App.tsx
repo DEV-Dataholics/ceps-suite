@@ -1,9 +1,24 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
-import { ShieldCheck, Clock, Route, Package } from 'lucide-react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { ShieldCheck, Clock, Route, Package, UserCog } from 'lucide-react'
 
 const ChecadorPanel = lazy(() => import('./components/ChecadorPanel').then((m) => ({ default: m.ChecadorPanel })))
 const RondinesPanel = lazy(() => import('./components/RondinesPanel').then((m) => ({ default: m.RondinesPanel })))
 const UniformesPanel = lazy(() => import('./components/UniformesPanel').then((m) => ({ default: m.UniformesPanel })))
+
+export type PerfilCeps =
+  | 'CASETA_GUARDIA'
+  | 'SUPERVISOR'
+  | 'RECURSOS_HUMANOS'
+  | 'NOMINAS_STPS'
+  | 'ADMIN'
+
+export const PERFILES_CEPS: Array<{ id: PerfilCeps; label: string }> = [
+  { id: 'CASETA_GUARDIA', label: 'Caseta / Guardia' },
+  { id: 'SUPERVISOR', label: 'Jefe de Grupo / Supervisor' },
+  { id: 'RECURSOS_HUMANOS', label: 'Recursos Humanos' },
+  { id: 'NOMINAS_STPS', label: 'Nóminas y Cumplimiento STPS' },
+  { id: 'ADMIN', label: 'Administrador' },
+]
 
 interface HealthState {
   status: string
@@ -11,43 +26,88 @@ interface HealthState {
   incidencias: number
 }
 
-interface CatalogosState {
-  plantas: Array<{ id: number; codigo_planta: string; nombre: string; zona_nombre: string; cruza_medianoche: number }>
+export interface CatalogosState {
+  plantas: Array<{
+    id: number
+    codigo_planta: string
+    nombre: string
+    zona_nombre: string
+    cruza_medianoche: number
+    requiere_evidencia_foto?: number
+  }>
   empleados: Array<{ id: number; numero_empleado: string; nombre_completo: string; qr_token: string; planta_base_id: number | null }>
+  puestos: Array<{ id: number; codigo_sufijo: string; nombre: string }>
   incidencias: Array<{ codigo: string; nombre: string }>
+  equipos_consigna: Array<{ id: number; device_token: string; nombre_equipo: string; planta_id: number; codigo_planta: string; planta_nombre: string }>
 }
 
 const TABS = [
   { id: 'checador' as const, label: 'Checador', desktopLabel: 'Checador Móvil', icon: Clock },
   { id: 'rondines' as const, label: 'Rondines', desktopLabel: 'Rondines y Patrullaje', icon: Route },
-  { id: 'uniformes' as const, label: 'Uniformes', desktopLabel: 'Almacén de Uniformes', icon: Package },
+  { id: 'uniformes' as const, label: 'Almacén', desktopLabel: 'Almacén Operativo', icon: Package },
 ]
+
+function getOrCreateDeviceToken(): string {
+  const key = 'ceps_device_token'
+  let tok = localStorage.getItem(key)
+  if (!tok) {
+    tok = 'DEV-' + Math.random().toString(36).slice(2, 10).toUpperCase()
+    localStorage.setItem(key, tok)
+  }
+  return tok
+}
 
 export default function App() {
   const [tab, setTab] = useState<'checador' | 'rondines' | 'uniformes'>('checador')
+  const [perfil, setPerfil] = useState<PerfilCeps>(() => {
+    const saved = localStorage.getItem('ceps_perfil') as PerfilCeps | null
+    return saved || 'ADMIN'
+  })
+  const [deviceToken] = useState<string>(() => getOrCreateDeviceToken())
   const [health, setHealth] = useState<HealthState | null>(null)
-  const [catalogos, setCatalogos] = useState<CatalogosState>({ plantas: [], empleados: [], incidencias: [] })
+  const [catalogos, setCatalogos] = useState<CatalogosState>({
+    plantas: [],
+    empleados: [],
+    puestos: [],
+    incidencias: [],
+    equipos_consigna: [],
+  })
+
+  const cargarCatalogos = useCallback(() => {
+    fetch('/api/v1/catalogos')
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.status === 'ok') {
+          setCatalogos({
+            plantas: d.plantas || [],
+            empleados: d.empleados || [],
+            puestos: d.puestos || [],
+            incidencias: d.incidencias || [],
+            equipos_consigna: d.equipos_consigna || [],
+          })
+        }
+      })
+      .catch(() => undefined)
+  }, [])
 
   useEffect(() => {
     fetch('/api/v1/health')
       .then((r) => r.json())
       .then((d: HealthState) => setHealth(d))
       .catch(() => setHealth(null))
-    fetch('/api/v1/catalogos')
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.status === 'ok') {
-          setCatalogos({ plantas: d.plantas || [], empleados: d.empleados || [], incidencias: d.incidencias || [] })
-        }
-      })
-      .catch(() => undefined)
-  }, [])
+    cargarCatalogos()
+  }, [cargarCatalogos])
+
+  const handlePerfilChange = (p: PerfilCeps) => {
+    setPerfil(p)
+    localStorage.setItem('ceps_perfil', p)
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-[#070B14] text-slate-100 pb-24 md:pb-10">
       {/* Glassmorphic Top Header */}
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0B1120]/85 backdrop-blur-md">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center shadow-lg shadow-sky-500/10">
               <ShieldCheck className="w-6 h-6 text-sky-400" />
@@ -57,7 +117,7 @@ export default function App() {
                 CEPS <span className="text-sky-400">SUITE</span>
               </div>
               <div className="text-[11px] text-slate-400 hidden sm:block">
-                Control de Asistencia, Rondines y Almacén de Uniformes
+                Control de Asistencia LFT/STPS y Rondines
               </div>
             </div>
           </div>
@@ -84,22 +144,40 @@ export default function App() {
             })}
           </nav>
 
-          {/* Live API Health Pill */}
-          <div
-            className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-bold border ${
-              health?.status === 'ok'
-                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
-                : 'bg-amber-500/10 border-amber-500/30 text-amber-400'
-            }`}
-          >
-            <span
-              className={`w-2 h-2 rounded-full ${
-                health?.status === 'ok' ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
+          {/* Profile Switcher & Health Pill */}
+          <div className="flex items-center gap-2">
+            <div className="inline-flex items-center gap-1.5 bg-slate-900/90 border border-white/10 rounded-xl px-2.5 py-1.5">
+              <UserCog className="w-3.5 h-3.5 text-sky-400" />
+              <select
+                aria-label="Perfil activo"
+                value={perfil}
+                onChange={(e) => handlePerfilChange(e.target.value as PerfilCeps)}
+                className="bg-transparent text-[11px] font-bold text-white focus:outline-none cursor-pointer"
+              >
+                {PERFILES_CEPS.map((p) => (
+                  <option key={p.id} value={p.id} className="bg-slate-900 text-white">
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div
+              className={`hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-bold border ${
+                health?.status === 'ok'
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                  : 'bg-amber-500/10 border-amber-500/30 text-amber-400'
               }`}
-            />
-            {health?.status === 'ok'
-              ? `${health.plantas} plantas · ${health.incidencias} cód.`
-              : 'Conectando...'}
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  health?.status === 'ok' ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
+                }`}
+              />
+              {health?.status === 'ok'
+                ? `${health.plantas} plantas`
+                : 'Conectando...'}
+            </div>
           </div>
         </div>
       </header>
@@ -118,7 +196,11 @@ export default function App() {
             <ChecadorPanel
               plantas={catalogos.plantas}
               empleados={catalogos.empleados}
-              incidencias={catalogos.incidencias}
+              puestos={catalogos.puestos}
+              equiposConsigna={catalogos.equipos_consigna}
+              perfil={perfil}
+              deviceToken={deviceToken}
+              onReloadCatalogos={cargarCatalogos}
             />
           )}
           {tab === 'rondines' && <RondinesPanel />}

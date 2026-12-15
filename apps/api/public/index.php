@@ -50,8 +50,8 @@ try {
     if ($method === 'GET' && $route === '/checadas/export-excel') {
         \CepsSuite\Controllers\ChecadasController::exportExcel();
     }
-    if ($method === 'GET' && preg_match('#^/checadas/selfie/([^/]+)$#', $route, $m)) {
-        \CepsSuite\Controllers\ChecadasController::servirSelfie($m[1]);
+    if ($method === 'GET' && preg_match('#^/checadas/evidencia/([^/]+)$#', $route, $m)) {
+        \CepsSuite\Controllers\ChecadasController::servirEvidencia($m[1]);
     }
     if ($method === 'GET' && $route === '/rondines/circuitos') {
         echo json_encode(\CepsSuite\Controllers\RondinesController::circuitos(), JSON_UNESCAPED_UNICODE);

@@ -102,18 +102,18 @@ class ChecadasController
         }
         $codigoDesglose = $codigoPlanta . $sufijo;
 
-        // Guardar selfie si viene en base64
+        // Guardar fotografia de evidencia del punto si viene en base64
         $selfiePath = null;
         $selfieB64 = (string) ($data['selfie_base64'] ?? '');
         if ($selfieB64 !== '' && preg_match('/^data:image\/(png|jpeg|jpg|webp);base64,(.+)$/i', $selfieB64, $m)) {
-            $dir = dirname(__DIR__, 2) . '/writable/selfies';
+            $dir = dirname(__DIR__, 2) . '/writable/evidencias';
             if (! is_dir($dir)) {
                 mkdir($dir, 0775, true);
             }
             $ext = strtolower($m[1]) === 'jpeg' ? 'jpg' : strtolower($m[1]);
-            $fn = 'selfie_' . date('YmdHis') . '_' . bin2hex(random_bytes(3)) . '.' . $ext;
+            $fn = 'evidencia_' . date('YmdHis') . '_' . bin2hex(random_bytes(3)) . '.' . $ext;
             file_put_contents($dir . '/' . $fn, base64_decode($m[2]));
-            $selfiePath = '/api/v1/checadas/selfie/' . $fn;
+            $selfiePath = '/api/v1/checadas/evidencia/' . $fn;
         }
 
         // Calcular minutos de permiso intrajornada si es ENTRADA_PERMISO y horas laboradas si es SALIDA
@@ -203,7 +203,7 @@ class ChecadasController
         exit;
     }
 
-    public static function servirSelfie(string $file): void
+    public static function servirEvidencia(string $file): void
     {
         $safe = basename($file);
         $path = dirname(__DIR__, 2) . '/writable/selfies/' . $safe;
