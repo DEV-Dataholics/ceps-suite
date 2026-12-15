@@ -82,6 +82,7 @@ export function ChecadorPanel({ plantas, empleados, puestos, equiposConsigna, pe
   const [guardandoFotoCfg, setGuardandoFotoCfg] = useState(false)
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
+  const [horasSemanaEmp, setHorasSemanaEmp] = useState<number>(0)
   const scannerRef = useRef<Html5Qrcode | null>(null)
 
   const cargar = useCallback(async () => {
@@ -93,6 +94,17 @@ export function ChecadorPanel({ plantas, empleados, puestos, equiposConsigna, pe
   useEffect(() => {
     void cargar()
   }, [cargar])
+
+  useEffect(() => {
+    if (!empleadoId || esOtros) {
+      setHorasSemanaEmp(0)
+      return
+    }
+    fetch(`/api/v1/checadas/horas-semana?empleado_id=${empleadoId}`)
+      .then((r) => r.json())
+      .then((d) => setHorasSemanaEmp(Number(d.horas_semana || 0)))
+      .catch(() => setHorasSemanaEmp(0))
+  }, [empleadoId, esOtros])
 
   useEffect(() => {
     if (esCaseta) {
@@ -396,6 +408,12 @@ export function ChecadorPanel({ plantas, empleados, puestos, equiposConsigna, pe
           )}
         </div>
 
+        {horasSemanaEmp >= 58 && (
+          <div className="mb-4 px-4 py-2.5 rounded-xl bg-amber-500/15 border border-amber-400/50 text-amber-200 text-xs font-bold flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0" />
+            <span>Aviso preventivo semanal: este guardia acumula <strong>{horasSemanaEmp.toFixed(1)}h</strong> en la semana activa (Lunes a Domingo). Puedes continuar su registro si labora el turno.</span>
+          </div>
+        )}
         {/* Step 2: Guard Selection */}
         <div className={`grid grid-cols-1 ${esCaseta ? '' : 'md:grid-cols-2'} gap-3 mb-5`}>
           <div>

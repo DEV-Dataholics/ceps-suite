@@ -1,1 +1,1 @@
-{"root":["./src/App.tsx","./src/main.tsx","./src/components/ChecadorPanel.tsx","./src/components/RondinesPanel.tsx","./src/components/UniformesPanel.tsx"],"version":"5.9.3"}
+{"root":["./src/App.tsx","./src/main.tsx","./src/components/ChecadorPanel.tsx","./src/components/RondinesPanel.tsx","./src/components/SabanaPanel.tsx","./src/components/UniformesPanel.tsx"],"version":"5.9.3"}

@@ -15,6 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 require_once dirname(__DIR__) . '/src/Database.php';
 require_once dirname(__DIR__) . '/src/Controllers/BootstrapController.php';
 require_once dirname(__DIR__) . '/src/Controllers/ChecadasController.php';
+require_once dirname(__DIR__) . '/src/Controllers/SabanaController.php';
 require_once dirname(__DIR__) . '/src/Controllers/RondinesController.php';
 require_once dirname(__DIR__) . '/src/Controllers/UniformesController.php';
 
@@ -37,6 +38,22 @@ try {
     }
     if ($method === 'GET' && $route === '/catalogos') {
         echo json_encode(\CepsSuite\Controllers\BootstrapController::catalogos(), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'GET' && $route === '/checadas/horas-semana') {
+        echo json_encode(\CepsSuite\Controllers\SabanaController::horasSemanaEmpleado(), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'GET' && $route === '/sabana') {
+        echo json_encode(\CepsSuite\Controllers\SabanaController::index(), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'POST' && $route === '/sabana/excepcion') {
+        echo json_encode(\CepsSuite\Controllers\SabanaController::guardarExcepcion(), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'POST' && $route === '/sabana/asignar-descansos') {
+        echo json_encode(\CepsSuite\Controllers\SabanaController::asignarDescansos(), JSON_UNESCAPED_UNICODE);
         exit;
     }
     if ($method === 'GET' && $route === '/checadas') {

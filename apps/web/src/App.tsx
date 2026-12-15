@@ -1,9 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { ShieldCheck, Clock, Route, Package, UserCog } from 'lucide-react'
+import { ShieldCheck, Clock, Route, Package, UserCog, CalendarRange } from 'lucide-react'
 
 const ChecadorPanel = lazy(() => import('./components/ChecadorPanel').then((m) => ({ default: m.ChecadorPanel })))
 const RondinesPanel = lazy(() => import('./components/RondinesPanel').then((m) => ({ default: m.RondinesPanel })))
 const UniformesPanel = lazy(() => import('./components/UniformesPanel').then((m) => ({ default: m.UniformesPanel })))
+const SabanaPanel = lazy(() => import('./components/SabanaPanel').then((m) => ({ default: m.SabanaPanel })))
 
 export type PerfilCeps =
   | 'CASETA_GUARDIA'
@@ -37,12 +38,14 @@ export interface CatalogosState {
   }>
   empleados: Array<{ id: number; numero_empleado: string; nombre_completo: string; qr_token: string; planta_base_id: number | null }>
   puestos: Array<{ id: number; codigo_sufijo: string; nombre: string }>
+  zonas?: Array<{ id: number; codigo: string; nombre: string }>
   incidencias: Array<{ codigo: string; nombre: string }>
   equipos_consigna: Array<{ id: number; device_token: string; nombre_equipo: string; planta_id: number; codigo_planta: string; planta_nombre: string }>
 }
 
 const TABS = [
   { id: 'checador' as const, label: 'Checador', desktopLabel: 'Checador Móvil', icon: Clock },
+  { id: 'sabana' as const, label: 'Sábana', desktopLabel: 'Sábana y Excepciones', icon: CalendarRange },
   { id: 'rondines' as const, label: 'Rondines', desktopLabel: 'Rondines y Patrullaje', icon: Route },
   { id: 'uniformes' as const, label: 'Almacén', desktopLabel: 'Almacén Operativo', icon: Package },
 ]
@@ -58,7 +61,7 @@ function getOrCreateDeviceToken(): string {
 }
 
 export default function App() {
-  const [tab, setTab] = useState<'checador' | 'rondines' | 'uniformes'>('checador')
+  const [tab, setTab] = useState<'checador' | 'sabana' | 'rondines' | 'uniformes'>('checador')
   const [perfil, setPerfil] = useState<PerfilCeps>(() => {
     const saved = localStorage.getItem('ceps_perfil') as PerfilCeps | null
     return saved || 'ADMIN'
@@ -124,7 +127,7 @@ export default function App() {
 
           {/* Desktop Navigation */}
           <nav className="hidden md:flex items-center gap-1.5 bg-slate-900/80 p-1 rounded-xl border border-white/10">
-            {TABS.map((t) => {
+            {TABS.filter((t) => !(perfil === 'CASETA_GUARDIA' && t.id === 'sabana')).map((t) => {
               const Icon = t.icon
               const active = tab === t.id
               return (
@@ -203,6 +206,7 @@ export default function App() {
               onReloadCatalogos={cargarCatalogos}
             />
           )}
+          {tab === 'sabana' && perfil !== 'CASETA_GUARDIA' && <SabanaPanel zonas={catalogos.zonas || []} plantas={catalogos.plantas} perfil={perfil} />}
           {tab === 'rondines' && <RondinesPanel />}
           {tab === 'uniformes' && <UniformesPanel />}
         </Suspense>
@@ -210,7 +214,7 @@ export default function App() {
 
       {/* Mobile-First Thumb Bottom Dock */}
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-50 border-t border-white/10 bg-[#0B1120]/95 backdrop-blur-lg px-3 py-2 flex items-center justify-around">
-        {TABS.map((t) => {
+        {TABS.filter((t) => !(perfil === 'CASETA_GUARDIA' && t.id === 'sabana')).map((t) => {
           const Icon = t.icon
           const active = tab === t.id
           return (

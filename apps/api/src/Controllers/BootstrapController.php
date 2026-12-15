@@ -35,6 +35,14 @@ class BootstrapController
         }
 
         try {
+            $colAct = $pdo->query("SHOW COLUMNS FROM ceps_equipos_consigna LIKE 'activo'")->fetch();
+            if (! $colAct) {
+                $pdo->exec("ALTER TABLE ceps_equipos_consigna ADD COLUMN activo TINYINT(1) NOT NULL DEFAULT 1");
+            }
+        } catch (\Throwable $e) {
+        }
+
+        try {
             $pdo->exec("ALTER TABLE ceps_checadas MODIFY COLUMN tipo_evento ENUM('ENTRADA','SALIDA','SALIDA_PERMISO','ENTRADA_PERMISO','COMIDA_30') NOT NULL");
         } catch (\Throwable $e) {
         }
