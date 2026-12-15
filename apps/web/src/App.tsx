@@ -1,31 +1,74 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
-import { ShieldCheck, Clock, Route, Users, LogOut, IdCard, Smartphone } from 'lucide-react'
-import { apiFetch, getAuthToken, setAuthToken, setOnUnauthorized, type AuthUser } from './lib/api'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { ShieldCheck, Clock, Route, Users, LogOut, IdCard, Smartphone, CalendarRange } from 'lucide-react'
+import { apiFetch, getAuthToken, setAuthToken, setOnUnauthorized, type AuthUser, type PerfilOperativo } from './lib/api'
 import { LoginView } from './components/LoginView'
 
 const ChecadorPanel = lazy(() => import('./components/ChecadorPanel').then((m) => ({ default: m.ChecadorPanel })))
 const RondinesPanel = lazy(() => import('./components/RondinesPanel').then((m) => ({ default: m.RondinesPanel })))
 const PersonalPanel = lazy(() => import('./components/PersonalPanel').then((m) => ({ default: m.PersonalPanel })))
 const EquiposConsignaPanel = lazy(() => import('./components/EquiposConsignaPanel').then((m) => ({ default: m.EquiposConsignaPanel })))
+const SabanaPanel = lazy(() => import('./components/SabanaPanel').then((m) => ({ default: m.SabanaPanel })))
+const ReportesStpsPanel = lazy(() => import('./components/ReportesStpsPanel'))
 const UsuariosPanel = lazy(() => import('./components/UsuariosPanel').then((m) => ({ default: m.UsuariosPanel })))
 
-interface CatalogosState {
-  plantas: Array<{ id: number; codigo_planta: string; nombre: string; zona_nombre: string; cruza_medianoche: number; codigo_matutino?: string | null; codigo_nocturno?: string | null; requiere_selfie?: number }>
+export type PerfilCeps =
+  | 'CASETA_GUARDIA'
+  | 'SUPERVISOR'
+  | 'RECURSOS_HUMANOS'
+  | 'NOMINAS_STPS'
+  | 'ADMIN'
+
+function mapPerfilToCeps(perfil: PerfilOperativo): PerfilCeps {
+  switch (perfil) {
+    case 'Caseta / Guardia':
+      return 'CASETA_GUARDIA'
+    case 'Jefe de Grupo / Supervisor':
+      return 'SUPERVISOR'
+    case 'Recursos Humanos':
+      return 'RECURSOS_HUMANOS'
+    case 'Nóminas y Cumplimiento STPS':
+      return 'NOMINAS_STPS'
+    case 'Administrador':
+      return 'ADMIN'
+  }
+}
+
+export interface CatalogosState {
+  plantas: Array<{
+    id: number
+    codigo_planta: string
+    nombre: string
+    zona_nombre: string
+    cruza_medianoche: number
+    codigo_matutino?: string | null
+    codigo_nocturno?: string | null
+    requiere_selfie?: number
+    requiere_evidencia_foto?: number
+  }>
   puestos: Array<{ id: number; codigo_sufijo: string; nombre: string }>
-  empleados: Array<{ id: number; numero_empleado: string; folio_rh?: string | null; nombre_completo: string; qr_token: string; planta_base_id: number | null; codigo_sufijo?: string | null }>
+  zonas?: Array<{ id: number; codigo: string; nombre: string }>
+  empleados: Array<{
+    id: number
+    numero_empleado: string
+    folio_rh?: string | null
+    nombre_completo: string
+    qr_token: string
+    planta_base_id: number | null
+    codigo_sufijo?: string | null
+  }>
   incidencias: Array<{ codigo: string; nombre: string }>
 }
 
-type TabId = 'checador' | 'rondines' | 'personal' | 'consigna' | 'usuarios'
+type TabId = 'checador' | 'sabana' | 'rondines' | 'personal' | 'consigna' | 'reportes_stps' | 'usuarios'
 
 export default function App() {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [checkingAuth, setCheckingAuth] = useState<boolean>(Boolean(getAuthToken()))
   const [tab, setTab] = useState<TabId>('checador')
-  const [catalogos, setCatalogos] = useState<CatalogosState>({ plantas: [], puestos: [], empleados: [], incidencias: [] })
+  const [catalogos, setCatalogos] = useState<CatalogosState>({ plantas: [], puestos: [], zonas: [], empleados: [], incidencias: [] })
   const [serverTime, setServerTime] = useState<string>('')
 
-  const cargarCatalogos = () => {
+  const cargarCatalogos = useCallback(() => {
     apiFetch('/api/v1/catalogos')
       .then((r) => r.json())
       .then((d) => {
@@ -33,13 +76,14 @@ export default function App() {
           setCatalogos({
             plantas: d.plantas || [],
             puestos: d.puestos || [],
+            zonas: d.zonas || [],
             empleados: d.empleados || [],
             incidencias: d.incidencias || [],
           })
         }
       })
       .catch(() => undefined)
-  }
+  }, [])
 
   const handleLogout = async () => {
     try {
@@ -49,14 +93,14 @@ export default function App() {
     }
     setAuthToken(null)
     setUser(null)
-    setCatalogos({ plantas: [], puestos: [], empleados: [], incidencias: [] })
+    setCatalogos({ plantas: [], puestos: [], zonas: [], empleados: [], incidencias: [] })
     setTab('checador')
   }
 
   useEffect(() => {
     setOnUnauthorized(() => {
       setUser(null)
-      setCatalogos({ plantas: [], puestos: [], empleados: [], incidencias: [] })
+      setCatalogos({ plantas: [], puestos: [], zonas: [], empleados: [], incidencias: [] })
     })
     const tok = getAuthToken()
     if (!tok) {
@@ -80,7 +124,7 @@ export default function App() {
   useEffect(() => {
     if (!user) return
     cargarCatalogos()
-  }, [user])
+  }, [user, cargarCatalogos])
 
   if (checkingAuth) {
     return (
@@ -102,10 +146,17 @@ export default function App() {
     )
   }
 
-  const canPersonal = user.perfil === 'Recursos Humanos' || user.perfil === 'Nóminas y Cumplimiento STPS' || user.perfil === 'Administrador'
-  const canConsigna = user.perfil === 'Nóminas y Cumplimiento STPS' || user.perfil === 'Administrador'
+  const perfilCeps = mapPerfilToCeps(user.perfil)
+  const canSabana = perfilCeps !== 'CASETA_GUARDIA'
+  const canPersonal = perfilCeps === 'RECURSOS_HUMANOS' || perfilCeps === 'NOMINAS_STPS' || perfilCeps === 'ADMIN'
+  const canConsigna = perfilCeps === 'NOMINAS_STPS' || perfilCeps === 'ADMIN'
+  const canStps = canPersonal
+
   const tabs: Array<{ id: TabId; label: string; desktopLabel: string; icon: typeof Clock }> = [
     { id: 'checador', label: 'Checador', desktopLabel: 'Checador Móvil', icon: Clock },
+    ...(canSabana
+      ? [{ id: 'sabana' as const, label: 'Sábana', desktopLabel: 'Sábana y Excepciones', icon: CalendarRange }]
+      : []),
     { id: 'rondines', label: 'Rondines', desktopLabel: 'Rondines y Patrullaje', icon: Route },
     ...(canPersonal
       ? [{ id: 'personal' as const, label: 'Personal', desktopLabel: 'Padrón de Personal', icon: IdCard }]
@@ -113,7 +164,10 @@ export default function App() {
     ...(canConsigna
       ? [{ id: 'consigna' as const, label: 'Consigna', desktopLabel: 'Equipos en Consigna', icon: Smartphone }]
       : []),
-    ...(user.perfil === 'Administrador'
+    ...(canStps
+      ? [{ id: 'reportes_stps' as const, label: 'STPS', desktopLabel: 'Reportes STPS', icon: ShieldCheck }]
+      : []),
+    ...(perfilCeps === 'ADMIN'
       ? [{ id: 'usuarios' as const, label: 'Usuarios', desktopLabel: 'Gestión de Usuarios', icon: Users }]
       : []),
   ]
@@ -122,7 +176,7 @@ export default function App() {
     <div className="min-h-screen flex flex-col bg-[#070B14] text-slate-100 pb-24 md:pb-10">
       {/* Glassmorphic Top Header */}
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0B1120]/85 backdrop-blur-md">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center shadow-lg shadow-sky-500/10">
               <ShieldCheck className="w-6 h-6 text-sky-400" />
@@ -138,7 +192,7 @@ export default function App() {
           </div>
 
           {/* Desktop Navigation (Etapa 1: sin Almacén de Uniformes) */}
-          <nav className="hidden md:flex items-center gap-1.5 bg-slate-900/80 p-1 rounded-xl border border-white/10">
+          <nav className="hidden md:flex items-center gap-1.5 bg-slate-900/80 p-1 rounded-xl border border-white/10 flex-wrap">
             {tabs.map((t) => {
               const Icon = t.icon
               const active = tab === t.id
@@ -146,7 +200,7 @@ export default function App() {
                 <button
                   key={t.id}
                   onClick={() => setTab(t.id)}
-                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all duration-200 ${
+                  className={`inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition-all duration-200 ${
                     active
                       ? 'bg-sky-500 text-white shadow-md shadow-sky-500/25'
                       : 'text-slate-400 hover:text-white hover:bg-white/5'
@@ -199,6 +253,7 @@ export default function App() {
               onCatalogRefresh={cargarCatalogos}
             />
           )}
+          {tab === 'sabana' && canSabana && <SabanaPanel zonas={catalogos.zonas || []} plantas={catalogos.plantas} perfil={perfilCeps} />}
           {tab === 'rondines' && <RondinesPanel />}
           {tab === 'personal' && canPersonal && (
             <PersonalPanel
@@ -208,12 +263,13 @@ export default function App() {
             />
           )}
           {tab === 'consigna' && canConsigna && <EquiposConsignaPanel plantas={catalogos.plantas} />}
-          {tab === 'usuarios' && user.perfil === 'Administrador' && <UsuariosPanel />}
+          {tab === 'reportes_stps' && canStps && <ReportesStpsPanel zonas={catalogos.zonas || []} plantas={catalogos.plantas} perfil={perfilCeps} />}
+          {tab === 'usuarios' && perfilCeps === 'ADMIN' && <UsuariosPanel />}
         </Suspense>
       </main>
 
       {/* Mobile-First Thumb Bottom Dock (Etapa 1: sin Uniformes) */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-50 border-t border-white/10 bg-[#0B1120]/95 backdrop-blur-lg px-3 py-2 flex items-center justify-around">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-50 border-t border-white/10 bg-[#0B1120]/95 backdrop-blur-lg px-2 py-2 flex items-center justify-around overflow-x-auto">
         {tabs.map((t) => {
           const Icon = t.icon
           const active = tab === t.id
@@ -221,7 +277,7 @@ export default function App() {
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
-              className={`flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl transition-all ${
+              className={`flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl transition-all shrink-0 ${
                 active ? 'text-sky-400 bg-sky-500/10' : 'text-slate-400'
               }`}
             >

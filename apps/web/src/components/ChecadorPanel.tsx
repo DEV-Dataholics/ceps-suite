@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Camera, MapPin, QrCode, FileSpreadsheet, FileText, CheckCircle2, Search, UserPlus, Sun, Moon, ShieldAlert } from 'lucide-react'
+import { Camera, MapPin, QrCode, FileSpreadsheet, FileText, CheckCircle2, Search, UserPlus, Sun, Moon, ShieldAlert, AlertTriangle } from 'lucide-react'
 import { Html5Qrcode } from 'html5-qrcode'
 import { apiFetch, withTokenUrl, type AuthUser } from '../lib/api'
 import { ManifiestoLftModal } from './ManifiestoLftModal'
@@ -82,6 +82,7 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
   const [scanning, setScanning] = useState(false)
   const [guardando, setGuardando] = useState(false)
   const [manifestEmp, setManifestEmp] = useState<{ id: number; nombre: string } | null>(null)
+  const [horasSemanaInfo, setHorasSemanaInfo] = useState<{ horas_semana: number; alerta_58h: boolean } | null>(null)
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
   const scannerRef = useRef<Html5Qrcode | null>(null)
@@ -97,6 +98,21 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
   useEffect(() => {
     void cargar()
   }, [cargar])
+
+  useEffect(() => {
+    if (!empleadoId) {
+      setHorasSemanaInfo(null)
+      return
+    }
+    apiFetch(`/api/v1/checadas/horas-semana?empleado_id=${empleadoId}`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.status === 'ok') {
+          setHorasSemanaInfo({ horas_semana: Number(d.horas_semana || 0), alerta_58h: Boolean(d.alerta_58h) })
+        }
+      })
+      .catch(() => setHorasSemanaInfo(null))
+  }, [empleadoId])
 
   const zonas = useMemo(() => {
     const set = new Set(plantas.map((p) => p.zona_nombre))
@@ -120,15 +136,10 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
 
   const plantaSeleccionada = useMemo(() => plantas.find((p) => String(p.id) === plantaId) || null, [plantas, plantaId])
 
-  // Predictive guard sorting & filtering: guards assigned to selected plant first, then all others
   const empleadosOrdenados = useMemo(() => {
     const q = busquedaGuardia.trim().toLowerCase()
     const pid = Number(plantaId || 0)
     const filtered = empleados.filter((e) => {
-      if (!esOtros && pid > 0) {
-        // When searching, allow finding any guard; when empty, show plant's guards first + others
-        if (!q) return true
-      }
       if (!q) return true
       const hay = `${e.nombre_completo} ${e.numero_empleado} ${e.folio_rh || ''}`.toLowerCase()
       return hay.includes(q)
@@ -139,7 +150,7 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
       if (aMatch !== bMatch) return aMatch - bMatch
       return a.nombre_completo.localeCompare(b.nombre_completo, 'es')
     })
-  }, [empleados, busquedaGuardia, plantaId, esOtros])
+  }, [empleados, busquedaGuardia, plantaId])
 
   useEffect(() => {
     const sel = empleados.find((e) => String(e.id) === empleadoId)
@@ -287,12 +298,11 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
 
   return (
     <div className="space-y-5">
-      {/* Main Tactile Check-In Card */}
       <section className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 sm:p-6 shadow-xl">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
           <div>
             <span className="text-[11px] font-mono uppercase tracking-widest text-sky-400">[MOD-01] Checador en Campo</span>
-            <h2 className="text-lg sm:text-xl font-extrabold text-white">Registro de Asistencia QR / GPS / Selfie</h2>
+            <h2 className="text-lg sm:text-xl font-extrabold text-white">Registro de Asistencia QR / GPS / Consigna</h2>
           </div>
           <div className="flex flex-wrap gap-2">
             <a
@@ -354,7 +364,7 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
           </div>
         </div>
 
-        {/* Step 2: Predictive Guard Selection + Puesto + Incidencia */}
+        {/* Step 2: Predictive Guard Selection + Puesto */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
           <div className="md:col-span-2 space-y-2">
             <label className="block text-xs font-semibold text-slate-400">
@@ -405,6 +415,14 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
             </select>
           </div>
         </div>
+
+        {/* 58h LFT Weekly Warning */}
+        {horasSemanaInfo?.alerta_58h && (
+          <div className="mb-4 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3.5 py-2.5 flex items-center gap-2 text-xs font-bold text-amber-200">
+            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+            <span>Alerta LFT/STPS: este elemento acumula {horasSemanaInfo.horas_semana} hrs en la semana actual (umbral de 58h).</span>
+          </div>
+        )}
 
         {/* Incidencia + Quick DT / Doblete toggles */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
@@ -497,7 +515,7 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
                   onChange={() => void toggleSelfiePlanta()}
                   className="w-3.5 h-3.5 rounded accent-sky-500"
                 />
-                Selfie requerida en esta planta
+                Evidencia fotográfica requerida en esta planta
               </label>
             )}
           </div>
@@ -521,7 +539,7 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
           )}
         </div>
 
-        {/* Step 3: Tactile Shift & 5 Event Buttons */}
+        {/* Step 3: Shift & 5 Event Buttons */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 mb-5">
           <div className="lg:col-span-4 grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-950/80 border border-white/10">
             <button
@@ -560,7 +578,7 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
           </div>
         </div>
 
-        {/* Step 4: Verification Bar (QR, GPS, Selfie, Submit) */}
+        {/* Step 4: Verification Bar */}
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
@@ -589,12 +607,12 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
                 : 'bg-slate-800 hover:bg-slate-700 border-white/10 text-white'
             }`}
           >
-            <Camera className="w-4 h-4" /> {selfieB64 ? 'Selfie Lista ✓' : Number(plantaSeleccionada?.requiere_selfie) === 1 ? 'Selfie (Requerida)' : 'Tomar Selfie'}
-            <input type="file" accept="image/*" capture="user" className="hidden" onChange={(e) => handleSelfie(e.target.files?.[0])} />
+            <Camera className="w-4 h-4" /> {selfieB64 ? 'Evidencia Lista ✓' : Number(plantaSeleccionada?.requiere_selfie) === 1 ? 'Evidencia (Requerida)' : 'Foto de Evidencia'}
+            <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => handleSelfie(e.target.files?.[0])} />
           </label>
 
           {selfieB64 && (
-            <img src={selfieB64} alt="Selfie preview" className="w-10 h-10 rounded-xl object-cover border border-emerald-400/50" />
+            <img src={selfieB64} alt="Evidencia" className="w-10 h-10 rounded-xl object-cover border border-emerald-400/50" />
           )}
 
           <button

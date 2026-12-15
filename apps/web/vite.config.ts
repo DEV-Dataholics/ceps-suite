@@ -10,7 +10,7 @@ export default defineConfig({
       manifest: {
         name: 'CEPS Suite — Control Operativo',
         short_name: 'CEPS Suite',
-        description: 'Checador QR/GPS, Rondines de Patrullaje y Almacén de Uniformes CEPS',
+        description: 'Control de Asistencia LFT/STPS y Rondines CEPS',
         theme_color: '#0f172a',
         background_color: '#0f172a',
         display: 'standalone',

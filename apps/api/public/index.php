@@ -18,8 +18,11 @@ require_once dirname(__DIR__) . '/src/Database.php';
 require_once dirname(__DIR__) . '/src/Controllers/AuthController.php';
 require_once dirname(__DIR__) . '/src/Controllers/EmpleadosController.php';
 require_once dirname(__DIR__) . '/src/Controllers/ConsignaController.php';
+require_once dirname(__DIR__) . '/src/XlsxBuilder.php';
 require_once dirname(__DIR__) . '/src/Controllers/BootstrapController.php';
 require_once dirname(__DIR__) . '/src/Controllers/ChecadasController.php';
+require_once dirname(__DIR__) . '/src/Controllers/SabanaController.php';
+require_once dirname(__DIR__) . '/src/Controllers/ReportesStpsController.php';
 require_once dirname(__DIR__) . '/src/Controllers/RondinesController.php';
 require_once dirname(__DIR__) . '/src/Controllers/UniformesController.php';
 
@@ -99,6 +102,22 @@ try {
         echo json_encode(\CepsSuite\Controllers\BootstrapController::catalogos(), JSON_UNESCAPED_UNICODE);
         exit;
     }
+    if ($method === 'GET' && $route === '/checadas/horas-semana') {
+        echo json_encode(\CepsSuite\Controllers\SabanaController::horasSemanaEmpleado(), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'GET' && $route === '/sabana') {
+        echo json_encode(\CepsSuite\Controllers\SabanaController::index(), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'POST' && $route === '/sabana/excepcion') {
+        echo json_encode(\CepsSuite\Controllers\SabanaController::guardarExcepcion(), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'POST' && $route === '/sabana/asignar-descansos') {
+        echo json_encode(\CepsSuite\Controllers\SabanaController::asignarDescansos(), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
     if ($method === 'GET' && $route === '/checadas') {
         echo json_encode(\CepsSuite\Controllers\ChecadasController::index(), JSON_UNESCAPED_UNICODE);
         exit;
@@ -134,8 +153,8 @@ try {
     if ($method === 'GET' && $route === '/checadas/export-excel') {
         \CepsSuite\Controllers\ChecadasController::exportExcel();
     }
-    if ($method === 'GET' && preg_match('#^/checadas/selfie/([^/]+)$#', $route, $m)) {
-        \CepsSuite\Controllers\ChecadasController::servirSelfie($m[1]);
+    if ($method === 'GET' && preg_match('#^/checadas/(?:evidencia|selfie)/([^/]+)$#', $route, $m)) {
+        \CepsSuite\Controllers\ChecadasController::servirEvidencia($m[1]);
     }
     if ($method === 'GET' && $route === '/rondines/circuitos') {
         echo json_encode(\CepsSuite\Controllers\RondinesController::circuitos(), JSON_UNESCAPED_UNICODE);
@@ -172,6 +191,16 @@ try {
     if ($method === 'POST' && $route === '/uniformes/movimientos/autorizar') {
         echo json_encode(\CepsSuite\Controllers\UniformesController::autorizarMovimiento(), JSON_UNESCAPED_UNICODE);
         exit;
+    }
+
+    if ($method === 'GET' && $route === '/reportes-stps/reporte1') {
+        \CepsSuite\Controllers\ReportesStpsController::reporte1();
+    }
+    if ($method === 'GET' && $route === '/reportes-stps/reporte2') {
+        \CepsSuite\Controllers\ReportesStpsController::reporte2();
+    }
+    if ($method === 'GET' && $route === '/reportes-stps/export-excel') {
+        \CepsSuite\Controllers\ReportesStpsController::exportExcel();
     }
 
     http_response_code(404);

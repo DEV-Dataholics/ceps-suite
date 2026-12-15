@@ -176,16 +176,17 @@ class ChecadasController
             : $sufijoGuardia;
         $codigoDesglose = $codigoTurno . $sufijoOverride;
 
+        // Guardar fotografía de evidencia del punto si viene en base64
         $selfiePath = null;
         if ($selfieB64 !== '' && preg_match('/^data:image\/(png|jpeg|jpg|webp);base64,(.+)$/i', $selfieB64, $m)) {
-            $dir = dirname(__DIR__, 2) . '/writable/selfies';
+            $dir = dirname(__DIR__, 2) . '/writable/evidencias';
             if (! is_dir($dir)) {
                 mkdir($dir, 0775, true);
             }
             $ext = strtolower($m[1]) === 'jpeg' ? 'jpg' : strtolower($m[1]);
-            $fn = 'selfie_' . date('YmdHis') . '_' . bin2hex(random_bytes(3)) . '.' . $ext;
+            $fn = 'evidencia_' . date('YmdHis') . '_' . bin2hex(random_bytes(3)) . '.' . $ext;
             file_put_contents($dir . '/' . $fn, base64_decode($m[2]));
-            $selfiePath = '/api/v1/checadas/selfie/' . $fn;
+            $selfiePath = '/api/v1/checadas/evidencia/' . $fn;
         }
 
         $permisoMin = 0;
@@ -264,35 +265,234 @@ class ChecadasController
 
     public static function exportExcel(): void
     {
-        $rows = self::index()['data'];
-        header('Content-Type: application/vnd.ms-excel; charset=utf-8');
-        header('Content-Disposition: attachment; filename="CEPS_Checador_Nomina_' . date('Y-m-d') . '.xls"');
-        $safe = static function ($v): string {
-            $s = str_replace(["\r", "\n"], ' ', (string) ($v ?? ''));
-            if (preg_match('/^[=+\-@]/', $s)) {
-                $s = "'" . $s;
+        $pdo = Database::conn();
+        SabanaController::ensureTable($pdo);
+
+        $anio = (int) ($_GET['anio'] ?? date('o'));
+        $semana = (int) ($_GET['semana'] ?? date('W'));
+        $zona = trim((string) ($_GET['zona'] ?? ''));
+        $plantaId = (int) ($_GET['planta_id'] ?? 0);
+
+        [$lunes, $domingo] = SabanaController::weekBounds($anio, $semana);
+
+        // 1. Consolidar jornadas (1 fila por empleado_id/nombre_externo + fecha_operativa)
+        $sql = "SELECT c.*,
+                    e.numero_empleado, e.folio_rh,
+                    COALESCE(e.nombre_completo, c.nombre_externo) AS guardia_nombre,
+                    pu.codigo_sufijo, pu.nombre AS puesto_nombre,
+                    pb.codigo_planta AS planta_base_codigo, pb.nombre AS planta_base_nombre,
+                    pc.codigo_planta AS planta_cubierta_codigo, pc.nombre AS planta_cubierta_nombre,
+                    pc.codigo_matutino, pc.codigo_nocturno, z.nombre AS zona_nombre
+                FROM ceps_checadas c
+                LEFT JOIN ceps_empleados e ON e.id = c.empleado_id
+                LEFT JOIN ceps_puestos pu ON pu.id = e.puesto_id
+                LEFT JOIN ceps_plantas pb ON pb.id = c.planta_base_id
+                JOIN ceps_plantas pc ON pc.id = c.planta_cubierta_id
+                JOIN ceps_zonas z ON z.id = pc.zona_id
+                WHERE c.fecha_operativa BETWEEN ? AND ?";
+        $params = [$lunes, $domingo];
+        if ($zona !== '' && $zona !== 'TODAS') {
+            $sql .= ' AND z.nombre = ?';
+            $params[] = $zona;
+        }
+        if ($plantaId > 0) {
+            $sql .= ' AND c.planta_cubierta_id = ?';
+            $params[] = $plantaId;
+        }
+        $sql .= ' ORDER BY c.fecha_operativa ASC, c.hora_registro ASC';
+        $st = $pdo->prepare($sql);
+        $st->execute($params);
+        $eventos = $st->fetchAll();
+
+        $jornadas = [];
+        foreach ($eventos as $ev) {
+            $empKey = $ev['empleado_id'] ? ('E_' . $ev['empleado_id']) : ('X_' . ($ev['nombre_externo'] ?: $ev['id']));
+            $key = $ev['fecha_operativa'] . '|' . $empKey;
+            if (! isset($jornadas[$key])) {
+                $jornadas[$key] = ['meta' => $ev, 'eventos' => []];
             }
-            return htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $jornadas[$key]['eventos'][] = $ev;
+        }
+
+        // Hoja 1: BASE DE DATOS (Columna A vacia; B1 vacia; C1..U1 encabezados)
+        $baseRows = [];
+        $baseRows[] = [
+            'C' => 'Fecha',
+            'D' => 'Semana',
+            'E' => 'No. Empleado',
+            'F' => 'Nombre de Empleado',
+            'G' => 'Punto Base',
+            'H' => 'Turno',
+            'I' => 'Puesto',
+            'J' => 'Entrada',
+            'K' => 'Salida',
+            'L' => 'Planta',
+            'M' => 'Puesto',
+            'N' => 'Código Planta',
+            'O' => 'Código Desglose',
+            'P' => 'Salida Comida',
+            'Q' => 'Entrada Comida',
+            'R' => 'Salida Permiso',
+            'S' => 'Entrada Permiso',
+            'T' => 'Horas Permiso',
+            'U' => 'Horas Laboradas',
+        ];
+
+        $fmtHM = static function (int $mins): string {
+            $m = max(0, $mins);
+            return sprintf('%02d:%02d', intdiv($m, 60), $m % 60);
         };
-        echo "\xEF\xBB\xBF<html><head><meta charset='utf-8'></head><body><table border='1'><thead><tr>";
-        $cols = ['Fecha', 'Zona', 'Cod. Planta', 'Planta Cubierta', 'Punto Base', 'Clave Desglose', 'Llave Fecha+Desglose', 'No. Emp', 'Folio RH', 'Guardia', 'Puesto', 'Turno', 'Cruza Medianoche', 'Festivo LFT', 'Incidencia', 'Evento', 'Hora', 'Min. Permiso', 'Horas Lab.', 'GPS'];
-        foreach ($cols as $c) {
-            echo "<th>{$safe($c)}</th>";
+
+        foreach ($jornadas as $j) {
+            $m = $j['meta'];
+            $fechaOp = (string) $m['fecha_operativa'];
+            $excelSerial = (int) round((strtotime($fechaOp . ' 00:00:00 UTC') / 86400) + 25569);
+
+            $turno = (string) ($m['turno'] ?? 'MATUTINO');
+            $codPlanta = $turno === 'NOCTURNO'
+                ? ((string) ($m['codigo_nocturno'] ?: $m['planta_cubierta_codigo']))
+                : ((string) ($m['codigo_matutino'] ?: $m['planta_cubierta_codigo']));
+            $sufijo = (string) ($m['codigo_sufijo'] ?? '');
+            $codDesglose = (string) ($m['codigo_desglose'] ?: ($codPlanta . $sufijo));
+
+            $entrada = '';
+            $salida = '';
+            $salComida = '';
+            $entComida = '';
+            $salPerm = '';
+            $entPerm = '';
+            $tEnt = null;
+            $tSal = null;
+            $tSalPerm = null;
+            $permMins = 0;
+
+            foreach ($j['eventos'] as $ev) {
+                $ts = strtotime((string) $ev['hora_registro']);
+                $hhmm = date('H:i', $ts);
+                switch ($ev['tipo_evento']) {
+                    case 'ENTRADA':
+                        if ($entrada === '') {
+                            $entrada = $hhmm;
+                            $tEnt = $ts;
+                        }
+                        break;
+                    case 'SALIDA':
+                        $salida = $hhmm;
+                        $tSal = $ts;
+                        break;
+                    case 'COMIDA_30':
+                        if ($salComida === '') {
+                            $salComida = $hhmm;
+                            $entComida = date('H:i', $ts + 1800);
+                        }
+                        break;
+                    case 'SALIDA_PERMISO':
+                        if ($salPerm === '') {
+                            $salPerm = $hhmm;
+                        }
+                        $tSalPerm = $ts;
+                        break;
+                    case 'ENTRADA_PERMISO':
+                        $entPerm = $hhmm;
+                        if ($tSalPerm !== null && $ts > $tSalPerm) {
+                            $permMins += (int) round(($ts - $tSalPerm) / 60);
+                            $tSalPerm = null;
+                        } elseif (! empty($ev['permiso_minutos'])) {
+                            $permMins += (int) $ev['permiso_minutos'];
+                        }
+                        break;
+                }
+            }
+
+            $labMins = 0;
+            if ($tEnt !== null && $tSal !== null) {
+                $bruto = max(0, (int) round(($tSal - $tEnt) / 60));
+                $labMins = max(0, $bruto - $permMins);
+            }
+
+            $noEmp = (string) ($m['numero_empleado'] ?: ($m['folio_rh'] ?: 'OTROS'));
+            $baseRows[] = [
+                'B' => "{$excelSerial} {$codDesglose}",
+                'C' => date('d/m/Y', strtotime($fechaOp)),
+                'D' => $semana,
+                'E' => $noEmp,
+                'F' => (string) $m['guardia_nombre'],
+                'G' => (string) ($m['planta_base_nombre'] ?: 'Apoyo / Otros'),
+                'H' => $turno,
+                'I' => (string) ($m['puesto_nombre'] ?: 'Oficial'),
+                'J' => $entrada,
+                'K' => $salida,
+                'L' => (string) $m['planta_cubierta_nombre'],
+                'M' => $sufijo,
+                'N' => $codPlanta,
+                'O' => $codDesglose,
+                'P' => $salComida,
+                'Q' => $entComida,
+                'R' => $salPerm,
+                'S' => $entPerm,
+                'T' => $fmtHM($permMins),
+                'U' => $fmtHM($labMins),
+            ];
         }
-        echo '</tr></thead><tbody>';
-        foreach ($rows as $r) {
-            $llave = ($r['fecha_operativa'] ?? '') . '_' . ($r['codigo_desglose'] ?? '');
-            $hrs = $r['horas_laboradas_min'] ? sprintf('%02d:%02d', intdiv((int) $r['horas_laboradas_min'], 60), (int) $r['horas_laboradas_min'] % 60) : '00:00';
-            $gps = ($r['latitud'] && $r['longitud']) ? ($r['latitud'] . ', ' . $r['longitud']) : '';
-            echo '<tr>';
-            echo "<td>{$safe($r['fecha_operativa'])}</td><td>{$safe($r['zona_nombre'])}</td><td>{$safe($r['planta_cubierta_codigo'])}</td><td>{$safe($r['planta_cubierta_nombre'])}</td><td>{$safe($r['planta_base_nombre'] ?: 'Cubre-Descanso')}</td><td>{$safe($r['codigo_desglose'])}</td><td>{$safe($llave)}</td><td>{$safe($r['numero_empleado'] ?: 'OTRO')}</td><td>{$safe($r['folio_rh'])}</td><td>{$safe($r['guardia_nombre'])}</td><td>{$safe($r['puesto_nombre'] ?: 'Oficial')}</td><td>{$safe($r['turno'])}</td><td>{$safe($r['cruza_medianoche'] ? 'SI' : 'NO')}</td><td>{$safe($r['es_festivo_lft'] ? 'SI' : 'NO')}</td><td>{$safe($r['incidencia_codigo'])}</td><td>{$safe($r['tipo_evento'])}</td><td>{$safe($r['hora_registro'])}</td><td>{$safe($r['permiso_minutos'])}</td><td>{$safe($hrs)}</td><td>{$safe($gps)}</td>";
-            echo '</tr>';
+
+        // Hoja 2: SABANA SEMANAL
+        $sab = SabanaController::index();
+        $sabRows = [];
+        $sabRows[] = [
+            'A' => 'No. Empleado',
+            'B' => 'Nombre de Empleado',
+            'C' => 'Punto Base',
+            'D' => 'Turno',
+            'E' => 'Puesto',
+            'F' => 'Lunes (' . ($sab['dias'][0] ?? '') . ')',
+            'G' => 'Martes (' . ($sab['dias'][1] ?? '') . ')',
+            'H' => 'Miércoles (' . ($sab['dias'][2] ?? '') . ')',
+            'I' => 'Jueves (' . ($sab['dias'][3] ?? '') . ')',
+            'J' => 'Viernes (' . ($sab['dias'][4] ?? '') . ')',
+            'K' => 'Sábado (' . ($sab['dias'][5] ?? '') . ')',
+            'L' => 'Domingo (' . ($sab['dias'][6] ?? '') . ')',
+            'M' => 'Horas Semana',
+            'N' => 'Tiempo Extra',
+            'O' => 'Observaciones',
+        ];
+        $colLetters = ['F', 'G', 'H', 'I', 'J', 'K', 'L'];
+        foreach ($sab['filas'] as $f) {
+            $r = [
+                'A' => (string) ($f['numero_empleado'] ?: ($f['folio_rh'] ?: 'OTROS')),
+                'B' => (string) $f['nombre_completo'],
+                'C' => (string) $f['planta_base'],
+                'D' => (string) $f['turno'],
+                'E' => (string) $f['puesto'],
+            ];
+            $obsList = [];
+            foreach ($sab['dias'] as $dIdx => $fecha) {
+                $cel = $f['celdas'][$fecha] ?? ['tipo' => 'VACIO', 'valor' => ''];
+                $val = $cel['tipo'] === 'VACIO' ? 'VACÍO' : (string) $cel['valor'];
+                $r[$colLetters[$dIdx]] = $val;
+                if (! empty($cel['observaciones'])) {
+                    $obsList[] = substr($fecha, 5) . ': ' . $cel['observaciones'];
+                }
+            }
+            $r['M'] = number_format((float) $f['horas_semana'], 2);
+            $r['N'] = number_format((float) $f['tiempo_extra_h'], 2);
+            $r['O'] = implode(' | ', $obsList);
+            $sabRows[] = $r;
         }
-        echo '</tbody></table></body></html>';
+
+        $bin = \CepsSuite\XlsxBuilder::buildBinary([
+            ['name' => 'BASE DE DATOS', 'rows' => $baseRows],
+            ['name' => 'SABANA SEMANAL', 'rows' => $sabRows],
+        ]);
+
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="CEPS_Nomina_Sem' . $semana . '_' . $anio . '.xlsx"');
+        header('Content-Length: ' . strlen($bin));
+        header('Cache-Control: no-store, no-cache, must-revalidate');
+        echo $bin;
         exit;
     }
 
-    public static function servirSelfie(string $file): void
+    public static function servirEvidencia(string $file): void
     {
         $safe = basename($file);
         $path = dirname(__DIR__, 2) . '/writable/selfies/' . $safe;
