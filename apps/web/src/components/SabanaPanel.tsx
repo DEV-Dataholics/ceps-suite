@@ -95,11 +95,16 @@ export function SabanaPanel({ zonas, plantas, perfil, initialFiltro = 'TODOS' }:
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
 
-  // Modal de captura de excepción
+  // Modal de captura de excepción (hoja táctil 1 toque) y revisión secuencial de vacíos
   const [modalCell, setModalCell] = useState<{ fila: SabanaFila; fecha: string; celda: CeldaInfo } | null>(null)
   const [excCodigo, setExcCodigo] = useState('D')
   const [excFechaFin, setExcFechaFin] = useState('')
   const [excObs, setExcObs] = useState('')
+  const [masMotivosModal, setMasMotivosModal] = useState(false)
+  const [colaVacios, setColaVacios] = useState<Array<{ fila: SabanaFila; fecha: string }>>([])
+  const [colaIdx, setColaIdx] = useState(0)
+  const [revisandoVacios, setRevisandoVacios] = useState(false)
+  const [masMotivosCola, setMasMotivosCola] = useState(false)
   const [guardando, setGuardando] = useState(false)
 
   // Modal confirmación descanso masivo
@@ -164,10 +169,12 @@ export function SabanaPanel({ zonas, plantas, perfil, initialFiltro = 'TODOS' }:
     setExcCodigo(celda.tipo === 'EXCEPCION' ? celda.valor : 'D')
     setExcFechaFin(fecha)
     setExcObs(celda.observaciones || '')
+    setMasMotivosModal(false)
   }
 
-  const guardarExcepcion = async (limpiar = false) => {
+  const guardarExcepcion = async (limpiar = false, codigoOverride?: string) => {
     if (!modalCell) return
+    const codigoUsar = codigoOverride ?? excCodigo
     setGuardando(true)
     setErr('')
     try {
@@ -178,16 +185,68 @@ export function SabanaPanel({ zonas, plantas, perfil, initialFiltro = 'TODOS' }:
           empleado_id: modalCell.fila.empleado_id,
           fecha_inicio: modalCell.fecha,
           fecha_fin: excFechaFin || modalCell.fecha,
-          codigo_excepcion: limpiar ? 'LIMPIAR' : excCodigo,
+          codigo_excepcion: limpiar ? 'LIMPIAR' : codigoUsar,
           observaciones: excObs,
           registrado_por: perfil,
         }),
       })
       const d = await r.json()
       if (!r.ok || d.status !== 'ok') throw new Error(d.message || 'Error guardando excepción')
-      setMsg(limpiar ? 'Excepción eliminada (celda regresó a Vacío).' : `Excepción ${excCodigo} guardada (${d.dias_actualizados} día(s)).`)
+      setMsg(limpiar ? 'Excepción eliminada (celda regresó a Vacío).' : `Excepción ${codigoUsar} guardada (${d.dias_actualizados} día(s)).`)
       setModalCell(null)
       await cargar()
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Error guardando excepción')
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  const iniciarRevisionVacios = () => {
+    const pendientes: Array<{ fila: SabanaFila; fecha: string }> = []
+    for (const f of filasFiltradas) {
+      for (const fecha of data?.dias || []) {
+        const cel = f.celdas[fecha]
+        if (!cel || cel.tipo === 'VACIO') {
+          pendientes.push({ fila: f, fecha })
+        }
+      }
+    }
+    if (pendientes.length === 0) return
+    setColaVacios(pendientes)
+    setColaIdx(0)
+    setMasMotivosCola(false)
+    setRevisandoVacios(true)
+  }
+
+  const guardarYAvanzarCola = async (codigo: string) => {
+    const item = colaVacios[colaIdx]
+    if (!item || guardando) return
+    setGuardando(true)
+    setErr('')
+    try {
+      const r = await apiFetch('/api/v1/sabana/excepcion', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          empleado_id: item.fila.empleado_id,
+          fecha_inicio: item.fecha,
+          fecha_fin: item.fecha,
+          codigo_excepcion: codigo,
+          observaciones: '',
+          registrado_por: perfil,
+        }),
+      })
+      const d = await r.json()
+      if (!r.ok || d.status !== 'ok') throw new Error(d.message || 'Error guardando excepción')
+      await cargar()
+      if (colaIdx + 1 >= colaVacios.length) {
+        setRevisandoVacios(false)
+        setMsg('Revisión secuencial de vacíos completada.')
+      } else {
+        setColaIdx((i) => i + 1)
+        setMasMotivosCola(false)
+      }
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Error guardando excepción')
     } finally {
@@ -260,6 +319,14 @@ export function SabanaPanel({ zonas, plantas, perfil, initialFiltro = 'TODOS' }:
             >
               <FileSpreadsheet className="w-4 h-4" />
               Excel Nómina (B–U)
+            </button>
+            <button
+              type="button"
+              disabled={vaciosVisibles.length === 0 || guardando}
+              onClick={iniciarRevisionVacios}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-xs font-extrabold transition disabled:opacity-40 cursor-pointer"
+            >
+              Revisar vacíos uno por uno ({vaciosVisibles.length})
             </button>
             <button
               type="button"
@@ -378,16 +445,64 @@ export function SabanaPanel({ zonas, plantas, perfil, initialFiltro = 'TODOS' }:
         {err && <div className="mt-3 px-3 py-2 rounded-xl bg-red-500/15 border border-red-500/30 text-red-300 text-xs font-bold">{err}</div>}
       </section>
 
-      {/* Weekly Matrix Table */}
-      <section className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 overflow-x-auto">
+      {/* Weekly Matrix: Mobile Cards (<768px) + Sticky iPad/Desktop Table */}
+      <section className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4">
         {cargando && !data ? (
           <div className="py-12 text-center text-xs text-slate-400">Cargando matriz semanal...</div>
         ) : (
+          <>
+          {/* Mobile Vertical Cards (<768px) */}
+          <div className="md:hidden space-y-3">
+            {filasFiltradas.map((f) => (
+              <div key={f.empleado_id} className="rounded-xl border border-white/10 bg-slate-950/85 p-3.5 space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-sm font-bold text-white">{f.nombre_completo}</div>
+                    <div className="text-[11px] font-mono text-slate-400">#{f.numero_empleado} · {f.planta_base}</div>
+                  </div>
+                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-mono font-bold ${
+                    Number(f.horas_semana || 0) >= 58 ? 'bg-rose-500/20 text-rose-300' : 'bg-sky-500/15 text-sky-300'
+                  }`}>
+                    {f.horas_semana}h
+                  </span>
+                </div>
+                <div className="grid grid-cols-7 gap-1.5">
+                  {(data?.dias || []).map((fecha, idx) => {
+                    const cel = f.celdas[fecha] || { tipo: 'VACIO', valor: '' }
+                    const isChecada = cel.tipo === 'CHECADA'
+                    const isExc = cel.tipo === 'EXCEPCION'
+                    return (
+                      <button
+                        key={fecha}
+                        type="button"
+                        disabled={isChecada}
+                        onClick={() => abrirCelda(f, fecha, cel)}
+                        className={`flex flex-col items-center justify-center py-2 px-1 rounded-lg border text-center min-h-[52px] ${
+                          isChecada
+                            ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                            : isExc
+                              ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 cursor-pointer'
+                              : 'bg-slate-900 border-dashed border-sky-400/50 text-sky-300 cursor-pointer'
+                        }`}
+                      >
+                        <span className="text-[9px] uppercase text-slate-400">{DIAS_CORTO[idx]}</span>
+                        <span className="text-[10px] font-mono text-slate-300">{fecha.slice(8, 10)}</span>
+                        <span className="text-[11px] font-extrabold mt-0.5">{cel.valor || 'Vacío'}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* iPad & Desktop Table (>=768px) */}
+          <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-xs min-w-[980px]">
             <thead>
               <tr className="border-b border-white/10 text-slate-400 text-[11px] uppercase">
                 <th className="py-2.5 px-2">No. Emp / RH</th>
-                <th className="py-2.5 px-2">Nombre de Empleado</th>
+                <th className="py-2.5 px-2 sticky left-0 z-10 bg-slate-900">Nombre de Empleado</th>
                 <th className="py-2.5 px-2">Punto Base</th>
                 <th className="py-2.5 px-2">Turno</th>
                 <th className="py-2.5 px-2">Puesto</th>
@@ -408,7 +523,7 @@ export function SabanaPanel({ zonas, plantas, perfil, initialFiltro = 'TODOS' }:
                     <div>{f.numero_empleado}</div>
                     {f.folio_rh && <div className="text-[10px] text-slate-500">{f.folio_rh}</div>}
                   </td>
-                  <td className="py-2 px-2 font-semibold text-white">{f.nombre_completo}</td>
+                  <td className="py-2 px-2 font-semibold text-white sticky left-0 z-10 bg-slate-900/95">{f.nombre_completo}</td>
                   <td className="py-2 px-2 text-slate-300">{f.planta_base}</td>
                   <td className="py-2 px-2 text-slate-400">{f.turno}</td>
                   <td className="py-2 px-2 text-slate-400">{f.puesto}</td>
@@ -479,45 +594,82 @@ export function SabanaPanel({ zonas, plantas, perfil, initialFiltro = 'TODOS' }:
               ))}
             </tbody>
           </table>
+          </div>
+          </>
         )}
       </section>
 
-      {/* Modal: Capture Exception */}
+      {/* Hoja táctil de 1 toque al seleccionar Vacío o Excepción */}
       {modalCell && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl bg-slate-900 border border-white/15 p-5 space-y-4 shadow-2xl">
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setModalCell(null)}>
+          <div className="w-full max-w-lg rounded-t-3xl sm:rounded-2xl bg-slate-900 border border-white/15 p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between">
               <div>
-                <h3 className="text-base font-extrabold text-white">Capturar Excepción</h3>
-                <p className="text-xs text-slate-400">{modalCell.fila.nombre_completo} · {modalCell.fecha}</p>
+                <div className="text-[11px] font-mono uppercase tracking-widest text-sky-400">Captura Rápida de Excepción</div>
+                <h3 className="text-base font-extrabold text-white mt-0.5">{modalCell.fila.nombre_completo}</h3>
+                <p className="text-xs text-slate-400">{modalCell.fila.planta_base} · {modalCell.fecha}</p>
               </div>
-              <button type="button" onClick={() => setModalCell(null)} className="text-slate-400 hover:text-white"><X className="w-4 h-4" /></button>
+              <button type="button" onClick={() => setModalCell(null)} className="text-slate-400 hover:text-white"><X className="w-5 h-5" /></button>
             </div>
 
-            <div className="space-y-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1">Código de Excepción</label>
-                <select
-                  value={excCodigo}
-                  onChange={(e) => setExcCodigo(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/10 text-xs text-white"
-                >
-                  {EXCEPCIONES.map((ex) => (
-                    <option key={ex.codigo} value={ex.codigo}>{ex.label}</option>
-                  ))}
-                </select>
-                {excInfo && (
-                  <div className="mt-1.5 text-[11px] flex gap-3">
-                    <span className={excInfo.descuento ? 'text-rose-400 font-bold' : 'text-emerald-400 font-bold'}>
-                      {excInfo.descuento ? 'Aplica descuento en nómina' : 'Sin descuento en nómina'}
-                    </span>
-                    <span className="text-slate-400">· {excInfo.factura ? 'Facturable' : 'No facturable'}</span>
-                  </div>
-                )}
-              </div>
+            {/* 6 botones grandes de 1 toque */}
+            <div className="grid grid-cols-2 gap-2.5">
+              {[
+                { codigo: 'D', titulo: 'D — Descanso' },
+                { codigo: 'F', titulo: 'F — Falta' },
+                { codigo: 'V', titulo: 'V — Vacaciones' },
+                { codigo: 'I', titulo: 'I — Incapacidad' },
+                { codigo: 'P', titulo: 'P — Permiso' },
+                { codigo: 'B', titulo: 'B — Baja' },
+              ].map((b) => {
+                const info = EXCEPCIONES.find((x) => x.codigo === b.codigo)
+                return (
+                  <button
+                    key={b.codigo}
+                    type="button"
+                    disabled={guardando}
+                    onClick={() => void guardarExcepcion(false, b.codigo)}
+                    className="p-3.5 rounded-xl border border-white/15 bg-slate-950 hover:border-sky-400 hover:bg-slate-800 text-left transition cursor-pointer disabled:opacity-50"
+                  >
+                    <div className="text-sm font-extrabold text-white">{b.titulo}</div>
+                    {info && (
+                      <div className={`text-[10px] font-semibold mt-0.5 ${info.descuento ? 'text-rose-400' : 'text-emerald-400'}`}>
+                        {info.descuento ? 'Con descuento' : 'Sin descuento'}
+                      </div>
+                    )}
+                  </button>
+                )
+              })}
+            </div>
 
+            <div>
+              <button
+                type="button"
+                onClick={() => setMasMotivosModal((v) => !v)}
+                className="text-xs font-bold text-sky-400 underline cursor-pointer"
+              >
+                {masMotivosModal ? 'Ocultar más motivos oficiales' : 'Más motivos oficiales (C, S, PP, PD, PN, PM)'}
+              </button>
+              {masMotivosModal && (
+                <div className="grid grid-cols-2 gap-2 mt-2.5">
+                  {EXCEPCIONES.filter((ex) => !['D', 'F', 'V', 'I', 'P', 'B'].includes(ex.codigo)).map((ex) => (
+                    <button
+                      key={ex.codigo}
+                      type="button"
+                      disabled={guardando}
+                      onClick={() => void guardarExcepcion(false, ex.codigo)}
+                      className="p-2.5 rounded-xl border border-white/10 bg-slate-950 hover:border-sky-400 text-left text-xs font-bold text-white cursor-pointer"
+                    >
+                      {ex.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-white/10">
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1">Hasta fecha (opcional para rango)</label>
+                <label className="block text-[11px] font-semibold text-slate-400 mb-1">Aplicar hasta fecha (opcional)</label>
                 <input
                   type="date"
                   value={excFechaFin}
@@ -525,9 +677,8 @@ export function SabanaPanel({ zonas, plantas, perfil, initialFiltro = 'TODOS' }:
                   className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/10 text-xs text-white"
                 />
               </div>
-
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1">Observaciones</label>
+                <label className="block text-[11px] font-semibold text-slate-400 mb-1">Nota opcional</label>
                 <input
                   value={excObs}
                   onChange={(e) => setExcObs(e.target.value)}
@@ -535,41 +686,142 @@ export function SabanaPanel({ zonas, plantas, perfil, initialFiltro = 'TODOS' }:
                   className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/10 text-xs text-white"
                 />
               </div>
-
-              {modalCell.celda.tipo === 'EXCEPCION' && modalCell.celda.registrado_por && (
-                <div className="text-[11px] text-slate-400">
-                  Último ajuste por: <strong className="text-white">{modalCell.celda.registrado_por}</strong>
-                </div>
-              )}
             </div>
 
-            <div className="flex items-center justify-between gap-2 pt-2">
-              {modalCell.celda.tipo === 'EXCEPCION' ? (
+            {modalCell.celda.tipo === 'EXCEPCION' && (
+              <div className="flex items-center justify-between pt-1">
+                <span className="text-[11px] text-slate-400">
+                  {modalCell.celda.registrado_por ? `Ajuste por: ${modalCell.celda.registrado_por}` : ''}
+                </span>
                 <button
                   type="button"
                   disabled={guardando}
                   onClick={() => void guardarExcepcion(true)}
-                  className="px-3 py-2 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-bold"
+                  className="px-3.5 py-2 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-bold cursor-pointer"
                 >
-                  Limpiar (Vacío)
+                  Limpiar / Volver a Vacío
                 </button>
-              ) : <span />}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
-              <div className="flex gap-2">
-                <button type="button" onClick={() => setModalCell(null)} className="px-3 py-2 rounded-xl bg-slate-800 text-xs text-slate-300">Cancelar</button>
+      {/* Modo guiado: Revisar vacíos uno por uno */}
+      {revisandoVacios && colaVacios[colaIdx] && (() => {
+        const cur = colaVacios[colaIdx]
+        return (
+          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="w-full max-w-lg rounded-2xl border border-sky-500/40 bg-slate-900 p-5 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-mono font-bold text-amber-300">
+                  Pendiente {colaIdx + 1} de {colaVacios.length}
+                </span>
+                <button type="button" onClick={() => setRevisandoVacios(false)} className="text-xs font-bold text-slate-400 hover:text-white cursor-pointer">
+                  Finalizar revisión
+                </button>
+              </div>
+
+              <div className="rounded-xl bg-slate-950 border border-white/10 p-4 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-lg font-extrabold text-white">{cur.fila.nombre_completo}</div>
+                    <div className="text-xs font-mono text-slate-400">#{cur.fila.numero_empleado} · {cur.fila.planta_base}</div>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-full bg-sky-500/15 text-sky-300 text-xs font-mono font-bold">
+                    {cur.fila.horas_semana}h sem
+                  </span>
+                </div>
+                <div className="grid grid-cols-7 gap-1 pt-2">
+                  {(data?.dias || []).map((f, idx) => {
+                    const cel = cur.fila.celdas[f]
+                    const esActual = f === cur.fecha
+                    return (
+                      <div
+                        key={f}
+                        className={`p-1.5 rounded-lg text-center border text-[10px] ${
+                          esActual
+                            ? 'border-amber-400 bg-amber-500/20 text-amber-200 font-extrabold'
+                            : 'border-white/10 bg-slate-900 text-slate-300'
+                        }`}
+                      >
+                        <div>{DIAS_CORTO[idx]}</div>
+                        <div className="font-mono">{cel?.valor || '—'}</div>
+                      </div>
+                    )
+                  })}
+                </div>
+                <div className="text-xs text-amber-300 font-bold pt-1">
+                  Día pendiente actual: {cur.fecha}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                {[
+                  { codigo: 'D', titulo: 'D — Descanso' },
+                  { codigo: 'F', titulo: 'F — Falta' },
+                  { codigo: 'V', titulo: 'V — Vacaciones' },
+                  { codigo: 'I', titulo: 'I — Incapacidad' },
+                  { codigo: 'P', titulo: 'P — Permiso' },
+                  { codigo: 'B', titulo: 'B — Baja' },
+                ].map((b) => (
+                  <button
+                    key={b.codigo}
+                    type="button"
+                    disabled={guardando}
+                    onClick={() => void guardarYAvanzarCola(b.codigo)}
+                    className="p-3.5 rounded-xl border border-white/15 bg-slate-950 hover:border-sky-400 text-left text-sm font-extrabold text-white cursor-pointer disabled:opacity-50"
+                  >
+                    {b.titulo}
+                  </button>
+                ))}
+              </div>
+
+              <div>
+                <button type="button" onClick={() => setMasMotivosCola((v) => !v)} className="text-xs font-bold text-sky-400 underline cursor-pointer">
+                  {masMotivosCola ? 'Ocultar más motivos oficiales' : 'Más motivos oficiales'}
+                </button>
+                {masMotivosCola && (
+                  <div className="grid grid-cols-2 gap-2 mt-2">
+                    {EXCEPCIONES.filter((ex) => !['D', 'F', 'V', 'I', 'P', 'B'].includes(ex.codigo)).map((ex) => (
+                      <button
+                        key={ex.codigo}
+                        type="button"
+                        disabled={guardando}
+                        onClick={() => void guardarYAvanzarCola(ex.codigo)}
+                        className="p-2.5 rounded-xl border border-white/10 bg-slate-950 text-left text-xs font-bold text-white cursor-pointer"
+                      >
+                        {ex.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between pt-2 border-t border-white/10">
                 <button
                   type="button"
-                  disabled={guardando}
-                  onClick={() => void guardarExcepcion(false)}
-                  className="px-4 py-2 rounded-xl bg-sky-500 text-white text-xs font-extrabold"
+                  disabled={colaIdx === 0}
+                  onClick={() => setColaIdx((i) => Math.max(0, i - 1))}
+                  className="px-3.5 py-2 rounded-xl bg-slate-800 text-xs font-bold text-slate-300 disabled:opacity-40 cursor-pointer"
                 >
-                  {guardando ? 'Guardando...' : 'Guardar Excepción'}
+                  ← Anterior
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (colaIdx + 1 >= colaVacios.length) setRevisandoVacios(false)
+                    else setColaIdx((i) => i + 1)
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-slate-800 text-xs font-bold text-amber-300 cursor-pointer"
+                >
+                  Saltar por ahora →
                 </button>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        )
+      })()}
 
       {/* Modal: Confirm Bulk Descansos */}
       {confirmDescansos && (
