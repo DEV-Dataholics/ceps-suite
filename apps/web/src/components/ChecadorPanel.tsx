@@ -88,6 +88,9 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
   const [horasSemanaInfo, setHorasSemanaInfo] = useState<{ horas_semana: number; alerta_58h: boolean } | null>(null)
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
+  const [supStep, setSupStep] = useState<1 | 2 | 3 | 4>(1)
+  const [mostrarBitacora, setMostrarBitacora] = useState(false)
+  const [descargandoExcel, setDescargandoExcel] = useState(false)
   const scannerRef = useRef<Html5Qrcode | null>(null)
 
   const canSupervisor = user.perfil === 'Jefe de Grupo / Supervisor' || user.perfil === 'Administrador'
@@ -236,6 +239,29 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
     reader.readAsDataURL(file)
   }
 
+  const descargarExcelBlob = async () => {
+    if (descargandoExcel) return
+    setDescargandoExcel(true)
+    setErr('')
+    try {
+      const r = await apiFetch('/api/v1/checadas/export-excel')
+      if (!r.ok) throw new Error('Error generando Excel')
+      const blob = await r.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `CEPS_Nomina_${new Date().toISOString().slice(0, 10)}.xlsx`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'No se pudo descargar el Excel')
+    } finally {
+      setDescargandoExcel(false)
+    }
+  }
+
   const registrar = async () => {
     setErr('')
     setMsg('')
@@ -329,23 +355,50 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
                 Modo Caseta (Kiosco)
               </button>
             )}
-            <a
-              href={withTokenUrl('/api/v1/checadas/export-excel')}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 text-xs font-bold transition"
+            <button
+              type="button"
+              disabled={descargandoExcel}
+              onClick={() => void descargarExcelBlob()}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 text-xs font-bold transition cursor-pointer disabled:opacity-50"
             >
-              <FileSpreadsheet className="w-4 h-4" /> Excel Nómina (B–U)
-            </a>
+              <FileSpreadsheet className="w-4 h-4" /> {descargandoExcel ? 'Descargando...' : 'Excel Nómina (B–U)'}
+            </button>
             <button
               onClick={() => void exportarPdf()}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-orange-500/15 border border-orange-500/30 text-orange-300 hover:bg-orange-500/25 text-xs font-bold transition"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-orange-500/15 border border-orange-500/30 text-orange-300 hover:bg-orange-500/25 text-xs font-bold transition cursor-pointer"
             >
               <FileText className="w-4 h-4" /> PDF
             </button>
           </div>
         </div>
 
+        {/* Barra de 4 Pasos Guiados para Supervisores */}
+        <div className="grid grid-cols-4 gap-2 mb-5">
+          {[
+            { n: 1 as const, t: '1. Planta' },
+            { n: 2 as const, t: '2. Guardia' },
+            { n: 3 as const, t: '3. Cobertura' },
+            { n: 4 as const, t: '4. Confirmar' },
+          ].map((s) => (
+            <button
+              key={s.n}
+              type="button"
+              onClick={() => setSupStep(s.n)}
+              className={`py-2 px-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                supStep === s.n
+                  ? 'bg-sky-500 text-white border-sky-400'
+                  : supStep > s.n
+                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                    : 'bg-slate-950/60 text-slate-400 border-white/10'
+              }`}
+            >
+              {s.t}
+            </button>
+          ))}
+        </div>
+
         {/* Step 1: Zone Filter Chips + Searchable 121-Plant Picker */}
-        <div className="space-y-2.5 mb-5">
+        <div className={supStep === 1 ? 'space-y-2.5 mb-5' : 'hidden'}>
           <div className="flex gap-1.5 overflow-x-auto pb-1">
             {zonas.map((z) => (
               <button
@@ -386,10 +439,19 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
               ))}
             </select>
           </div>
+          <div className="flex justify-end pt-2">
+            <button
+              type="button"
+              onClick={() => setSupStep(2)}
+              className="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-extrabold cursor-pointer"
+            >
+              Continuar a Paso 2 (Guardia) →
+            </button>
+          </div>
         </div>
 
         {/* Step 2: Predictive Guard Selection + Puesto */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+        <div className={supStep === 2 ? 'grid grid-cols-1 md:grid-cols-3 gap-3 mb-4' : 'hidden'}>
           <div className="md:col-span-2 space-y-2">
             <label className="block text-xs font-semibold text-slate-400">
               {esOtros ? 'Buscar Guardia Cubre-Descanso (de otra planta o grupo Otros)' : 'Guardia en Padrón (Predictivo por planta)'}
@@ -553,18 +615,70 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
             />
           )}
 
-          {esContingencia && (
-            <input
-              value={contingenciaMotivo}
-              onChange={(e) => setContingenciaMotivo(e.target.value)}
-              placeholder="Motivo obligatorio de Contingencia (ej. Falla de teléfono en caseta, relevo de emergencia)..."
-              className="w-full px-3 py-2 rounded-lg bg-rose-950/30 border border-rose-500/40 text-xs text-white placeholder-rose-300/60"
-            />
+          {esContingencia && supStep === 4 && (
+            <div className="space-y-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3">
+              <div className="text-xs font-bold text-rose-200">Motivo de contingencia (1 toque):</div>
+              <div className="flex flex-wrap gap-2">
+                {['Celular sin pila', 'Sin señal o datos', 'Relevo de emergencia', 'Otro'].map((mot) => (
+                  <button
+                    key={mot}
+                    type="button"
+                    onClick={() => setContingenciaMotivo(mot === 'Otro' ? '' : mot)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
+                      contingenciaMotivo === mot
+                        ? 'bg-rose-500 text-white border-rose-400'
+                        : 'bg-slate-950 text-rose-200 border-rose-500/30'
+                    }`}
+                  >
+                    {mot}
+                  </button>
+                ))}
+              </div>
+              <input
+                value={contingenciaMotivo}
+                onChange={(e) => setContingenciaMotivo(e.target.value)}
+                placeholder="Motivo obligatorio de Contingencia..."
+                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-rose-500/40 text-xs text-white placeholder-rose-300/60"
+              />
+            </div>
           )}
         </div>
 
-        {/* Step 3: Shift & 5 Event Buttons */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 mb-5">
+        {supStep === 2 && (
+          <div className="flex justify-between pt-1 mb-4">
+            <button type="button" onClick={() => setSupStep(1)} className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer">
+              ← Anterior
+            </button>
+            <button type="button" onClick={() => setSupStep(3)} className="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-extrabold cursor-pointer">
+              Continuar a Paso 3 (Cobertura) →
+            </button>
+          </div>
+        )}
+
+        {/* Step 3: Turno + Cobertura (A, DT, /) + Eventos */}
+        <div className={supStep === 3 ? 'space-y-3 mb-5' : 'hidden'}>
+          <div>
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Tipo de Cobertura</label>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { id: 'A', label: 'Normal (A)' },
+                { id: 'DT', label: 'Descanso Trabajado (DT)' },
+                { id: '/', label: 'Doblete (/)' },
+              ].map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setIncidencia(c.id)}
+                  className={`py-2.5 px-2 rounded-xl text-xs font-bold border cursor-pointer ${
+                    incidencia === c.id ? 'bg-sky-500 border-sky-400 text-white' : 'bg-slate-950 border-white/10 text-slate-300'
+                  }`}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
           <div className="lg:col-span-4 grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-950/80 border border-white/10">
             <button
               type="button"
@@ -600,10 +714,22 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
               </button>
             ))}
           </div>
+          </div>
+          <div className="flex justify-between pt-2">
+            <button type="button" onClick={() => setSupStep(2)} className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer">
+              ← Anterior
+            </button>
+            <button type="button" onClick={() => setSupStep(4)} className="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-extrabold cursor-pointer">
+              Continuar a Paso 4 (Confirmar) →
+            </button>
+          </div>
         </div>
 
         {/* Step 4: Verification Bar */}
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className={supStep === 4 ? 'flex flex-wrap items-center gap-2.5' : 'hidden'}>
+          <button type="button" onClick={() => setSupStep(3)} className="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer">
+            ← Anterior
+          </button>
           <button
             type="button"
             onClick={() => void toggleScanner()}
@@ -654,9 +780,21 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
         {err && <div className="mt-3 px-3 py-2 rounded-xl bg-red-500/15 border border-red-500/30 text-red-300 text-xs font-bold">{err}</div>}
       </section>
 
-      {/* Responsive Log */}
+      {/* Collapsible Log */}
       <section className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 sm:p-6">
-        <h3 className="text-sm font-extrabold text-white mb-3">Bitácora Reciente ({registros.length})</h3>
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-sm font-extrabold text-white">Bitácora Reciente ({registros.length})</h3>
+          <button
+            type="button"
+            onClick={() => setMostrarBitacora((v) => !v)}
+            className="px-3 py-1.5 rounded-lg border border-white/15 bg-slate-950 text-xs font-bold text-sky-300 cursor-pointer"
+          >
+            {mostrarBitacora ? 'Ocultar Bitácora Reciente' : 'Ver Bitácora Reciente'}
+          </button>
+        </div>
+
+        {mostrarBitacora && (
+        <div className="mt-4">
 
         <div className="grid grid-cols-1 gap-2.5 md:hidden">
           {registros.slice(0, 20).map((r) => (
@@ -720,6 +858,8 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
             </tbody>
           </table>
         </div>
+        </div>
+        )}
       </section>
 
       {manifestEmp && (

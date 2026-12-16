@@ -79,14 +79,17 @@ function getIsoWeek(d = new Date()): number {
   return Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7)
 }
 
-export function SabanaPanel({ zonas, plantas, perfil }: Props) {
+export function SabanaPanel({ zonas, plantas, perfil, initialFiltro = 'TODOS' }: Props & { initialFiltro?: 'TODOS' | 'VACIOS' | 'PREVENTIVO' | 'MEDIA' | 'CRITICA' }) {
   const [anio, setAnio] = useState<number>(() => new Date().getFullYear())
   const [semana, setSemana] = useState<number>(() => getIsoWeek())
   const [zona, setZona] = useState('TODAS')
   const [plantaId, setPlantaId] = useState('0')
   const [busqueda, setBusqueda] = useState('')
   const [soloVacios, setSoloVacios] = useState(false)
-  const [filtroCard, setFiltroCard] = useState<'TODOS' | 'VACIOS' | 'PREVENTIVO' | 'MEDIA' | 'CRITICA'>('TODOS')
+  const [filtroCard, setFiltroCard] = useState<'TODOS' | 'VACIOS' | 'PREVENTIVO' | 'MEDIA' | 'CRITICA'>(initialFiltro)
+  useEffect(() => {
+    setFiltroCard(initialFiltro)
+  }, [initialFiltro])
   const [data, setData] = useState<SabanaResp | null>(null)
   const [cargando, setCargando] = useState(false)
   const [msg, setMsg] = useState('')

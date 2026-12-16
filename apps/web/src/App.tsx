@@ -1,7 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { ShieldCheck, Clock, Route, Users, LogOut, IdCard, Smartphone, CalendarRange } from 'lucide-react'
+import { ShieldCheck, Clock, Route, Users, LogOut, IdCard, Smartphone, CalendarRange, Home, MoreHorizontal, X } from 'lucide-react'
 import { apiFetch, getAuthToken, setAuthToken, setOnUnauthorized, type AuthUser, type PerfilOperativo } from './lib/api'
 import { LoginView } from './components/LoginView'
+import type { InicioTargetTab } from './components/InicioPanel'
+
+const InicioPanel = lazy(() => import('./components/InicioPanel').then((m) => ({ default: m.InicioPanel })))
 
 const ChecadorPanel = lazy(() => import('./components/ChecadorPanel').then((m) => ({ default: m.ChecadorPanel })))
 const RondinesPanel = lazy(() => import('./components/RondinesPanel').then((m) => ({ default: m.RondinesPanel })))
@@ -59,13 +62,15 @@ export interface CatalogosState {
   incidencias: Array<{ codigo: string; nombre: string }>
 }
 
-type TabId = 'checador' | 'sabana' | 'rondines' | 'personal' | 'consigna' | 'reportes_stps' | 'usuarios'
+type TabId = 'inicio' | 'checador' | 'sabana' | 'rondines' | 'personal' | 'consigna' | 'reportes_stps' | 'usuarios'
 
 export default function App() {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [checkingAuth, setCheckingAuth] = useState<boolean>(Boolean(getAuthToken()))
-  const [tab, setTab] = useState<TabId>('checador')
+  const [tab, setTab] = useState<TabId>('inicio')
   const [modoCaseta, setModoCaseta] = useState(false)
+  const [masOpen, setMasOpen] = useState(false)
+  const [sabanaFiltroInicial, setSabanaFiltroInicial] = useState<'TODOS' | 'VACIOS' | 'PREVENTIVO' | 'MEDIA' | 'CRITICA'>('TODOS')
   const [catalogos, setCatalogos] = useState<CatalogosState>({ plantas: [], puestos: [], zonas: [], empleados: [], incidencias: [] })
   const [serverTime, setServerTime] = useState<string>('')
 
@@ -112,8 +117,10 @@ export default function App() {
       .then((r) => r.json())
       .then((d) => {
         if (d.status === 'ok' && d.user) {
-          setUser(d.user as AuthUser)
+          const u = d.user as AuthUser
+          setUser(u)
           setServerTime(d.server_time || '')
+          setTab(mapPerfilToCeps(u.perfil) === 'CASETA_GUARDIA' ? 'checador' : 'inicio')
         } else {
           setAuthToken(null)
         }
@@ -141,7 +148,7 @@ export default function App() {
         onLogin={(loggedUser, srvTime) => {
           setUser(loggedUser)
           if (srvTime) setServerTime(srvTime)
-          setTab('checador')
+          setTab(mapPerfilToCeps(loggedUser.perfil) === 'CASETA_GUARDIA' ? 'checador' : 'inicio')
         }}
       />
     )
@@ -155,6 +162,9 @@ export default function App() {
   const canStps = canPersonal
 
   const tabs: Array<{ id: TabId; label: string; desktopLabel: string; icon: typeof Clock }> = [
+    ...(perfilCeps !== 'CASETA_GUARDIA'
+      ? [{ id: 'inicio' as const, label: 'Inicio', desktopLabel: 'Inicio', icon: Home }]
+      : []),
     { id: 'checador', label: 'Checador', desktopLabel: 'Checador Móvil', icon: Clock },
     ...(canSabana
       ? [{ id: 'sabana' as const, label: 'Sábana', desktopLabel: 'Sábana y Excepciones', icon: CalendarRange }]
@@ -173,6 +183,27 @@ export default function App() {
       ? [{ id: 'usuarios' as const, label: 'Usuarios', desktopLabel: 'Gestión de Usuarios', icon: Users }]
       : []),
   ]
+
+  const primaryMobileIds: TabId[] = ['inicio', 'sabana', 'reportes_stps', 'rondines']
+  const primaryMobileTabs = tabs.filter((t) => primaryMobileIds.includes(t.id)).slice(0, 4)
+  const secondaryMobileTabs = tabs.filter((t) => !primaryMobileIds.includes(t.id))
+
+  const handleInicioNavigate = (target: InicioTargetTab) => {
+    if (target === 'modo_caseta') {
+      setModoCaseta(true)
+      setTab('checador')
+      return
+    }
+    if (target === 'sabana_alerta58') {
+      setSabanaFiltroInicial('CRITICA')
+      setTab('sabana')
+      return
+    }
+    if (target === 'sabana') {
+      setSabanaFiltroInicial('TODOS')
+    }
+    setTab(target)
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-[#070B14] text-slate-100 pb-24 md:pb-10">
@@ -193,9 +224,9 @@ export default function App() {
             </div>
           </div>
 
-          {/* Desktop Navigation (Etapa 1: sin Almacén de Uniformes) */}
+          {/* Desktop Navigation (>=1024px) */}
           {!isKioskOnly && (
-            <nav className="hidden md:flex items-center gap-1.5 bg-slate-900/80 p-1 rounded-xl border border-white/10 flex-wrap">
+            <nav className="hidden lg:flex items-center gap-1.5 bg-slate-900/80 p-1 rounded-xl border border-white/10 flex-wrap">
               {tabs.map((t) => {
                 const Icon = t.icon
                 const active = tab === t.id
@@ -236,7 +267,7 @@ export default function App() {
                 {modoCaseta && perfilCeps !== 'CASETA_GUARDIA' && (
                   <button
                     type="button"
-                    onClick={() => { setModoCaseta(false); setTab('checador') }}
+                    onClick={() => { setModoCaseta(false); setTab('inicio') }}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 text-xs font-bold cursor-pointer"
                   >
                     Salir de Modo Caseta
@@ -272,6 +303,13 @@ export default function App() {
             </div>
           }
         >
+          {tab === 'inicio' && perfilCeps !== 'CASETA_GUARDIA' && (
+            <InicioPanel
+              perfil={perfilCeps}
+              nombreUsuario={user.nombre_completo}
+              onNavigate={handleInicioNavigate}
+            />
+          )}
           {tab === 'checador' && (
             <ChecadorPanel
               user={user}
@@ -284,7 +322,7 @@ export default function App() {
               onToggleModoCaseta={() => setModoCaseta(true)}
             />
           )}
-          {tab === 'sabana' && canSabana && <SabanaPanel zonas={catalogos.zonas || []} plantas={catalogos.plantas} perfil={perfilCeps} />}
+          {tab === 'sabana' && canSabana && <SabanaPanel zonas={catalogos.zonas || []} plantas={catalogos.plantas} perfil={perfilCeps} initialFiltro={sabanaFiltroInicial} />}
           {tab === 'rondines' && <RondinesPanel />}
           {tab === 'personal' && canPersonal && (
             <PersonalPanel
@@ -299,26 +337,75 @@ export default function App() {
         </Suspense>
       </main>
 
-      {/* Mobile-First Thumb Bottom Dock (Oculto en Caseta / Modo Caseta) */}
+      {/* Mobile & iPad Portrait Bottom Dock (<1024px, máx 5 accesos + Más) */}
       {!isKioskOnly && (
-        <nav className="md:hidden fixed bottom-0 inset-x-0 z-50 border-t border-white/10 bg-[#0B1120]/95 backdrop-blur-lg px-2 py-2 flex items-center justify-around overflow-x-auto">
-          {tabs.map((t) => {
-            const Icon = t.icon
-            const active = tab === t.id
-            return (
-              <button
-                key={t.id}
-                onClick={() => setTab(t.id)}
-                className={`flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl transition-all shrink-0 ${
-                  active ? 'text-sky-400 bg-sky-500/10' : 'text-slate-400'
-                }`}
-              >
-                <Icon className="w-5 h-5" />
-                <span className="text-[10px] font-bold">{t.label}</span>
-              </button>
-            )
-          })}
-        </nav>
+        <>
+          {masOpen && (
+            <div className="lg:hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end" onClick={() => setMasOpen(false)}>
+              <div className="w-full rounded-t-3xl border-t border-white/15 bg-[#0B1120] p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-extrabold text-white">Más opciones</span>
+                  <button type="button" onClick={() => setMasOpen(false)} className="p-1.5 rounded-lg bg-slate-800 text-slate-300">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {secondaryMobileTabs.map((t) => {
+                    const Icon = t.icon
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => { setTab(t.id); setMasOpen(false) }}
+                        className="flex items-center gap-2.5 p-3.5 rounded-xl border border-white/10 bg-slate-900 text-left text-xs font-bold text-white"
+                      >
+                        <Icon className="w-4 h-4 text-sky-400 shrink-0" />
+                        <span>{t.desktopLabel}</span>
+                      </button>
+                    )
+                  })}
+                  <button
+                    type="button"
+                    onClick={() => { setModoCaseta(true); setTab('checador'); setMasOpen(false) }}
+                    className="flex items-center gap-2.5 p-3.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-left text-xs font-bold text-emerald-300"
+                  >
+                    <Smartphone className="w-4 h-4 shrink-0" />
+                    <span>Modo Caseta</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-white/10 bg-[#0B1120]/95 backdrop-blur-lg px-2 py-2 flex items-center justify-around">
+            {primaryMobileTabs.map((t) => {
+              const Icon = t.icon
+              const active = tab === t.id
+              return (
+                <button
+                  key={t.id}
+                  onClick={() => { setTab(t.id); setMasOpen(false) }}
+                  className={`flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl transition-all shrink-0 ${
+                    active ? 'text-sky-400 bg-sky-500/10' : 'text-slate-400'
+                  }`}
+                >
+                  <Icon className="w-5 h-5" />
+                  <span className="text-[10px] font-bold">{t.label}</span>
+                </button>
+              )
+            })}
+            <button
+              type="button"
+              onClick={() => setMasOpen((v) => !v)}
+              className={`flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl transition-all shrink-0 ${
+                masOpen ? 'text-sky-400 bg-sky-500/10' : 'text-slate-400'
+              }`}
+            >
+              <MoreHorizontal className="w-5 h-5" />
+              <span className="text-[10px] font-bold">Más</span>
+            </button>
+          </nav>
+        </>
       )}
     </div>
   )
