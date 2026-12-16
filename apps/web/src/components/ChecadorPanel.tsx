@@ -3,6 +3,7 @@ import { Camera, MapPin, QrCode, FileSpreadsheet, FileText, CheckCircle2, Search
 import { Html5Qrcode } from 'html5-qrcode'
 import { apiFetch, withTokenUrl, type AuthUser } from '../lib/api'
 import { ManifiestoLftModal } from './ManifiestoLftModal'
+import { ChecadorCasetaWizard } from './ChecadorCasetaWizard'
 
 interface Props {
   user: AuthUser
@@ -28,6 +29,8 @@ interface Props {
   }>
   incidencias: Array<{ codigo: string; nombre: string }>
   onCatalogRefresh: () => void
+  modoCaseta?: boolean
+  onToggleModoCaseta?: () => void
 }
 
 interface ChecadaRow {
@@ -60,7 +63,7 @@ const EVENTOS: Array<{ id: 'ENTRADA' | 'COMIDA' | 'SALIDA_PERMISO' | 'ENTRADA_PE
   { id: 'SALIDA', label: 'Salida' },
 ]
 
-export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, onCatalogRefresh }: Props) {
+export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, onCatalogRefresh, modoCaseta = false, onToggleModoCaseta }: Props) {
   const [registros, setRegistros] = useState<ChecadaRow[]>([])
   const [zonaFiltro, setZonaFiltro] = useState<string>('TODAS')
   const [busquedaPlanta, setBusquedaPlanta] = useState('')
@@ -296,6 +299,18 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
     doc.save(`CEPS_Asistencia_${new Date().toISOString().slice(0, 10)}.pdf`)
   }
 
+  if (user.perfil === 'Caseta / Guardia' || modoCaseta) {
+    return (
+      <ChecadorCasetaWizard
+        user={user}
+        plantas={plantas}
+        empleados={empleados}
+        registros={registros}
+        onRegistered={cargar}
+      />
+    )
+  }
+
   return (
     <div className="space-y-5">
       <section className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 sm:p-6 shadow-xl">
@@ -305,6 +320,15 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
             <h2 className="text-lg sm:text-xl font-extrabold text-white">Registro de Asistencia QR / GPS / Consigna</h2>
           </div>
           <div className="flex flex-wrap gap-2">
+            {onToggleModoCaseta && (
+              <button
+                type="button"
+                onClick={onToggleModoCaseta}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-sky-500/40 bg-sky-500/15 text-sky-300 hover:bg-sky-500/25 text-xs font-bold cursor-pointer"
+              >
+                Modo Caseta (Kiosco)
+              </button>
+            )}
             <a
               href={withTokenUrl('/api/v1/checadas/export-excel')}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 text-xs font-bold transition"
@@ -515,7 +539,7 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
                   onChange={() => void toggleSelfiePlanta()}
                   className="w-3.5 h-3.5 rounded accent-sky-500"
                 />
-                Evidencia fotográfica requerida en esta planta
+                Fotografía de evidencia del punto requerida en esta planta
               </label>
             )}
           </div>

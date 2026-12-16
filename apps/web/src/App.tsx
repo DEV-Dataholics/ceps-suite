@@ -65,6 +65,7 @@ export default function App() {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [checkingAuth, setCheckingAuth] = useState<boolean>(Boolean(getAuthToken()))
   const [tab, setTab] = useState<TabId>('checador')
+  const [modoCaseta, setModoCaseta] = useState(false)
   const [catalogos, setCatalogos] = useState<CatalogosState>({ plantas: [], puestos: [], zonas: [], empleados: [], incidencias: [] })
   const [serverTime, setServerTime] = useState<string>('')
 
@@ -147,6 +148,7 @@ export default function App() {
   }
 
   const perfilCeps = mapPerfilToCeps(user.perfil)
+  const isKioskOnly = perfilCeps === 'CASETA_GUARDIA' || modoCaseta
   const canSabana = perfilCeps !== 'CASETA_GUARDIA'
   const canPersonal = perfilCeps === 'RECURSOS_HUMANOS' || perfilCeps === 'NOMINAS_STPS' || perfilCeps === 'ADMIN'
   const canConsigna = perfilCeps === 'NOMINAS_STPS' || perfilCeps === 'ADMIN'
@@ -192,29 +194,56 @@ export default function App() {
           </div>
 
           {/* Desktop Navigation (Etapa 1: sin Almacén de Uniformes) */}
-          <nav className="hidden md:flex items-center gap-1.5 bg-slate-900/80 p-1 rounded-xl border border-white/10 flex-wrap">
-            {tabs.map((t) => {
-              const Icon = t.icon
-              const active = tab === t.id
-              return (
+          {!isKioskOnly && (
+            <nav className="hidden md:flex items-center gap-1.5 bg-slate-900/80 p-1 rounded-xl border border-white/10 flex-wrap">
+              {tabs.map((t) => {
+                const Icon = t.icon
+                const active = tab === t.id
+                return (
+                  <button
+                    key={t.id}
+                    onClick={() => setTab(t.id)}
+                    className={`inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition-all duration-200 ${
+                      active
+                        ? 'bg-sky-500 text-white shadow-md shadow-sky-500/25'
+                        : 'text-slate-400 hover:text-white hover:bg-white/5'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    {t.desktopLabel}
+                  </button>
+                )
+              })}
+            </nav>
+          )}
+
+          {/* Connected User + Profile + Kiosk discreet controls + Logout */}
+          <div className="flex items-center gap-2.5">
+            {isKioskOnly && (
+              <div className="flex items-center gap-2">
                 <button
-                  key={t.id}
-                  onClick={() => setTab(t.id)}
-                  className={`inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition-all duration-200 ${
-                    active
-                      ? 'bg-sky-500 text-white shadow-md shadow-sky-500/25'
-                      : 'text-slate-400 hover:text-white hover:bg-white/5'
+                  type="button"
+                  onClick={() => setTab(tab === 'rondines' ? 'checador' : 'rondines')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                    tab === 'rondines'
+                      ? 'border-sky-400 bg-sky-500 text-white'
+                      : 'border-white/15 bg-slate-900 text-slate-300 hover:text-white'
                   }`}
                 >
-                  <Icon className="w-4 h-4" />
-                  {t.desktopLabel}
+                  <Route className="w-3.5 h-3.5" />
+                  <span>{tab === 'rondines' ? 'Checador' : 'Rondines'}</span>
                 </button>
-              )
-            })}
-          </nav>
-
-          {/* Connected User + Profile + Logout */}
-          <div className="flex items-center gap-2.5">
+                {modoCaseta && perfilCeps !== 'CASETA_GUARDIA' && (
+                  <button
+                    type="button"
+                    onClick={() => { setModoCaseta(false); setTab('checador') }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 text-xs font-bold cursor-pointer"
+                  >
+                    Salir de Modo Caseta
+                  </button>
+                )}
+              </div>
+            )}
             <div className="text-right hidden sm:block">
               <div className="text-xs font-bold text-white leading-tight">{user.nombre_completo}</div>
               <div className="text-[10px] font-semibold text-sky-400">
@@ -251,6 +280,8 @@ export default function App() {
               empleados={catalogos.empleados}
               incidencias={catalogos.incidencias}
               onCatalogRefresh={cargarCatalogos}
+              modoCaseta={modoCaseta}
+              onToggleModoCaseta={() => setModoCaseta(true)}
             />
           )}
           {tab === 'sabana' && canSabana && <SabanaPanel zonas={catalogos.zonas || []} plantas={catalogos.plantas} perfil={perfilCeps} />}
@@ -268,25 +299,27 @@ export default function App() {
         </Suspense>
       </main>
 
-      {/* Mobile-First Thumb Bottom Dock (Etapa 1: sin Uniformes) */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-50 border-t border-white/10 bg-[#0B1120]/95 backdrop-blur-lg px-2 py-2 flex items-center justify-around overflow-x-auto">
-        {tabs.map((t) => {
-          const Icon = t.icon
-          const active = tab === t.id
-          return (
-            <button
-              key={t.id}
-              onClick={() => setTab(t.id)}
-              className={`flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl transition-all shrink-0 ${
-                active ? 'text-sky-400 bg-sky-500/10' : 'text-slate-400'
-              }`}
-            >
-              <Icon className="w-5 h-5" />
-              <span className="text-[10px] font-bold">{t.label}</span>
-            </button>
-          )
-        })}
-      </nav>
+      {/* Mobile-First Thumb Bottom Dock (Oculto en Caseta / Modo Caseta) */}
+      {!isKioskOnly && (
+        <nav className="md:hidden fixed bottom-0 inset-x-0 z-50 border-t border-white/10 bg-[#0B1120]/95 backdrop-blur-lg px-2 py-2 flex items-center justify-around overflow-x-auto">
+          {tabs.map((t) => {
+            const Icon = t.icon
+            const active = tab === t.id
+            return (
+              <button
+                key={t.id}
+                onClick={() => setTab(t.id)}
+                className={`flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl transition-all shrink-0 ${
+                  active ? 'text-sky-400 bg-sky-500/10' : 'text-slate-400'
+                }`}
+              >
+                <Icon className="w-5 h-5" />
+                <span className="text-[10px] font-bold">{t.label}</span>
+              </button>
+            )
+          })}
+        </nav>
+      )}
     </div>
   )
 }
