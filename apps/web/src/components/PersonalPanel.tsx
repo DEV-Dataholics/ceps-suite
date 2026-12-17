@@ -250,14 +250,27 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh }: Props) {
     if (!w) return
     w.document.write(`
       <html><head><title>Credencial ${qrEmp.numero_empleado}</title></head>
-      <body style="font-family:Arial,sans-serif;text-align:center;padding:24px;">
-        <h2 style="margin:0 0 4px;">CEPS SUITE</h2>
-        <p style="margin:0 0 16px;color:#475569;font-size:12px;">Credencial de Asistencia QR</p>
-        <img src="${qrDataUrl}" style="width:220px;height:220px;border:1px solid #cbd5e1;border-radius:12px;" />
-        <h3 style="margin:14px 0 4px;">${qrEmp.nombre_completo}</h3>
-        <p style="margin:0;font-size:13px;"><strong>No.:</strong> ${qrEmp.numero_empleado} · <strong>Turno:</strong> ${qrEmp.turno}</p>
-        <p style="margin:4px 0;font-size:12px;color:#334155;"><strong>Punto Base:</strong> ${qrEmp.planta_nombre || 'OTROS'}</p>
-        <p style="margin:8px 0 0;font-family:monospace;font-size:11px;color:#64748b;">${qrEmp.qr_token}</p>
+      <body style="font-family:Arial,sans-serif;text-align:center;padding:20px;background:#f8fafc;color:#0A162B;">
+        <div style="max-width:340px;margin:0 auto;border:2px solid #0A162B;border-radius:14px;overflow:hidden;background:#ffffff;box-shadow:0 4px 16px rgba(10,22,43,0.12);">
+          <div style="background:#0A162B;border-bottom:3px solid #D4AF37;padding:14px 16px;display:flex;align-items:center;justify-content:center;gap:12px;text-align:left;">
+            <img src="${window.location.origin}/ceps-logo.png" style="width:46px;height:46px;object-fit:contain;" />
+            <div>
+              <div style="color:#ffffff;font-weight:800;font-size:13px;letter-spacing:0.3px;">CEPS PASO DEL NORTE</div>
+              <div style="color:#D4AF37;font-weight:700;font-size:9.5px;letter-spacing:0.8px;">SEGURIDAD PRIVADA Y CUSTODIA</div>
+              <div style="color:#cbd5e1;font-size:9px;margin-top:2px;">Credencial Oficial de Asistencia QR</div>
+            </div>
+          </div>
+          <div style="padding:18px 16px;">
+            <img src="${qrDataUrl}" style="width:205px;height:205px;border:1px solid #cbd5e1;border-radius:10px;" />
+            <h3 style="margin:14px 0 4px;color:#0A162B;font-size:16px;">${qrEmp.nombre_completo}</h3>
+            <p style="margin:0;font-size:13px;color:#0A162B;"><strong>No.:</strong> ${qrEmp.numero_empleado} · <strong>Turno:</strong> ${qrEmp.turno}</p>
+            <p style="margin:5px 0;font-size:12px;color:#334155;"><strong>Punto Base:</strong> ${qrEmp.planta_nombre || 'OTROS'}</p>
+            <p style="margin:10px 0 0;font-family:monospace;font-size:10px;color:#64748b;">${qrEmp.qr_token}</p>
+          </div>
+          <div style="background:#0A162B;color:#cbd5e1;font-size:9px;padding:6px 10px;">
+            CEPS PASO DEL NORTE S. DE R.L. DE C.V. · RFC: CPN110524SLA
+          </div>
+        </div>
         <script>window.onload=function(){window.print();}</script>
       </body></html>
     `)

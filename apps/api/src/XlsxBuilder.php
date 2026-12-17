@@ -46,15 +46,28 @@ class XlsxBuilder
             . '</Relationships>'
         );
 
-        // xl/styles.xml (minimal valid stylesheet)
+        // xl/styles.xml (CEPS Paso del Norte #0A162B header + white bold text)
         $zip->addFromString('xl/styles.xml',
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-            . '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>'
-            . '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>'
-            . '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+            . '<fonts count="2">'
+            . '<font><sz val="11"/><color rgb="FF0A162B"/><name val="Calibri"/></font>'
+            . '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>'
+            . '</fonts>'
+            . '<fills count="3">'
+            . '<fill><patternFill patternType="none"/></fill>'
+            . '<fill><patternFill patternType="gray125"/></fill>'
+            . '<fill><patternFill patternType="solid"><fgColor rgb="FF0A162B"/><bgColor indexed="64"/></patternFill></fill>'
+            . '</fills>'
+            . '<borders count="2">'
+            . '<border><left/><right/><top/><bottom/><diagonal/></border>'
+            . '<border><left style="thin"><color rgb="FFCBD5E1"/></left><right style="thin"><color rgb="FFCBD5E1"/></right><top style="thin"><color rgb="FFCBD5E1"/></top><bottom style="medium"><color rgb="FFD4AF37"/></bottom><diagonal/></border>'
+            . '</borders>'
             . '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-            . '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>'
+            . '<cellXfs count="2">'
+            . '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+            . '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>'
+            . '</cellXfs>'
             . '</styleSheet>'
         );
 
@@ -70,8 +83,36 @@ class XlsxBuilder
             $wb .= "<sheet name=\"{$esc($sh['name'])}\" sheetId=\"{$n}\" r:id=\"rId{$n}\"/>";
             $wbRels .= "<Relationship Id=\"rId{$n}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet{$n}.xml\"/>";
 
+            $colWidths = [];
+            foreach ($sh['rows'] as $cols) {
+                foreach ($cols as $colLetter => $val) {
+                    if ($val === null || $val === '') {
+                        continue;
+                    }
+                    $len = mb_strlen((string) $val, 'UTF-8');
+                    if (!isset($colWidths[$colLetter]) || $len > $colWidths[$colLetter]) {
+                        $colWidths[$colLetter] = $len;
+                    }
+                }
+            }
+            $colsXml = '';
+            if (!empty($colWidths)) {
+                $colsXml .= '<cols>';
+                foreach ($colWidths as $colLetter => $maxLen) {
+                    $colIdx = 0;
+                    for ($k = 0; $k < strlen($colLetter); $k++) {
+                        $colIdx = $colIdx * 26 + (ord($colLetter[$k]) - 64);
+                    }
+                    $w = max(12, min(48, $maxLen + 4));
+                    $colsXml .= "<col min=\"{$colIdx}\" max=\"{$colIdx}\" width=\"{$w}\" customWidth=\"1\"/>";
+                }
+                $colsXml .= '</cols>';
+            }
+
             $ws = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-                . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>';
+                . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                . $colsXml
+                . '<sheetData>';
             foreach ($sh['rows'] as $rIdx => $cols) {
                 $rowNum = $rIdx + 1;
                 $ws .= "<row r=\"{$rowNum}\">";

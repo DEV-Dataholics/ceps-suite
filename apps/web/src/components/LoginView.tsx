@@ -39,14 +39,14 @@ export function LoginView({ onLogin }: Props) {
     <div className="min-h-screen flex items-center justify-center bg-[#070B14] text-slate-100 px-4 py-10">
       <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0B1120]/90 backdrop-blur-xl p-6 sm:p-8 shadow-2xl shadow-sky-950/30">
         <div className="flex flex-col items-center text-center mb-7">
-          <div className="w-14 h-14 rounded-2xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center shadow-lg shadow-sky-500/15 mb-3">
-            <ShieldCheck className="w-8 h-8 text-sky-400" />
+          <div className="w-20 h-20 rounded-2xl bg-[#0A162B] border border-[#D4AF37]/40 flex items-center justify-center shadow-lg shadow-sky-950/50 p-2 mb-3">
+            <img src="/ceps-logo.png" alt="CEPS Paso del Norte" className="w-full h-full object-contain" />
           </div>
           <h1 className="text-2xl font-extrabold tracking-tight text-white">
-            CEPS <span className="text-sky-400">SUITE</span>
+            CEPS <span className="text-[#D4AF37]">PASO DEL NORTE</span>
           </h1>
-          <p className="text-xs text-slate-400 mt-1">
-            Control de Asistencia LFT/STPS y Rondines de Patrullaje
+          <p className="text-[11px] font-semibold uppercase tracking-widest text-sky-300 mt-1">
+            Seguridad Privada y Custodia · LFT / STPS
           </p>
         </div>
 

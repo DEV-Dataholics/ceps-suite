@@ -211,15 +211,15 @@ export default function App() {
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0B1120]/85 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center shadow-lg shadow-sky-500/10">
-              <ShieldCheck className="w-6 h-6 text-sky-400" />
+            <div className="w-11 h-11 rounded-xl bg-[#0A162B] border border-[#D4AF37]/40 flex items-center justify-center shadow-lg shadow-sky-950/40 p-1">
+              <img src="/ceps-logo.png" alt="CEPS Paso del Norte" className="w-full h-full object-contain" />
             </div>
             <div>
               <div className="font-extrabold tracking-tight text-base sm:text-lg text-white leading-tight">
-                CEPS <span className="text-sky-400">SUITE</span>
+                CEPS <span className="text-[#D4AF37]">PASO DEL NORTE</span>
               </div>
               <div className="text-[11px] text-slate-400 hidden sm:block">
-                Control de Asistencia LFT/STPS y Rondines de Patrullaje
+                Seguridad Privada y Custodia · Control LFT / STPS
               </div>
             </div>
           </div>

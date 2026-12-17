@@ -2,6 +2,15 @@ import { useEffect, useState } from 'react'
 import { jsPDF } from 'jspdf'
 import { ShieldCheck, FileSpreadsheet, FileText, AlertTriangle, Download, Filter } from 'lucide-react'
 import { apiFetch } from '../lib/api'
+import {
+  loadCepsLogoDataUrl,
+  drawCepsLetterhead,
+  drawKpiStrip,
+  drawAlignedTable,
+  drawSignatureBlock,
+  addPageFooters,
+  formatJuarezTimestamp,
+} from '../lib/cepsPdf'
 
 interface Props {
   zonas: Array<{ id: number; codigo: string; nombre: string }>
@@ -175,181 +184,264 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
     }
   }
 
-  const descargarPdfReporte1 = () => {
+  const descargarPdfReporte1 = async () => {
     if (!r1Data) return
+    const logo = await loadCepsLogoDataUrl()
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'letter' })
-    let y = 20
-    const addHeader = () => {
-      doc.setFillColor(15, 23, 42)
-      doc.rect(0, 0, 279, 14, 'F')
-      doc.setTextColor(255, 255, 255)
-      doc.setFontSize(10)
-      doc.text('CEPS CORPORATIVO · BITACORA OFICIAL LFT / STPS (REPORTE 1 INTEGRO)', 10, 9)
-      doc.setFontSize(8)
-      doc.text(
-        `Semana ${r1Data.periodo.semana} (${r1Data.periodo.fecha_inicio} al ${r1Data.periodo.fecha_fin})`,
-        210,
-        9
-      )
-      doc.setTextColor(15, 23, 42)
-      y = 22
-    }
-    const checkPage = (need = 10) => {
-      if (y + need > 202) {
-        doc.addPage()
-        addHeader()
+    const emitido = formatJuarezTimestamp()
+
+    const addHeader = () =>
+      drawCepsLetterhead(doc, logo, {
+        title: 'REPORTE 1 — BITÁCORA OFICIAL LFT / STPS',
+        subtitle: 'Registro Íntegro de Asistencia, Jornadas, Equipos en Consigna y Manifiestos LFT',
+        rightLines: [
+          `Semana Operativa: ${r1Data.periodo.semana} (${r1Data.periodo.anio})`,
+          `Periodo: ${r1Data.periodo.fecha_inicio} al ${r1Data.periodo.fecha_fin}`,
+          `Emitido Cd. Juárez: ${emitido}`,
+        ],
+      })
+
+    let y = addHeader()
+
+    // Executive KPI Strip
+    const sumMinutes = (vals: string[]) => {
+      let mins = 0
+      for (const v of vals) {
+        const parts = (v || '0:0').split(':')
+        mins += (parseInt(parts[0] || '0', 10) || 0) * 60 + (parseInt(parts[1] || '0', 10) || 0)
       }
+      return `${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, '0')}h`
     }
+    const ordTotal = sumMinutes(r1Data.empleados.map((e) => e.horas_ordinarias))
+    const festTotal = sumMinutes(r1Data.empleados.map((e) => e.horas_festivo_lft))
+    const adicTotal = sumMinutes(r1Data.empleados.map((e) => e.horas_adicionales))
 
-    addHeader()
-    doc.setFontSize(9)
-    doc.text(`Registros reales auditados: ${r1Data.total_registros} | Empleados: ${r1Data.total_empleados}`, 10, y)
-    y += 7
+    y = drawKpiStrip(doc, y, [
+      { label: 'Empleados Auditados', value: String(r1Data.total_empleados), accent: [10, 22, 43] },
+      { label: 'Jornadas Reales', value: String(r1Data.total_registros), accent: [14, 165, 233] },
+      { label: 'Horas Ordinarias', value: ordTotal, accent: [16, 185, 129] },
+      { label: 'Horas Festivo LFT', value: festTotal, accent: [212, 175, 55] },
+      { label: 'Horas Adicionales', value: adicTotal, accent: [59, 130, 246] },
+    ])
 
+    const r1Cols = [
+      { header: 'Folio RH', width: 20 },
+      { header: 'Trabajador', width: 46 },
+      { header: 'Punto Base', width: 30 },
+      { header: 'Fecha', width: 21 },
+      { header: 'Planta', width: 36 },
+      { header: 'Turno', width: 24 },
+      { header: 'Ent.', width: 14, align: 'center' as const },
+      { header: 'Com.', width: 13, align: 'center' as const },
+      { header: 'Perm.', width: 13, align: 'center' as const },
+      { header: 'Sal.', width: 14, align: 'center' as const },
+      { header: 'Ord / Fest / Adic', width: 28, align: 'right' as const },
+    ]
+    const r1Rows: string[][] = []
     for (const emp of r1Data.empleados) {
-      checkPage(16)
-      doc.setFillColor(241, 245, 249)
-      doc.rect(10, y - 4, 259, 7, 'F')
-      doc.setFontSize(8.5)
-      doc.text(
-        `${emp.folio_rh} | ${emp.nombre_completo} (${emp.punto_base})  —  Ord: ${emp.horas_ordinarias} | Festivo LFT: ${emp.horas_festivo_lft} | Adic: ${emp.horas_adicionales}`,
-        12,
-        y
-      )
-      y += 6
-      doc.setFontSize(7.5)
-      for (const j of emp.jornadas) {
-        checkPage(6)
-        doc.text(
-          `  ${j.fecha} | ${j.planta.slice(0, 28)} | ${j.turno} | Ent: ${j.entrada || '--'} | Com: ${j.comida_30_min} | Perm: ${j.permisos_min}m | Sal: ${j.salida || '--'} | Hrs: ${j.horas_formato}`,
-          12,
-          y
-        )
-        y += 4.5
+      if (emp.jornadas.length === 0) {
+        r1Rows.push([
+          emp.folio_rh,
+          emp.nombre_completo,
+          emp.punto_base,
+          '--',
+          '--',
+          '--',
+          '--',
+          '--',
+          '0m',
+          '--',
+          `${emp.horas_ordinarias} / ${emp.horas_festivo_lft} / ${emp.horas_adicionales}`,
+        ])
+      } else {
+        emp.jornadas.forEach((j, idx) => {
+          r1Rows.push([
+            idx === 0 ? emp.folio_rh : '',
+            idx === 0 ? emp.nombre_completo : '',
+            idx === 0 ? emp.punto_base : '',
+            j.fecha,
+            j.planta,
+            j.turno,
+            j.entrada || '--',
+            j.comida_30_min || '--',
+            `${j.permisos_min}m`,
+            j.salida || '--',
+            idx === 0 ? `${emp.horas_ordinarias} / ${emp.horas_festivo_lft} / ${emp.horas_adicionales}` : j.horas_formato,
+          ])
+        })
       }
-      y += 2
     }
+    y = drawAlignedTable(doc, y, r1Cols, r1Rows.length ? r1Rows : [['--', 'Sin asistencias registradas', '', '', '', '', '', '', '', '', '']], addHeader)
 
     // Anexo A
-    checkPage(20)
-    y += 3
-    doc.setFontSize(10)
-    doc.text('ANEXO A — INVENTARIO DE EQUIPOS MOVILES EN CONSIGNA ACTIVOS', 10, y)
-    y += 6
-    doc.setFontSize(7.5)
-    for (const a of r1Data.anexo_a) {
-      checkPage(6)
-      doc.text(
-        `• Serie/IMEI: ${a.serie_imei} | Modelo: ${a.modelo} | Linea: ${a.linea_telefonica} | Planta: ${a.planta_asignada} | Factura: ${a.referencia_factura}`,
-        12,
-        y
-      )
-      y += 5
+    if (y > 175) {
+      doc.addPage()
+      y = addHeader()
     }
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(9.5)
+    doc.setTextColor(10, 22, 43)
+    doc.text('ANEXO A — INVENTARIO DE EQUIPOS MÓVILES EN CONSIGNA ACTIVOS', 10, y + 2)
+    y += 5
+    y = drawAlignedTable(
+      doc,
+      y,
+      [
+        { header: 'Serie / IMEI', width: 52 },
+        { header: 'Modelo', width: 54 },
+        { header: 'Línea Telefónica', width: 38 },
+        { header: 'Planta Asignada', width: 65 },
+        { header: 'Referencia Factura', width: 50 },
+      ],
+      r1Data.anexo_a.length
+        ? r1Data.anexo_a.map((a) => [a.serie_imei, a.modelo, a.linea_telefonica, a.planta_asignada, a.referencia_factura])
+        : [['--', 'Sin equipos en consigna activos', '--', '--', '--']],
+      addHeader
+    )
 
     // Anexo B
-    checkPage(20)
-    y += 4
-    doc.setFontSize(10)
-    doc.text('ANEXO B — RELACION DE MANIFIESTOS LEGALES LFT FIRMADOS', 10, y)
-    y += 6
-    doc.setFontSize(7.5)
-    if (r1Data.anexo_b.length === 0) {
-      doc.text('Sin manifiestos firmados registrados en este corte.', 12, y)
-    } else {
-      for (const b of r1Data.anexo_b) {
-        checkPage(6)
-        doc.text(
-          `• [${b.folio_rh}] ${b.trabajador} | Firma: ${b.firmado_at} | Equipo: ${b.equipo_consigna} | Hash: ${b.codigo_verificacion}`,
-          12,
-          y
-        )
-        y += 5
-      }
+    if (y > 175) {
+      doc.addPage()
+      y = addHeader()
     }
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(9.5)
+    doc.setTextColor(10, 22, 43)
+    doc.text('ANEXO B — RELACIÓN DE MANIFIESTOS LEGALES LFT FIRMADOS', 10, y + 2)
+    y += 5
+    y = drawAlignedTable(
+      doc,
+      y,
+      [
+        { header: 'Folio RH', width: 26 },
+        { header: 'Trabajador', width: 66 },
+        { header: 'Fecha y Hora de Firma', width: 42 },
+        { header: 'Equipo en Consigna', width: 56 },
+        { header: 'Código de Verificación SHA-256', width: 69 },
+      ],
+      r1Data.anexo_b.length
+        ? r1Data.anexo_b.map((b) => [b.folio_rh, b.trabajador, b.firmado_at, b.equipo_consigna, b.codigo_verificacion])
+        : [['--', 'Sin manifiestos legales firmados en este corte', '--', '--', '--']],
+      addHeader
+    )
 
-    const pages = doc.getNumberOfPages()
-    for (let i = 1; i <= pages; i++) {
-      doc.setPage(i)
-      doc.setFontSize(7)
-      doc.setTextColor(100, 116, 139)
-      doc.text(`Pagina ${i} de ${pages} · Documento Oficial LFT / STPS`, 10, 210)
-    }
+    drawSignatureBlock(doc, y, addHeader)
+    addPageFooters(doc)
     doc.save(`CEPS_Reporte1_Oficial_STPS_Sem${r1Data.periodo.semana}_${r1Data.periodo.anio}.pdf`)
   }
 
-  const descargarPdfReporte2 = () => {
+  const descargarPdfReporte2 = async () => {
     if (!r2Data || !puedeVerR2) return
+    const logo = await loadCepsLogoDataUrl()
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'letter' })
-    let y = 22
-    doc.setFillColor(127, 29, 29)
-    doc.rect(0, 0, 279, 14, 'F')
-    doc.setTextColor(255, 255, 255)
-    doc.setFontSize(10)
-    doc.text('CEPS CORPORATIVO · EXTRACTO ADMINISTRATIVO DE EXCEDENTES (>59 HORAS) — REPORTE 2', 10, 9)
-    doc.setTextColor(15, 23, 42)
-    doc.setFontSize(9)
-    doc.text(
-      `Semana ${r2Data.periodo.semana} (${r2Data.periodo.fecha_inicio} al ${r2Data.periodo.fecha_fin}) | Personal excedido (>59h): ${r2Data.total_excedidos}`,
-      10,
-      y
-    )
-    y += 8
+    const emitido = formatJuarezTimestamp()
 
+    const addHeader = () =>
+      drawCepsLetterhead(doc, logo, {
+        title: 'REPORTE 2 — EXTRACTO ADMINISTRATIVO DE EXCEDENTES (>59 HORAS)',
+        internalBadge: 'USO INTERNO EXCLUSIVO — NÓMINAS Y DIRECCIÓN',
+        rightLines: [
+          `Semana Operativa: ${r2Data.periodo.semana} (${r2Data.periodo.anio})`,
+          `Periodo: ${r2Data.periodo.fecha_inicio} al ${r2Data.periodo.fecha_fin}`,
+          `Emitido Cd. Juárez: ${emitido}`,
+        ],
+      })
+
+    let y = addHeader()
+
+    const totalExcMins = r2Data.empleados.reduce((acc, emp) => {
+      const parts = (emp.horas_excedentes_59 || '0:0').split(':')
+      return acc + (parseInt(parts[0] || '0', 10) || 0) * 60 + (parseInt(parts[1] || '0', 10) || 0)
+    }, 0)
+    const totalExcFmt = `${Math.floor(totalExcMins / 60)}:${String(totalExcMins % 60).padStart(2, '0')}h`
+
+    y = drawKpiStrip(doc, y, [
+      { label: 'Personal Excedido (>59h)', value: String(r2Data.total_excedidos), accent: [185, 28, 28] },
+      { label: 'Total Horas Excedentes', value: totalExcFmt, accent: [212, 175, 55] },
+    ])
+
+    const r2Cols = [
+      { header: 'Folio RH', width: 22 },
+      { header: 'Nombre Completo', width: 52 },
+      { header: 'Punto Base', width: 32 },
+      { header: 'Total Sem.', width: 22, align: 'right' as const },
+      { header: 'Exc. >59h', width: 22, align: 'right' as const },
+      { header: 'Fecha', width: 22 },
+      { header: 'Planta Cubierta', width: 38 },
+      { header: 'Clave / Tipo', width: 31 },
+      { header: 'Post-59h', width: 18, align: 'right' as const },
+    ]
+    const r2Rows: string[][] = []
     for (const emp of r2Data.empleados) {
-      if (y > 190) {
-        doc.addPage()
-        y = 20
+      if (emp.turnos_excedentes.length === 0) {
+        r2Rows.push([
+          emp.folio_rh,
+          emp.nombre_completo,
+          emp.punto_base,
+          `${emp.total_horas_reales}h`,
+          `${emp.horas_excedentes_59}h`,
+          '--',
+          '--',
+          '--',
+          '--',
+        ])
+      } else {
+        emp.turnos_excedentes.forEach((t, idx) => {
+          r2Rows.push([
+            idx === 0 ? emp.folio_rh : '',
+            idx === 0 ? emp.nombre_completo : '',
+            idx === 0 ? emp.punto_base : '',
+            idx === 0 ? `${emp.total_horas_reales}h` : '',
+            idx === 0 ? `${emp.horas_excedentes_59}h` : '',
+            t.fecha,
+            t.planta_cubierta,
+            `${t.clave_desglose} · ${t.tipo_excedente}`,
+            `${t.horas_post_59}h`,
+          ])
+        })
       }
-      doc.setFillColor(254, 242, 242)
-      doc.rect(10, y - 4, 259, 7, 'F')
-      doc.setFontSize(8.5)
-      doc.text(
-        `${emp.folio_rh} | ${emp.nombre_completo} (${emp.punto_base}) — Total Sem: ${emp.total_horas_reales}h | Excedente >59h: ${emp.horas_excedentes_59}h`,
-        12,
-        y
-      )
-      y += 6
-      doc.setFontSize(7.5)
-      for (const t of emp.turnos_excedentes) {
-        if (y > 200) {
-          doc.addPage()
-          y = 20
-        }
-        doc.text(
-          `  ${t.fecha} | ${t.planta_cubierta} | Clave: ${t.clave_desglose} | ${t.tipo_excedente} | Turno: ${t.horas_turno}h | Post-59h: ${t.horas_post_59}h`,
-          12,
-          y
-        )
-        y += 4.5
-      }
-      y += 2
     }
+
+    y = drawAlignedTable(
+      doc,
+      y,
+      r2Cols,
+      r2Rows.length ? r2Rows : [['--', 'Ningún trabajador superó 59 horas en este periodo', '', '', '', '', '', '', '']],
+      addHeader
+    )
+
+    drawSignatureBlock(doc, y, addHeader)
+    addPageFooters(doc)
     doc.save(`CEPS_Reporte2_Excedentes59h_Sem${r2Data.periodo.semana}_${r2Data.periodo.anio}.pdf`)
   }
 
   return (
-    <div className="space-y-4">
-      <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+    <div className="space-y-4 text-slate-100">
+      <div className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 sm:p-5 shadow-xl">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-slate-900" />
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#0A162B] border border-[#D4AF37]/40 flex items-center justify-center p-1">
+              <ShieldCheck className="w-5 h-5 text-[#D4AF37]" />
+            </div>
             <div>
-              <h2 className="text-base font-bold text-slate-900">Reportes STPS y Cumplimiento LFT</h2>
-              <p className="text-xs text-slate-500">
+              <span className="text-[11px] font-mono uppercase tracking-widest text-[#D4AF37]">
+                [MOD-01] CEPS Paso del Norte · LFT / STPS
+              </span>
+              <h2 className="text-base sm:text-lg font-extrabold text-white">Reportes STPS y Cumplimiento LFT</h2>
+              <p className="text-xs text-slate-400">
                 Bitácora oficial íntegra LFT / STPS y extracto administrativo de excedentes (&gt;59h)
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <button
               type="button"
               onClick={() => setSubTab('reporte1')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 subTab === 'reporte1'
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  ? 'bg-[#0A162B] text-white border border-[#D4AF37]/60 shadow-md shadow-sky-950/50'
+                  : 'bg-slate-800/80 text-slate-300 border border-white/10 hover:bg-slate-800'
               }`}
             >
               Reporte 1 — Bitácora Oficial LFT / STPS
@@ -358,10 +450,10 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
               <button
                 type="button"
                 onClick={() => setSubTab('reporte2')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                   subTab === 'reporte2'
-                    ? 'bg-red-700 text-white'
-                    : 'bg-red-50 text-red-700 hover:bg-red-100'
+                    ? 'bg-rose-700 text-white border border-rose-400/50'
+                    : 'bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/25'
                 }`}
               >
                 Reporte 2 — Extracto Excedentes (&gt;59h)
@@ -370,13 +462,13 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-6 gap-2 items-end bg-slate-50 p-3 rounded-lg border border-slate-200">
+        <div className="grid grid-cols-2 md:grid-cols-6 gap-2.5 items-end bg-slate-950/60 p-3 rounded-xl border border-white/10">
           <div>
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Semana Operativa</label>
+            <label className="block text-[11px] font-semibold text-slate-300 mb-1">Semana Operativa</label>
             <select
               value={semana}
               onChange={(e) => setSemana(Number(e.target.value))}
-              className="w-full rounded border border-slate-300 px-2 py-1.5 text-xs bg-white"
+              className="w-full rounded-lg border border-white/15 px-2.5 py-1.5 text-xs bg-slate-900 text-white focus:outline-none focus:border-sky-400"
             >
               {Array.from({ length: 52 }, (_, i) => i + 1).map((w) => (
                 <option key={w} value={w}>
@@ -386,29 +478,29 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
             </select>
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Fecha Inicio</label>
+            <label className="block text-[11px] font-semibold text-slate-300 mb-1">Fecha Inicio</label>
             <input
               type="date"
               value={fechaInicio}
               onChange={(e) => setFechaInicio(e.target.value)}
-              className="w-full rounded border border-slate-300 px-2 py-1.5 text-xs bg-white"
+              className="w-full rounded-lg border border-white/15 px-2.5 py-1.5 text-xs bg-slate-900 text-white focus:outline-none focus:border-sky-400"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Fecha Fin</label>
+            <label className="block text-[11px] font-semibold text-slate-300 mb-1">Fecha Fin</label>
             <input
               type="date"
               value={fechaFin}
               onChange={(e) => setFechaFin(e.target.value)}
-              className="w-full rounded border border-slate-300 px-2 py-1.5 text-xs bg-white"
+              className="w-full rounded-lg border border-white/15 px-2.5 py-1.5 text-xs bg-slate-900 text-white focus:outline-none focus:border-sky-400"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Zona</label>
+            <label className="block text-[11px] font-semibold text-slate-300 mb-1">Zona</label>
             <select
               value={zonaId}
               onChange={(e) => setZonaId(e.target.value)}
-              className="w-full rounded border border-slate-300 px-2 py-1.5 text-xs bg-white"
+              className="w-full rounded-lg border border-white/15 px-2.5 py-1.5 text-xs bg-slate-900 text-white focus:outline-none focus:border-sky-400"
             >
               <option value="">Todas las Zonas</option>
               {zonas.map((z) => (
@@ -419,11 +511,11 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
             </select>
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Planta</label>
+            <label className="block text-[11px] font-semibold text-slate-300 mb-1">Planta</label>
             <select
               value={plantaId}
               onChange={(e) => setPlantaId(e.target.value)}
-              className="w-full rounded border border-slate-300 px-2 py-1.5 text-xs bg-white"
+              className="w-full rounded-lg border border-white/15 px-2.5 py-1.5 text-xs bg-slate-900 text-white focus:outline-none focus:border-sky-400"
             >
               <option value="">Todas las Plantas</option>
               {plantas.map((p) => (
@@ -436,7 +528,7 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
           <button
             type="button"
             onClick={cargarDatos}
-            className="flex items-center justify-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 rounded text-xs font-semibold"
+            className="flex items-center justify-center gap-1.5 bg-sky-600 hover:bg-sky-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer shadow"
           >
             <Filter className="w-3.5 h-3.5" />
             {cargando ? 'Cargando...' : 'Consultar'}
@@ -444,78 +536,81 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
         </div>
 
         {error && (
-          <div className="mt-3 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">{error}</div>
+          <div className="mt-3 p-3 rounded-lg bg-rose-500/15 border border-rose-500/30 text-xs text-rose-300">{error}</div>
         )}
       </div>
 
       {subTab === 'reporte1' && r1Data && (
         <div className="space-y-4">
-          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <div className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 shadow-xl">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <div className="text-xs text-slate-600">
-                <span className="font-bold text-slate-900">100% Íntegro LFT / STPS</span> · Semana {r1Data.periodo.semana} ({r1Data.periodo.fecha_inicio} al {r1Data.periodo.fecha_fin}) · {r1Data.total_empleados} trabajadores · {r1Data.total_registros} checadas reales
+              <div className="text-xs text-slate-300">
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold mr-2">
+                  100% Íntegro LFT / STPS
+                </span>
+                Semana {r1Data.periodo.semana} ({r1Data.periodo.fecha_inicio} al {r1Data.periodo.fecha_fin}) · {r1Data.total_empleados} trabajadores · {r1Data.total_registros} checadas reales
               </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => descargarExcel('reporte1')}
-                  className="inline-flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 rounded-lg text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
                 >
                   <FileSpreadsheet className="w-3.5 h-3.5" /> Descargar Excel (.xlsx)
                 </button>
                 <button
                   type="button"
-                  onClick={descargarPdfReporte1}
-                  className="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 rounded-lg text-xs font-semibold"
+                  onClick={() => void descargarPdfReporte1()}
+                  className="inline-flex items-center gap-1.5 bg-[#0A162B] hover:bg-slate-800 border border-[#D4AF37]/50 text-white px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
                 >
-                  <FileText className="w-3.5 h-3.5" /> Descargar PDF Oficial Multipágina
+                  <FileText className="w-3.5 h-3.5 text-[#D4AF37]" /> Descargar PDF Oficial Multipágina
                 </button>
               </div>
             </div>
 
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto rounded-xl border border-white/10">
               <table className="w-full text-xs border-collapse">
                 <thead>
-                  <tr className="bg-slate-100 text-slate-700 text-left border-b border-slate-200">
-                    <th className="p-2">Folio RH</th>
-                    <th className="p-2">Nombre Completo</th>
-                    <th className="p-2">Punto Base</th>
-                    <th className="p-2">Fecha</th>
-                    <th className="p-2">Planta</th>
-                    <th className="p-2">Turno</th>
-                    <th className="p-2">Entrada</th>
-                    <th className="p-2">Comida 30m</th>
-                    <th className="p-2">Permisos</th>
-                    <th className="p-2">Salida</th>
-                    <th className="p-2">Ord Sem</th>
-                    <th className="p-2">Festivo LFT</th>
-                    <th className="p-2">Adicionales</th>
+                  <tr className="bg-[#0A162B] text-slate-200 text-left border-b border-[#D4AF37]/40">
+                    <th className="p-2.5">Folio RH</th>
+                    <th className="p-2.5">Nombre Completo</th>
+                    <th className="p-2.5">Punto Base</th>
+                    <th className="p-2.5">Fecha</th>
+                    <th className="p-2.5">Planta</th>
+                    <th className="p-2.5">Turno</th>
+                    <th className="p-2.5">Entrada</th>
+                    <th className="p-2.5">Comida 30m</th>
+                    <th className="p-2.5">Permisos</th>
+                    <th className="p-2.5">Salida</th>
+                    <th className="p-2.5">Ord Sem</th>
+                    <th className="p-2.5">Festivo LFT</th>
+                    <th className="p-2.5">Adicionales</th>
                   </tr>
                 </thead>
                 <tbody>
                   {r1Data.empleados.length === 0 ? (
                     <tr>
-                      <td colSpan={13} className="p-4 text-center text-slate-500">
+                      <td colSpan={13} className="p-4 text-center text-slate-400">
                         No se encontraron asistencias en el periodo seleccionado.
                       </td>
                     </tr>
                   ) : (
                     r1Data.empleados.flatMap((emp) =>
                       emp.jornadas.map((j, idx) => (
-                        <tr key={`${emp.empleado_id}-${idx}`} className="border-b border-slate-100 hover:bg-slate-50">
-                          <td className="p-2 font-mono">{emp.folio_rh}</td>
-                          <td className="p-2 font-medium text-slate-900">{emp.nombre_completo}</td>
-                          <td className="p-2 text-slate-600">{emp.punto_base}</td>
-                          <td className="p-2 font-mono">{j.fecha}</td>
-                          <td className="p-2">{j.planta}</td>
-                          <td className="p-2">{j.turno}</td>
-                          <td className="p-2 font-mono">{j.entrada || '--'}</td>
-                          <td className="p-2">{j.comida_30_min}</td>
-                          <td className="p-2">{j.permisos_min} min</td>
-                          <td className="p-2 font-mono">{j.salida || '--'}</td>
-                          <td className="p-2 font-semibold">{emp.horas_ordinarias}</td>
-                          <td className="p-2 font-semibold text-amber-700">{emp.horas_festivo_lft}</td>
-                          <td className="p-2 font-semibold text-blue-700">{emp.horas_adicionales}</td>
+                        <tr key={`${emp.empleado_id}-${idx}`} className="border-b border-white/5 hover:bg-white/5">
+                          <td className="p-2 font-mono text-sky-300">{emp.folio_rh}</td>
+                          <td className="p-2 font-medium text-white">{emp.nombre_completo}</td>
+                          <td className="p-2 text-slate-400">{emp.punto_base}</td>
+                          <td className="p-2 font-mono text-slate-200">{j.fecha}</td>
+                          <td className="p-2 text-slate-300">{j.planta}</td>
+                          <td className="p-2 text-slate-300">{j.turno}</td>
+                          <td className="p-2 font-mono text-emerald-300">{j.entrada || '--'}</td>
+                          <td className="p-2 text-slate-300">{j.comida_30_min}</td>
+                          <td className="p-2 text-slate-300">{j.permisos_min} min</td>
+                          <td className="p-2 font-mono text-sky-300">{j.salida || '--'}</td>
+                          <td className="p-2 font-semibold text-white">{emp.horas_ordinarias}</td>
+                          <td className="p-2 font-semibold text-amber-300">{emp.horas_festivo_lft}</td>
+                          <td className="p-2 font-semibold text-sky-300">{emp.horas_adicionales}</td>
                         </tr>
                       ))
                     )
@@ -526,29 +621,29 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
           </div>
 
           {/* Anexo A */}
-          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-            <h3 className="text-sm font-bold text-slate-900 mb-2">
+          <div className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 shadow-xl">
+            <h3 className="text-sm font-bold text-white mb-2.5">
               Anexo A — Inventario de Equipos Móviles en Consigna Activos ({r1Data.anexo_a.length})
             </h3>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto rounded-xl border border-white/10">
               <table className="w-full text-xs border-collapse">
                 <thead>
-                  <tr className="bg-slate-100 text-left border-b border-slate-200">
-                    <th className="p-2">Serie / IMEI</th>
-                    <th className="p-2">Modelo</th>
-                    <th className="p-2">Línea</th>
-                    <th className="p-2">Planta Asignada</th>
-                    <th className="p-2">Referencia Factura</th>
+                  <tr className="bg-[#0A162B] text-slate-200 text-left border-b border-[#D4AF37]/40">
+                    <th className="p-2.5">Serie / IMEI</th>
+                    <th className="p-2.5">Modelo</th>
+                    <th className="p-2.5">Línea</th>
+                    <th className="p-2.5">Planta Asignada</th>
+                    <th className="p-2.5">Referencia Factura</th>
                   </tr>
                 </thead>
                 <tbody>
                   {r1Data.anexo_a.map((a) => (
-                    <tr key={a.id} className="border-b border-slate-100">
-                      <td className="p-2 font-mono">{a.serie_imei}</td>
-                      <td className="p-2">{a.modelo}</td>
-                      <td className="p-2">{a.linea_telefonica}</td>
-                      <td className="p-2">{a.planta_asignada}</td>
-                      <td className="p-2">{a.referencia_factura}</td>
+                    <tr key={a.id} className="border-b border-white/5 hover:bg-white/5">
+                      <td className="p-2 font-mono text-sky-300">{a.serie_imei}</td>
+                      <td className="p-2 text-white">{a.modelo}</td>
+                      <td className="p-2 text-slate-300">{a.linea_telefonica}</td>
+                      <td className="p-2 text-slate-300">{a.planta_asignada}</td>
+                      <td className="p-2 text-slate-400">{a.referencia_factura}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -557,36 +652,36 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
           </div>
 
           {/* Anexo B */}
-          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-            <h3 className="text-sm font-bold text-slate-900 mb-2">
+          <div className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 shadow-xl">
+            <h3 className="text-sm font-bold text-white mb-2.5">
               Anexo B — Relación de Manifiestos Legales LFT Firmados ({r1Data.anexo_b.length})
             </h3>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto rounded-xl border border-white/10">
               <table className="w-full text-xs border-collapse">
                 <thead>
-                  <tr className="bg-slate-100 text-left border-b border-slate-200">
-                    <th className="p-2">Folio RH</th>
-                    <th className="p-2">Trabajador</th>
-                    <th className="p-2">Fecha y Hora de Firma</th>
-                    <th className="p-2">Equipo en Consigna</th>
-                    <th className="p-2">Código Único de Verificación</th>
+                  <tr className="bg-[#0A162B] text-slate-200 text-left border-b border-[#D4AF37]/40">
+                    <th className="p-2.5">Folio RH</th>
+                    <th className="p-2.5">Trabajador</th>
+                    <th className="p-2.5">Fecha y Hora de Firma</th>
+                    <th className="p-2.5">Equipo en Consigna</th>
+                    <th className="p-2.5">Código Único de Verificación</th>
                   </tr>
                 </thead>
                 <tbody>
                   {r1Data.anexo_b.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="p-3 text-center text-slate-500">
+                      <td colSpan={5} className="p-3 text-center text-slate-400">
                         Sin manifiestos legales firmados registrados en este corte.
                       </td>
                     </tr>
                   ) : (
                     r1Data.anexo_b.map((b) => (
-                      <tr key={b.id} className="border-b border-slate-100">
-                        <td className="p-2 font-mono">{b.folio_rh}</td>
-                        <td className="p-2 font-medium">{b.trabajador}</td>
-                        <td className="p-2 font-mono">{b.firmado_at}</td>
-                        <td className="p-2">{b.equipo_consigna}</td>
-                        <td className="p-2 font-mono text-[11px]">{b.codigo_verificacion}</td>
+                      <tr key={b.id} className="border-b border-white/5 hover:bg-white/5">
+                        <td className="p-2 font-mono text-sky-300">{b.folio_rh}</td>
+                        <td className="p-2 font-medium text-white">{b.trabajador}</td>
+                        <td className="p-2 font-mono text-slate-300">{b.firmado_at}</td>
+                        <td className="p-2 text-slate-300">{b.equipo_consigna}</td>
+                        <td className="p-2 font-mono text-[11px] text-slate-400">{b.codigo_verificacion}</td>
                       </tr>
                     ))
                   )}
@@ -598,65 +693,65 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
       )}
 
       {subTab === 'reporte2' && puedeVerR2 && r2Data && (
-        <div className="bg-white rounded-xl border border-red-200 p-4 shadow-sm space-y-3">
+        <div className="rounded-2xl border border-rose-500/30 bg-slate-900/70 backdrop-blur-md p-4 shadow-xl space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs text-red-900">
-              <AlertTriangle className="w-4 h-4 text-red-600" />
+            <div className="flex items-center gap-2 text-xs text-rose-200">
+              <AlertTriangle className="w-4 h-4 text-rose-400" />
               <span>
-                <strong>Extracto Administrativo (&gt;59:00h)</strong> · {r2Data.total_excedidos} empleados con acumulado semanal mayor a 59 horas
+                <strong className="text-white">Extracto Administrativo (&gt;59:00h)</strong> · {r2Data.total_excedidos} empleados con acumulado semanal mayor a 59 horas
               </span>
             </div>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => descargarExcel('reporte2')}
-                className="inline-flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 rounded-lg text-xs font-semibold"
+                className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" /> Descargar Excel (.xlsx)
               </button>
               <button
                 type="button"
-                onClick={descargarPdfReporte2}
-                className="inline-flex items-center gap-1.5 bg-red-700 hover:bg-red-800 text-white px-3 py-1.5 rounded-lg text-xs font-semibold"
+                onClick={() => void descargarPdfReporte2()}
+                className="inline-flex items-center gap-1.5 bg-rose-700 hover:bg-rose-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
               >
                 <FileText className="w-3.5 h-3.5" /> Descargar PDF Ejecutivo
               </button>
             </div>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto rounded-xl border border-white/10">
             <table className="w-full text-xs border-collapse">
               <thead>
-                <tr className="bg-red-50 text-red-900 text-left border-b border-red-200">
-                  <th className="p-2">Folio RH</th>
-                  <th className="p-2">Nombre Completo</th>
-                  <th className="p-2">Punto Base</th>
-                  <th className="p-2">Total Horas Reales</th>
-                  <th className="p-2">Horas Excedentes (&gt;59h)</th>
-                  <th className="p-2">Desglose Turnos Post-59h (Fecha · Planta · Clave · DT / /)</th>
+                <tr className="bg-[#0A162B] text-rose-200 text-left border-b border-rose-500/40">
+                  <th className="p-2.5">Folio RH</th>
+                  <th className="p-2.5">Nombre Completo</th>
+                  <th className="p-2.5">Punto Base</th>
+                  <th className="p-2.5">Total Horas Reales</th>
+                  <th className="p-2.5">Horas Excedentes (&gt;59h)</th>
+                  <th className="p-2.5">Desglose Turnos Post-59h (Fecha · Planta · Clave · DT / /)</th>
                 </tr>
               </thead>
               <tbody>
                 {r2Data.empleados.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="p-4 text-center text-slate-500">
+                    <td colSpan={6} className="p-4 text-center text-slate-400">
                       Ningún trabajador superó las 59:00 horas en el periodo seleccionado.
                     </td>
                   </tr>
                 ) : (
                   r2Data.empleados.map((emp) => (
-                    <tr key={emp.empleado_id} className="border-b border-slate-100 align-top">
-                      <td className="p-2 font-mono">{emp.folio_rh}</td>
-                      <td className="p-2 font-semibold text-slate-900">{emp.nombre_completo}</td>
-                      <td className="p-2">{emp.punto_base}</td>
-                      <td className="p-2 font-bold text-red-700">{emp.total_horas_reales}</td>
-                      <td className="p-2 font-bold text-red-800">{emp.horas_excedentes_59}</td>
+                    <tr key={emp.empleado_id} className="border-b border-white/5 align-top hover:bg-white/5">
+                      <td className="p-2 font-mono text-sky-300">{emp.folio_rh}</td>
+                      <td className="p-2 font-semibold text-white">{emp.nombre_completo}</td>
+                      <td className="p-2 text-slate-300">{emp.punto_base}</td>
+                      <td className="p-2 font-bold text-rose-300">{emp.total_horas_reales}</td>
+                      <td className="p-2 font-bold text-amber-300">{emp.horas_excedentes_59}</td>
                       <td className="p-2 space-y-1">
                         {emp.turnos_excedentes.map((t, i) => (
-                          <div key={i} className="text-[11px] bg-slate-50 px-2 py-1 rounded border border-slate-200">
-                            <span className="font-mono font-semibold">{t.fecha}</span> · {t.planta_cubierta} ·{' '}
-                            <span className="font-mono font-bold text-slate-900">{t.clave_desglose}</span> ·{' '}
-                            <span className="font-semibold text-red-700">{t.tipo_excedente}</span> ({t.horas_post_59}h)
+                          <div key={i} className="text-[11px] bg-slate-950/70 px-2 py-1 rounded border border-white/10 text-slate-200">
+                            <span className="font-mono font-semibold text-sky-300">{t.fecha}</span> · {t.planta_cubierta} ·{' '}
+                            <span className="font-mono font-bold text-white">{t.clave_desglose}</span> ·{' '}
+                            <span className="font-semibold text-rose-300">{t.tipo_excedente}</span> ({t.horas_post_59}h)
                           </div>
                         ))}
                       </td>

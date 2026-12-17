@@ -313,15 +313,53 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
 
   const exportarPdf = async () => {
     const { jsPDF } = await import('jspdf')
-    const doc = new jsPDF({ orientation: 'landscape' })
-    doc.setFontSize(14)
-    doc.text('CEPS Suite — Bitácora de Asistencia y Checador', 14, 14)
-    doc.setFontSize(9)
-    let y = 24
-    for (const r of registros.slice(0, 28)) {
-      doc.text(`${r.fecha_operativa} | ${r.codigo_desglose} | ${r.guardia_nombre} | ${r.planta_cubierta_nombre} | ${r.tipo_evento} | ${r.turno} | ${r.incidencia_codigo} | ${r.hora_registro.slice(11, 16)}`, 14, y)
-      y += 6
-    }
+    const {
+      loadCepsLogoDataUrl,
+      drawCepsLetterhead,
+      drawAlignedTable,
+      drawSignatureBlock,
+      addPageFooters,
+      formatJuarezTimestamp,
+    } = await import('../lib/cepsPdf')
+    const logo = await loadCepsLogoDataUrl()
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'letter' })
+
+    const addHeader = () =>
+      drawCepsLetterhead(doc, logo, {
+        title: 'BITÁCORA DE ASISTENCIA Y CHECADOR EN CAMPO',
+        subtitle: 'Control de Jornadas QR / GPS / Consigna',
+        rightLines: [
+          `Registros: ${registros.length}`,
+          `Corte: ${new Date().toISOString().slice(0, 10)}`,
+          `Emitido: ${formatJuarezTimestamp()}`,
+        ],
+      })
+
+    let y = addHeader()
+    const cols = [
+      { header: 'Fecha', width: 24 },
+      { header: 'Clave', width: 16, align: 'center' as const },
+      { header: 'Guardia', width: 62 },
+      { header: 'Planta Cubierta', width: 58 },
+      { header: 'Evento', width: 24 },
+      { header: 'Turno', width: 28 },
+      { header: 'Inc.', width: 18, align: 'center' as const },
+      { header: 'Hora', width: 29, align: 'center' as const },
+    ]
+    const rows = registros.map((r) => [
+      r.fecha_operativa,
+      r.codigo_desglose,
+      r.guardia_nombre,
+      r.planta_cubierta_nombre,
+      r.tipo_evento,
+      r.turno,
+      r.incidencia_codigo || '-',
+      r.hora_registro.slice(11, 16),
+    ])
+
+    y = drawAlignedTable(doc, y, cols, rows, addHeader)
+    drawSignatureBlock(doc, y, addHeader)
+    addPageFooters(doc)
     doc.save(`CEPS_Asistencia_${new Date().toISOString().slice(0, 10)}.pdf`)
   }
 

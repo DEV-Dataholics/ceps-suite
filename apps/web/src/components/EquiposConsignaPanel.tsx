@@ -115,21 +115,76 @@ export function EquiposConsignaPanel({ plantas }: { plantas: PlantaOption[] }) {
 
   const descargarAcusePdf = async (m: ManifiestoRow) => {
     const { jsPDF } = await import('jspdf')
-    const doc = new jsPDF()
-    doc.setFontSize(14)
-    doc.text('CEPS SUITE — Acuse Individual Manifiesto Legal LFT', 14, 18)
-    doc.setFontSize(10)
-    doc.text(`Guardia: ${m.guardia_nombre} (${m.numero_empleado})`, 14, 30)
-    doc.text(`Planta Asignada: ${m.planta_nombre || 'Sin asignar'}`, 14, 37)
-    doc.text(`Fecha y Hora Oficial (Cd. Juárez): ${m.firmado_at}`, 14, 44)
-    doc.text(`Equipo en Consigna (Serie/IMEI): ${m.equipo_serie || 'N/A'} ${m.equipo_marca_modelo ? `(${m.equipo_marca_modelo})` : ''}`, 14, 51)
-    doc.text(`Coordenadas GPS: ${m.latitud && m.longitud ? `${m.latitud}, ${m.longitud}` : 'No capturadas'}`, 14, 58)
-    doc.text('Declaración: Uso exclusivo de QR/barras en equipo en consigna (LFT Arts. 60 y 62). Cero biometría facial.', 14, 68)
-    if (m.firma_base64?.startsWith('data:image/')) {
-      doc.addImage(m.firma_base64, 'PNG', 14, 78, 80, 32)
-    }
+    const {
+      loadCepsLogoDataUrl,
+      drawCepsLetterhead,
+      drawAlignedTable,
+      drawSignatureBlock,
+      addPageFooters,
+      formatJuarezTimestamp,
+    } = await import('../lib/cepsPdf')
+    const logo = await loadCepsLogoDataUrl()
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' })
+
+    const addHeader = () =>
+      drawCepsLetterhead(doc, logo, {
+        title: 'ACUSE INDIVIDUAL DE MANIFIESTO LEGAL LFT',
+        subtitle: 'Inspección STPS · Uso de Equipo Móvil en Consigna (Cero Biometría)',
+        rightLines: [
+          `Folio RH: ${m.numero_empleado}`,
+          `Firma: ${m.firmado_at}`,
+          `Emitido: ${formatJuarezTimestamp()}`,
+        ],
+      })
+
+    let y = addHeader()
+
+    y = drawAlignedTable(
+      doc,
+      y,
+      [
+        { header: 'Concepto', width: 58 },
+        { header: 'Detalle Oficial Registrado', width: 138 },
+      ],
+      [
+        ['Guardia / Trabajador', `${m.guardia_nombre} (${m.numero_empleado})`],
+        ['Planta Asignada', m.planta_nombre || 'Sin asignar'],
+        ['Fecha y Hora Oficial (Cd. Juárez)', m.firmado_at],
+        ['Equipo en Consigna (Serie/IMEI)', `${m.equipo_serie || 'N/A'}${m.equipo_marca_modelo ? ` (${m.equipo_marca_modelo})` : ''}`],
+        ['Coordenadas GPS', m.latitud && m.longitud ? `${m.latitud}, ${m.longitud}` : 'No capturadas'],
+        ['Código de Verificación SHA-256', m.hash_integridad],
+      ],
+      addHeader
+    )
+
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(8.5)
+    doc.setTextColor(10, 22, 43)
+    doc.text('DECLARACIÓN DE CUMPLIMIENTO LEGAL (LFT ARTS. 60 Y 62)', 10, y + 3)
+    doc.setFont('helvetica', 'normal')
     doc.setFontSize(8)
-    doc.text(`Código de Verificación SHA-256: ${m.hash_integridad}`, 14, 122)
+    const declLines = doc.splitTextToSize(
+      'Uso exclusivo de lectura QR / código de barras en equipo móvil en consigna asignado al servicio, cumpliendo con los artículos 60 y 62 de la Ley Federal del Trabajo y política de cero biometría facial.',
+      195
+    )
+    doc.text(declLines, 10, y + 8.5)
+    y += 10 + declLines.length * 4
+
+    // Signature box
+    doc.setFillColor(248, 250, 252)
+    doc.setDrawColor(10, 22, 43)
+    doc.setLineWidth(0.35)
+    doc.roundedRect(10, y, 92, 38, 1.5, 1.5, 'FD')
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(7.5)
+    doc.text('FIRMA AUTÓGRAFA DIGITAL DEL TRABAJADOR', 14, y + 5.5)
+    if (m.firma_base64?.startsWith('data:image/')) {
+      doc.addImage(m.firma_base64, 'PNG', 14, y + 8, 82, 26)
+    }
+
+    y += 45
+    drawSignatureBlock(doc, y, addHeader)
+    addPageFooters(doc)
     doc.save(`Acuse_LFT_${m.numero_empleado}.pdf`)
   }
 
