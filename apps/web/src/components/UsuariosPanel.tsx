@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { KeyRound, Plus, Shield, UserCheck, UserX } from 'lucide-react'
+import { KeyRound, Plus, Shield, UserCheck, UserX, Database, Trash2, Play } from 'lucide-react'
 import { apiFetch, PERFILES_OPERATIVOS, type PerfilOperativo } from '../lib/api'
 
 interface UsuarioRow {
@@ -26,6 +26,64 @@ export function UsuariosPanel() {
 
   const [resetId, setResetId] = useState<number | null>(null)
   const [resetPass, setResetPass] = useState('')
+  const [demoSemana, setDemoSemana] = useState<number>(() => {
+    const now = new Date()
+    const d = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()))
+    const dayNum = d.getUTCDay() || 7
+    d.setUTCDate(d.getUTCDate() + 4 - dayNum)
+    const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1))
+    return Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7)
+  })
+  const [demoLoading, setDemoLoading] = useState(false)
+  const [demoResumen, setDemoResumen] = useState<Record<string, number> | null>(null)
+  const [confirmLimpiarText, setConfirmLimpiarText] = useState('')
+  const [showLimpiarBox, setShowLimpiarBox] = useState(false)
+
+  const cargarDemo = async () => {
+    setDemoLoading(true)
+    setMsg('')
+    setErr('')
+    try {
+      const res = await apiFetch('/api/v1/admin/demo-cargar', {
+        method: 'POST',
+        body: JSON.stringify({ semana: demoSemana, anio: new Date().getFullYear() }),
+      })
+      const d = await res.json()
+      if (!res.ok || d.status !== 'ok') throw new Error(d.message || 'Error cargando datos demo')
+      setDemoResumen(d.resumen || null)
+      setMsg(`Semana ${demoSemana} de demostración cargada correctamente sobre el padrón real.`)
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Error cargando demostración')
+    } finally {
+      setDemoLoading(false)
+    }
+  }
+
+  const limpiarDemo = async () => {
+    if (confirmLimpiarText.trim() !== 'LIMPIAR DEMO') {
+      setErr('Escribe exactamente LIMPIAR DEMO para confirmar la limpieza.')
+      return
+    }
+    setDemoLoading(true)
+    setMsg('')
+    setErr('')
+    try {
+      const res = await apiFetch('/api/v1/admin/demo-limpiar', {
+        method: 'POST',
+        body: JSON.stringify({ confirmacion: confirmLimpiarText.trim() }),
+      })
+      const d = await res.json()
+      if (!res.ok || d.status !== 'ok') throw new Error(d.message || 'Error limpiando datos demo')
+      setDemoResumen(null)
+      setConfirmLimpiarText('')
+      setShowLimpiarBox(false)
+      setMsg(d.message || 'Datos de demostración eliminados.')
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Error limpiando demostración')
+    } finally {
+      setDemoLoading(false)
+    }
+  }
 
   const cargar = async () => {
     setLoading(true)
@@ -308,6 +366,101 @@ export function UsuariosPanel() {
             </table>
           </div>
           </>
+        )}
+      </section>
+
+      {/* Datos de Demostración (Reversible) — Exclusivo Administrador */}
+      <section className="rounded-2xl border border-[#D4AF37]/30 bg-slate-900/70 backdrop-blur-md p-4 sm:p-6 shadow-xl space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <Database className="w-5 h-5 text-[#D4AF37]" />
+            <div>
+              <span className="text-[11px] font-mono uppercase tracking-widest text-[#D4AF37]">
+                [MOD-01] Utilidad Ejecutiva · Solo Administrador
+              </span>
+              <h3 className="text-base sm:text-lg font-extrabold text-white">
+                Datos de Demostración (Reversible)
+              </h3>
+              <p className="text-xs text-slate-400">
+                Genera una semana operativa completa sobre el padrón real sin alterar el reloj en vivo del checador ni los catálogos base.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={demoSemana}
+              onChange={(e) => setDemoSemana(Number(e.target.value))}
+              className="rounded-xl border border-white/15 bg-slate-950 px-3 py-2 text-xs text-white"
+            >
+              {Array.from({ length: 52 }, (_, i) => i + 1).map((w) => (
+                <option key={w} value={w}>Semana {w}</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              disabled={demoLoading}
+              onClick={() => void cargarDemo()}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-50 px-3.5 py-2 text-xs font-bold text-white cursor-pointer"
+            >
+              <Play className="w-3.5 h-3.5" />
+              {demoLoading ? 'Procesando...' : 'Cargar Semana Demo Realista'}
+            </button>
+            <button
+              type="button"
+              disabled={demoLoading}
+              onClick={() => setShowLimpiarBox((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/15 hover:bg-rose-500/25 disabled:opacity-50 px-3.5 py-2 text-xs font-bold text-rose-300 cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              Limpiar Datos de Demostración
+            </button>
+          </div>
+        </div>
+
+        {showLimpiarBox && (
+          <div className="rounded-xl border border-rose-500/30 bg-rose-950/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="text-xs text-rose-200">
+              Para eliminar únicamente los registros de demostración conservando intacto el padrón real, escribe{' '}
+              <strong className="font-mono text-white">LIMPIAR DEMO</strong>:
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                placeholder="LIMPIAR DEMO"
+                value={confirmLimpiarText}
+                onChange={(e) => setConfirmLimpiarText(e.target.value)}
+                className="rounded-lg border border-rose-500/40 bg-slate-950 px-3 py-1.5 text-xs font-mono text-white placeholder-slate-500"
+              />
+              <button
+                type="button"
+                disabled={demoLoading}
+                onClick={() => void limpiarDemo()}
+                className="rounded-lg bg-rose-600 hover:bg-rose-500 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+              >
+                Confirmar Limpieza
+              </button>
+            </div>
+          </div>
+        )}
+
+        {demoResumen && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 pt-1">
+            {[
+              ['Jornadas', demoResumen.jornadas],
+              ['Equipos Consigna', demoResumen.equipos_consigna],
+              ['Manifiestos LFT', demoResumen.manifiestos_firmados],
+              ['Sin Manifiesto', demoResumen.sin_manifiesto],
+              ['Alertas >=58h', demoResumen.alertas_58h],
+              ['Excedidos >59h', demoResumen.excedidos_59h],
+              ['Vacíos Pendientes', demoResumen.vacios_pendientes],
+            ].map(([label, val]) => (
+              <div key={String(label)} className="rounded-xl border border-white/10 bg-slate-950/70 p-2.5">
+                <div className="text-[10px] uppercase tracking-wider text-slate-400">{label}</div>
+                <div className="text-base font-extrabold text-sky-300">{val ?? 0}</div>
+              </div>
+            ))}
+          </div>
         )}
       </section>
     </div>

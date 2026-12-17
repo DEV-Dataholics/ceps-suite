@@ -25,6 +25,7 @@ require_once dirname(__DIR__) . '/src/Controllers/SabanaController.php';
 require_once dirname(__DIR__) . '/src/Controllers/ReportesStpsController.php';
 require_once dirname(__DIR__) . '/src/Controllers/RondinesController.php';
 require_once dirname(__DIR__) . '/src/Controllers/UniformesController.php';
+require_once dirname(__DIR__) . '/src/Controllers/DemoController.php';
 
 $uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
@@ -201,6 +202,14 @@ try {
     }
     if ($method === 'GET' && $route === '/reportes-stps/export-excel') {
         \CepsSuite\Controllers\ReportesStpsController::exportExcel($actor);
+    }
+    if ($method === 'POST' && $route === '/admin/demo-cargar') {
+        echo json_encode(\CepsSuite\Controllers\DemoController::cargar($actor), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'POST' && $route === '/admin/demo-limpiar') {
+        echo json_encode(\CepsSuite\Controllers\DemoController::limpiar($actor), JSON_UNESCAPED_UNICODE);
+        exit;
     }
 
     http_response_code(404);
