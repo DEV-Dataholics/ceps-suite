@@ -137,14 +137,13 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
     setError('')
     try {
       const qs = buildQuery()
-      const headers = { 'X-Ceps-Perfil': perfil }
       if (subTab === 'reporte1') {
-        const res = await apiFetch(`/api/v1/reportes-stps/reporte1?${qs}`, { headers })
+        const res = await apiFetch(`/api/v1/reportes-stps/reporte1?${qs}`)
         const json = await res.json()
         if (!res.ok || !json.ok) throw new Error(json.error || 'Error cargando Reporte 1')
         setR1Data(json.data)
       } else if (puedeVerR2) {
-        const res = await apiFetch(`/api/v1/reportes-stps/reporte2?${qs}`, { headers })
+        const res = await apiFetch(`/api/v1/reportes-stps/reporte2?${qs}`)
         const json = await res.json()
         if (!res.ok || !json.ok) throw new Error(json.error || 'Error cargando Reporte 2')
         setR2Data(json.data)
@@ -163,9 +162,7 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
   const descargarExcel = async (tipo: 'reporte1' | 'reporte2') => {
     try {
       const qs = buildQuery()
-      const res = await apiFetch(`/api/v1/reportes-stps/export-excel?tipo=${tipo}&${qs}`, {
-        headers: { 'X-Ceps-Perfil': perfil },
-      })
+      const res = await apiFetch(`/api/v1/reportes-stps/export-excel?tipo=${tipo}&${qs}`)
       if (!res.ok) throw new Error('Error generando Excel')
       const blob = await res.blob()
       const url = URL.createObjectURL(blob)

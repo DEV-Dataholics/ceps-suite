@@ -194,13 +194,13 @@ try {
     }
 
     if ($method === 'GET' && $route === '/reportes-stps/reporte1') {
-        \CepsSuite\Controllers\ReportesStpsController::reporte1();
+        \CepsSuite\Controllers\ReportesStpsController::reporte1($actor);
     }
     if ($method === 'GET' && $route === '/reportes-stps/reporte2') {
-        \CepsSuite\Controllers\ReportesStpsController::reporte2();
+        \CepsSuite\Controllers\ReportesStpsController::reporte2($actor);
     }
     if ($method === 'GET' && $route === '/reportes-stps/export-excel') {
-        \CepsSuite\Controllers\ReportesStpsController::exportExcel();
+        \CepsSuite\Controllers\ReportesStpsController::exportExcel($actor);
     }
 
     http_response_code(404);

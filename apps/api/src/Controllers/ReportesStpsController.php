@@ -18,24 +18,50 @@ final class ReportesStpsController
         exit;
     }
 
-    private static function getPerfil(): string
+    private static function getPerfilFromActor(array $actor): string
     {
-        $h = $_SERVER['HTTP_X_CEPS_PERFIL'] ?? $_GET['perfil'] ?? 'ADMIN';
-        return strtoupper(trim((string) $h));
+        $raw = trim((string) ($actor['perfil'] ?? ''));
+        $map = [
+            'Administrador' => 'ADMIN',
+            'ADMIN' => 'ADMIN',
+            'Nóminas y Cumplimiento STPS' => 'NOMINAS_STPS',
+            'Nominas y Cumplimiento STPS' => 'NOMINAS_STPS',
+            'NOMINAS_STPS' => 'NOMINAS_STPS',
+            'Recursos Humanos' => 'RECURSOS_HUMANOS',
+            'RECURSOS_HUMANOS' => 'RECURSOS_HUMANOS',
+            'Jefe de Grupo / Supervisor' => 'SUPERVISOR',
+            'SUPERVISOR' => 'SUPERVISOR',
+            'Caseta / Guardia' => 'CASETA_GUARDIA',
+            'CASETA_GUARDIA' => 'CASETA_GUARDIA',
+        ];
+        if (isset($map[$raw])) {
+            return $map[$raw];
+        }
+        $upper = strtoupper($raw);
+        if (str_contains($upper, 'NOMINA') || str_contains($upper, 'STPS')) {
+            return 'NOMINAS_STPS';
+        }
+        if (str_contains($upper, 'RECURSOS') || str_contains($upper, 'RRHH')) {
+            return 'RECURSOS_HUMANOS';
+        }
+        if (str_contains($upper, 'ADMIN')) {
+            return 'ADMIN';
+        }
+        return $upper ?: 'UNKNOWN';
     }
 
-    private static function requireReporte1Role(): string
+    private static function requireReporte1Role(array $actor): string
     {
-        $p = self::getPerfil();
+        $p = self::getPerfilFromActor($actor);
         if (! in_array($p, ['RECURSOS_HUMANOS', 'NOMINAS_STPS', 'ADMIN'], true)) {
-            self::jsonOut(['ok' => false, 'error' => 'Acceso denegado: perfil sin permisos para Reportes STPS'], 403);
+            self::jsonOut(['ok' => false, 'error' => 'Acceso denegado: perfil de sesión sin permisos para Reporte 1 STPS'], 403);
         }
         return $p;
     }
 
-    private static function requireReporte2Role(): string
+    private static function requireReporte2Role(array $actor): string
     {
-        $p = self::getPerfil();
+        $p = self::getPerfilFromActor($actor);
         if (! in_array($p, ['NOMINAS_STPS', 'ADMIN'], true)) {
             self::jsonOut(['ok' => false, 'error' => 'Acceso denegado: Reporte 2 exclusivo para Nóminas STPS y Administrador'], 403);
         }
@@ -256,44 +282,63 @@ final class ReportesStpsController
 
         // Anexo A: Equipos Móviles en Consigna Activos
         $anexoARaw = $pdo->query("
-            SELECT ec.*, CONCAT(p.codigo_planta, ' - ', p.nombre) AS planta_asignada
+            SELECT ec.*, CONCAT(COALESCE(p.codigo_planta, ''), ' - ', COALESCE(p.nombre, '')) AS planta_asignada
             FROM ceps_equipos_consigna ec
             LEFT JOIN ceps_plantas p ON p.id = ec.planta_id
-            WHERE ec.activo = 1
+            WHERE UPPER(COALESCE(ec.estatus, 'Activo')) = 'ACTIVO'
             ORDER BY p.codigo_planta ASC, ec.id ASC
         ")->fetchAll();
         $anexoA = [];
         foreach ($anexoARaw as $a) {
-            $nom = (string) ($a['nombre_equipo'] ?? $a['nombre'] ?? 'Equipo Consigna');
-            $tok = (string) ($a['device_token'] ?? ('EQ-' . $a['id']));
+            $modelo = trim((string) ($a['marca_modelo'] ?? $a['modelo'] ?? $a['nombre_equipo'] ?? ''));
+            $serie = trim((string) ($a['serie_imei'] ?? $a['device_token'] ?? ('EQ-' . $a['id'])));
+            $linea = trim((string) ($a['numero_linea'] ?? $a['linea_telefonica'] ?? ''));
+            $factura = trim((string) ($a['referencia_factura'] ?? ''));
+            $planta = trim((string) ($a['planta_asignada'] ?? ''), " -");
             $anexoA[] = [
                 'id' => (int) $a['id'],
-                'serie_imei' => (string) ($a['serie_imei'] ?? '') ?: $tok,
-                'modelo' => (string) ($a['modelo'] ?? '') ?: $nom,
-                'linea_telefonica' => (string) ($a['linea_telefonica'] ?? '') ?: 'N/A',
-                'planta_asignada' => (string) ($a['planta_asignada'] ?? ''),
-                'referencia_factura' => (string) ($a['referencia_factura'] ?? '') ?: 'Consigna Activa',
-                'nombre_equipo' => $nom,
-                'device_token' => $tok,
+                'serie_imei' => $serie,
+                'modelo' => $modelo !== '' ? $modelo : 'Sin modelo registrado',
+                'linea_telefonica' => $linea !== '' ? $linea : 'N/A',
+                'planta_asignada' => $planta !== '' ? $planta : 'Sin asignar',
+                'referencia_factura' => $factura !== '' ? $factura : 'N/A',
+                'nombre_equipo' => $modelo !== '' ? $modelo : 'Equipo Consigna',
+                'device_token' => (string) ($a['device_token'] ?? $serie),
             ];
         }
 
         // Anexo B: Relación de Manifiestos Legales LFT Firmados
         $anexoBRaw = $pdo->query("
-            SELECT m.*, e.folio_rh, e.nombre_completo AS trabajador
+            SELECT m.*, e.numero_empleado, e.folio_rh, e.nombre_completo AS trabajador,
+                   eq.serie_imei AS eq_serie_imei, eq.marca_modelo AS eq_marca_modelo
             FROM ceps_manifiestos_lft m
             JOIN ceps_empleados e ON e.id = m.empleado_id
+            LEFT JOIN ceps_equipos_consigna eq ON eq.id = m.equipo_id
             ORDER BY m.id DESC
         ")->fetchAll();
         $anexoB = [];
         foreach ($anexoBRaw as $b) {
+            $identificador = trim((string) ($b['numero_empleado'] ?? ''));
+            if ($identificador === '') {
+                $identificador = trim((string) ($b['folio_rh'] ?? ''));
+            }
+            $eqSerie = trim((string) ($b['equipo_serie'] ?? $b['eq_serie_imei'] ?? ''));
+            $eqMarca = trim((string) ($b['eq_marca_modelo'] ?? ''));
+            $eqDesc = trim($eqSerie . ($eqMarca !== '' ? " ({$eqMarca})" : ''));
+            if ($eqDesc === '') {
+                $eqDesc = trim((string) ($b['equipo_consigna'] ?? $b['equipo_nombre'] ?? 'Dispositivo en Consigna'));
+            }
+            $hash = trim((string) ($b['hash_integridad'] ?? $b['codigo_verificacion'] ?? $b['hash_verificacion'] ?? ''));
+            if ($hash === '') {
+                $hash = 'LFT-' . $b['id'];
+            }
             $anexoB[] = [
                 'id' => (int) $b['id'],
-                'folio_rh' => (string) ($b['folio_rh'] ?? ''),
+                'folio_rh' => $identificador,
                 'trabajador' => (string) ($b['trabajador'] ?? ''),
                 'firmado_at' => (string) ($b['firmado_at'] ?? $b['created_at'] ?? ''),
-                'equipo_consigna' => (string) ($b['equipo_consigna'] ?? $b['equipo_nombre'] ?? 'Terminal Caseta'),
-                'codigo_verificacion' => (string) ($b['codigo_verificacion'] ?? $b['hash_verificacion'] ?? ('LFT-' . $b['id'])),
+                'equipo_consigna' => $eqDesc,
+                'codigo_verificacion' => $hash,
                 'version_documento' => (string) ($b['version_documento'] ?? 'LFT-2027-V1'),
             ];
         }
@@ -372,27 +417,27 @@ final class ReportesStpsController
         ];
     }
 
-    public static function reporte1(): void
+    public static function reporte1(array $actor): void
     {
-        self::requireReporte1Role();
+        self::requireReporte1Role($actor);
         $data = self::computeReporte1Data(Database::conn());
         self::jsonOut(['ok' => true, 'data' => $data]);
     }
 
-    public static function reporte2(): void
+    public static function reporte2(array $actor): void
     {
-        self::requireReporte2Role();
+        self::requireReporte2Role($actor);
         $data = self::computeReporte2Data(Database::conn());
         self::jsonOut(['ok' => true, 'data' => $data]);
     }
 
-    public static function exportExcel(): void
+    public static function exportExcel(array $actor): void
     {
         $tipo = strtolower(trim((string) ($_GET['tipo'] ?? 'reporte1')));
         $pdo = Database::conn();
 
         if ($tipo === 'reporte2') {
-            self::requireReporte2Role();
+            self::requireReporte2Role($actor);
             $data = self::computeReporte2Data($pdo);
             $resumenRows = [[
                 'A' => 'No. Empleado / Folio RH',
@@ -442,7 +487,7 @@ final class ReportesStpsController
             ]);
             $fname = 'CEPS_Reporte2_Excedentes59h_Sem' . $data['periodo']['semana'] . '_' . $data['periodo']['anio'] . '.xlsx';
         } else {
-            self::requireReporte1Role();
+            self::requireReporte1Role($actor);
             $data = self::computeReporte1Data($pdo);
             $r1Rows = [[
                 'A' => 'Folio RH',
