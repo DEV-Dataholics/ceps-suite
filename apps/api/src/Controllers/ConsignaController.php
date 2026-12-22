@@ -9,6 +9,7 @@ class ConsignaController
 {
     private const ROLES_CONSIGNA = [
         'Nóminas y Cumplimiento STPS',
+        'Solo Lectura',
         'Administrador',
     ];
 

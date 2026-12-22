@@ -3,6 +3,7 @@ export const PERFILES_OPERATIVOS = [
   'Jefe de Grupo / Supervisor',
   'Recursos Humanos',
   'Nóminas y Cumplimiento STPS',
+  'Solo Lectura',
   'Administrador',
 ] as const
 

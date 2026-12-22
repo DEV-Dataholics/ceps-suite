@@ -75,8 +75,8 @@ export function InicioPanel({ perfil, nombreUsuario, onNavigate }: Props) {
   }
 
   const canSupervisor = perfil === 'SUPERVISOR' || perfil === 'ADMIN'
-  const canPersonal = perfil === 'RECURSOS_HUMANOS' || perfil === 'NOMINAS_STPS' || perfil === 'ADMIN'
-  const canConsigna = perfil === 'NOMINAS_STPS' || perfil === 'ADMIN'
+  const canPersonal = perfil === 'RECURSOS_HUMANOS' || perfil === 'NOMINAS_STPS' || perfil === 'SOLO_LECTURA' || perfil === 'ADMIN'
+  const canConsigna = perfil === 'NOMINAS_STPS' || perfil === 'SOLO_LECTURA' || perfil === 'ADMIN'
 
   return (
     <div className="space-y-6">
@@ -236,6 +236,7 @@ export function InicioPanel({ perfil, nombreUsuario, onNavigate }: Props) {
           </button>
         )}
 
+        {perfil !== 'SOLO_LECTURA' && (
         <button
           type="button"
           onClick={() => onNavigate('modo_caseta')}
@@ -251,6 +252,7 @@ export function InicioPanel({ perfil, nombreUsuario, onNavigate }: Props) {
             </div>
           </div>
         </button>
+        )}
       </div>
     </div>
   )

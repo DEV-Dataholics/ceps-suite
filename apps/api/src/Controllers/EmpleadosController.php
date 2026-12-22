@@ -10,6 +10,7 @@ class EmpleadosController
     private const ROLES_PERSONAL = [
         'Recursos Humanos',
         'Nóminas y Cumplimiento STPS',
+        'Solo Lectura',
         'Administrador',
     ];
 

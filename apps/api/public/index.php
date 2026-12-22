@@ -56,6 +56,17 @@ try {
     // Todas las demás rutas requieren sesión válida y usuario activo
     $actor = \CepsSuite\Controllers\AuthController::requireAuth();
 
+    if (($actor['perfil'] ?? '') === 'Solo Lectura' && $method !== 'GET' && $route !== '/auth/logout') {
+        http_response_code(403);
+        echo json_encode([
+            'status' => 'error',
+            'ok' => false,
+            'message' => 'Acceso denegado: el perfil Solo Lectura no tiene permisos de edición.',
+            'error' => 'Acceso denegado: el perfil Solo Lectura no tiene permisos de edición.',
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
     if ($method === 'GET' && $route === '/auth/me') {
         echo json_encode([
             'status'      => 'ok',

@@ -19,6 +19,7 @@ export type PerfilCeps =
   | 'SUPERVISOR'
   | 'RECURSOS_HUMANOS'
   | 'NOMINAS_STPS'
+  | 'SOLO_LECTURA'
   | 'ADMIN'
 
 function mapPerfilToCeps(perfil: PerfilOperativo): PerfilCeps {
@@ -31,6 +32,8 @@ function mapPerfilToCeps(perfil: PerfilOperativo): PerfilCeps {
       return 'RECURSOS_HUMANOS'
     case 'Nóminas y Cumplimiento STPS':
       return 'NOMINAS_STPS'
+    case 'Solo Lectura':
+      return 'SOLO_LECTURA'
     case 'Administrador':
       return 'ADMIN'
   }
@@ -155,17 +158,18 @@ export default function App() {
   }
 
   const perfilCeps = mapPerfilToCeps(user.perfil)
+  const isSoloLectura = perfilCeps === 'SOLO_LECTURA'
   const isKioskOnly = perfilCeps === 'CASETA_GUARDIA' || modoCaseta
   const canSabana = perfilCeps !== 'CASETA_GUARDIA'
-  const canPersonal = perfilCeps === 'RECURSOS_HUMANOS' || perfilCeps === 'NOMINAS_STPS' || perfilCeps === 'ADMIN'
-  const canConsigna = perfilCeps === 'NOMINAS_STPS' || perfilCeps === 'ADMIN'
+  const canPersonal = perfilCeps === 'RECURSOS_HUMANOS' || perfilCeps === 'NOMINAS_STPS' || isSoloLectura || perfilCeps === 'ADMIN'
+  const canConsigna = perfilCeps === 'NOMINAS_STPS' || isSoloLectura || perfilCeps === 'ADMIN'
   const canStps = canPersonal
 
   const tabs: Array<{ id: TabId; label: string; desktopLabel: string; icon: typeof Clock }> = [
     ...(perfilCeps !== 'CASETA_GUARDIA'
       ? [{ id: 'inicio' as const, label: 'Inicio', desktopLabel: 'Inicio', icon: Home }]
       : []),
-    { id: 'checador', label: 'Checador', desktopLabel: 'Checador Móvil', icon: Clock },
+    ...(!isSoloLectura ? [{ id: 'checador' as const, label: 'Checador', desktopLabel: 'Checador Móvil', icon: Clock }] : []),
     ...(canSabana
       ? [{ id: 'sabana' as const, label: 'Sábana', desktopLabel: 'Sábana y Excepciones', icon: CalendarRange }]
       : []),
@@ -323,15 +327,16 @@ export default function App() {
             />
           )}
           {tab === 'sabana' && canSabana && <SabanaPanel zonas={catalogos.zonas || []} plantas={catalogos.plantas} perfil={perfilCeps} initialFiltro={sabanaFiltroInicial} />}
-          {tab === 'rondines' && <RondinesPanel />}
+          {tab === 'rondines' && <RondinesPanel readOnly={isSoloLectura} />}
           {tab === 'personal' && canPersonal && (
             <PersonalPanel
               plantas={catalogos.plantas}
               puestos={catalogos.puestos}
               onCatalogRefresh={cargarCatalogos}
+              readOnly={isSoloLectura}
             />
           )}
-          {tab === 'consigna' && canConsigna && <EquiposConsignaPanel plantas={catalogos.plantas} />}
+          {tab === 'consigna' && canConsigna && <EquiposConsignaPanel plantas={catalogos.plantas} readOnly={isSoloLectura} />}
           {tab === 'reportes_stps' && canStps && <ReportesStpsPanel zonas={catalogos.zonas || []} plantas={catalogos.plantas} perfil={perfilCeps} />}
           {tab === 'usuarios' && perfilCeps === 'ADMIN' && <UsuariosPanel />}
         </Suspense>

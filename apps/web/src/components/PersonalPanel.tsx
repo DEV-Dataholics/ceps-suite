@@ -45,9 +45,10 @@ interface Props {
   plantas: PlantaOption[]
   puestos: PuestoOption[]
   onCatalogRefresh: () => void
+  readOnly?: boolean
 }
 
-export function PersonalPanel({ plantas, puestos, onCatalogRefresh }: Props) {
+export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = false }: Props) {
   const [empleados, setEmpleados] = useState<EmpleadoRow[]>([])
   const [loading, setLoading] = useState(true)
   const [busqueda, setBusqueda] = useState('')
@@ -296,20 +297,24 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh }: Props) {
               className="hidden"
               onChange={(e) => void handleExcelFile(e.target.files?.[0])}
             />
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 text-xs font-bold transition"
-            >
-              <FileSpreadsheet className="w-4 h-4" /> Importar Padrón Excel / CSV
-            </button>
-            <button
-              type="button"
-              onClick={openNew}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold transition"
-            >
-              <Plus className="w-4 h-4" /> Alta Guardia
-            </button>
+            {!readOnly && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 text-xs font-bold transition"
+                >
+                  <FileSpreadsheet className="w-4 h-4" /> Importar Padrón Excel / CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={openNew}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold transition"
+                >
+                  <Plus className="w-4 h-4" /> Alta Guardia
+                </button>
+              </>
+            )}
           </div>
         </div>
 
@@ -443,13 +448,15 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh }: Props) {
                     </td>
                     <td className="py-2.5 px-3">
                       <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => openEdit(e)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-white/15 text-slate-200 hover:bg-white/10 text-[11px] font-bold"
-                        >
-                          <Edit2 className="w-3 h-3" /> Editar
-                        </button>
+                        {!readOnly && (
+                          <button
+                            type="button"
+                            onClick={() => openEdit(e)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-white/15 text-slate-200 hover:bg-white/10 text-[11px] font-bold"
+                          >
+                            <Edit2 className="w-3 h-3" /> Editar
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => setQrEmp(e)}

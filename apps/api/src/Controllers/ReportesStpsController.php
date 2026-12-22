@@ -32,6 +32,8 @@ final class ReportesStpsController
             'Jefe de Grupo / Supervisor' => 'SUPERVISOR',
             'SUPERVISOR' => 'SUPERVISOR',
             'Caseta / Guardia' => 'CASETA_GUARDIA',
+            'Solo Lectura' => 'SOLO_LECTURA',
+            'SOLO_LECTURA' => 'SOLO_LECTURA',
             'CASETA_GUARDIA' => 'CASETA_GUARDIA',
         ];
         if (isset($map[$raw])) {
@@ -53,7 +55,7 @@ final class ReportesStpsController
     private static function requireReporte1Role(array $actor): string
     {
         $p = self::getPerfilFromActor($actor);
-        if (! in_array($p, ['RECURSOS_HUMANOS', 'NOMINAS_STPS', 'ADMIN'], true)) {
+        if (! in_array($p, ['RECURSOS_HUMANOS', 'NOMINAS_STPS', 'SOLO_LECTURA', 'ADMIN'], true)) {
             self::jsonOut(['ok' => false, 'error' => 'Acceso denegado: perfil de sesión sin permisos para Reporte 1 STPS'], 403);
         }
         return $p;

@@ -23,7 +23,7 @@ interface Recorrido {
   duracion_minutos: number
 }
 
-export function RondinesPanel() {
+export function RondinesPanel({ readOnly = false }: { readOnly?: boolean }) {
   const [circuitos, setCircuitos] = useState<Circuito[]>([])
   const [recorridos, setRecorridos] = useState<Recorrido[]>([])
   const [circuitoId, setCircuitoId] = useState('')
@@ -149,6 +149,7 @@ export function RondinesPanel() {
               className="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500/50"
             />
           </div>
+          {!readOnly && (
           <div className="flex items-end">
             <button
               onClick={() => void iniciar()}
@@ -157,6 +158,7 @@ export function RondinesPanel() {
               <Play className="w-4 h-4" /> Iniciar Recorrido
             </button>
           </div>
+          )}
         </div>
 
         {/* Live Patrol HUD */}

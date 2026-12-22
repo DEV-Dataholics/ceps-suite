@@ -36,7 +36,7 @@ interface ManifiestoRow {
   firmado_at: string
 }
 
-export function EquiposConsignaPanel({ plantas }: { plantas: PlantaOption[] }) {
+export function EquiposConsignaPanel({ plantas, readOnly = false }: { plantas: PlantaOption[]; readOnly?: boolean }) {
   const [equipos, setEquipos] = useState<EquipoRow[]>([])
   const [manifiestos, setManifiestos] = useState<ManifiestoRow[]>([])
   const [authorizedToken, setAuthorizedToken] = useState<string>(() => localStorage.getItem('ceps_device_token') || '')
@@ -202,6 +202,7 @@ export function EquiposConsignaPanel({ plantas }: { plantas: PlantaOption[] }) {
         {err && <div className="mb-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-300">{err}</div>}
         {msg && <div className="mb-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-300">{msg}</div>}
 
+        {!readOnly && (
         <form onSubmit={(e) => void crearEquipo(e)} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 mb-5 p-4 rounded-xl bg-slate-950/60 border border-white/10">
           <input type="text" required placeholder="Serie / IMEI *" value={serie} onChange={(e) => setSerie(e.target.value)} className="rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-xs text-white" />
           <input type="text" required placeholder="Marca y Modelo *" value={marca} onChange={(e) => setMarca(e.target.value)} className="rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-xs text-white" />
@@ -216,6 +217,7 @@ export function EquiposConsignaPanel({ plantas }: { plantas: PlantaOption[] }) {
             <Plus className="w-4 h-4" /> Registrar Equipo
           </button>
         </form>
+        )}
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
@@ -226,7 +228,7 @@ export function EquiposConsignaPanel({ plantas }: { plantas: PlantaOption[] }) {
                 <th className="py-2 px-3">Planta</th>
                 <th className="py-2 px-3">Línea / Factura</th>
                 <th className="py-2 px-3">Estatus</th>
-                <th className="py-2 px-3">Navegador Actual</th>
+                {!readOnly && <th className="py-2 px-3">Navegador Actual</th>}
               </tr>
             </thead>
             <tbody>
@@ -239,16 +241,21 @@ export function EquiposConsignaPanel({ plantas }: { plantas: PlantaOption[] }) {
                     <td className="py-2 px-3 text-slate-300">{eq.planta_nombre || '—'}</td>
                     <td className="py-2 px-3 text-slate-400">{eq.numero_linea || '—'} · {eq.referencia_factura || '—'}</td>
                     <td className="py-2 px-3">
-                      <select
-                        value={eq.estatus}
-                        onChange={(e) => void actualizarEstatus(eq.id, e.target.value as 'Activo' | 'Mantenimiento' | 'Baja')}
-                        className="rounded-lg border border-white/10 bg-slate-950 px-2 py-1 text-xs text-white"
-                      >
-                        <option value="Activo">Activo</option>
-                        <option value="Mantenimiento">Mantenimiento</option>
-                        <option value="Baja">Baja</option>
-                      </select>
+                      {readOnly ? (
+                        <span className="px-2 py-1 rounded-lg bg-white/5 text-slate-300 font-semibold">{eq.estatus}</span>
+                      ) : (
+                        <select
+                          value={eq.estatus}
+                          onChange={(e) => void actualizarEstatus(eq.id, e.target.value as 'Activo' | 'Mantenimiento' | 'Baja')}
+                          className="rounded-lg border border-white/10 bg-slate-950 px-2 py-1 text-xs text-white"
+                        >
+                          <option value="Activo">Activo</option>
+                          <option value="Mantenimiento">Mantenimiento</option>
+                          <option value="Baja">Baja</option>
+                        </select>
+                      )}
                     </td>
+                    {!readOnly && (
                     <td className="py-2 px-3">
                       <button
                         type="button"
@@ -261,6 +268,7 @@ export function EquiposConsignaPanel({ plantas }: { plantas: PlantaOption[] }) {
                         {isThis ? 'Autorizado aquí' : 'Autorizar este navegador'}
                       </button>
                     </td>
+                    )}
                   </tr>
                 )
               })}

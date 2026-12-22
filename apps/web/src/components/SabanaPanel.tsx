@@ -163,8 +163,10 @@ export function SabanaPanel({ zonas, plantas, perfil, initialFiltro = 'TODOS' }:
     return out
   }, [filasFiltradas, data])
 
+  const isReadOnly = perfil === 'SOLO_LECTURA'
+
   const abrirCelda = (fila: SabanaFila, fecha: string, celda: CeldaInfo) => {
-    if (celda.tipo === 'CHECADA') return
+    if (isReadOnly || celda.tipo === 'CHECADA') return
     setModalCell({ fila, fecha, celda })
     setExcCodigo(celda.tipo === 'EXCEPCION' ? celda.valor : 'D')
     setExcFechaFin(fecha)
@@ -320,23 +322,27 @@ export function SabanaPanel({ zonas, plantas, perfil, initialFiltro = 'TODOS' }:
               <FileSpreadsheet className="w-4 h-4" />
               Excel Nómina (B–U)
             </button>
-            <button
-              type="button"
-              disabled={vaciosVisibles.length === 0 || guardando}
-              onClick={iniciarRevisionVacios}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-xs font-extrabold transition disabled:opacity-40 cursor-pointer"
-            >
-              Revisar vacíos uno por uno ({vaciosVisibles.length})
-            </button>
-            <button
-              type="button"
-              disabled={vaciosVisibles.length === 0 || guardando}
-            onClick={() => setConfirmDescansos(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 text-xs font-extrabold transition disabled:opacity-40"
-          >
-            <Sparkles className="w-4 h-4" />
-            Asignar Descanso (D) a vacíos visibles ({vaciosVisibles.length})
-          </button>
+            {!isReadOnly && (
+              <>
+                <button
+                  type="button"
+                  disabled={vaciosVisibles.length === 0 || guardando}
+                  onClick={iniciarRevisionVacios}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-xs font-extrabold transition disabled:opacity-40 cursor-pointer"
+                >
+                  Revisar vacíos uno por uno ({vaciosVisibles.length})
+                </button>
+                <button
+                  type="button"
+                  disabled={vaciosVisibles.length === 0 || guardando}
+                  onClick={() => setConfirmDescansos(true)}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 text-xs font-extrabold transition disabled:opacity-40"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  Asignar Descanso (D) a vacíos visibles ({vaciosVisibles.length})
+                </button>
+              </>
+            )}
           </div>
         </div>
 

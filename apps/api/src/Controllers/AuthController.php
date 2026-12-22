@@ -12,6 +12,7 @@ class AuthController
         'Jefe de Grupo / Supervisor',
         'Recursos Humanos',
         'Nóminas y Cumplimiento STPS',
+        'Solo Lectura',
         'Administrador',
     ];
 
@@ -23,7 +24,7 @@ class AuthController
                 id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
                 usuario VARCHAR(80) NOT NULL,
                 nombre_completo VARCHAR(160) NOT NULL,
-                perfil ENUM('Caseta / Guardia','Jefe de Grupo / Supervisor','Recursos Humanos','Nóminas y Cumplimiento STPS','Administrador') NOT NULL,
+                perfil ENUM('Caseta / Guardia','Jefe de Grupo / Supervisor','Recursos Humanos','Nóminas y Cumplimiento STPS','Solo Lectura','Administrador') NOT NULL,
                 password_hash VARCHAR(255) NOT NULL,
                 activo TINYINT(1) NOT NULL DEFAULT 1,
                 ultimo_acceso DATETIME NULL,
@@ -44,6 +45,15 @@ class AuthController
                 CONSTRAINT fk_ses_usuario FOREIGN KEY (usuario_id) REFERENCES ceps_usuarios(id) ON DELETE CASCADE
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         ");
+
+        try {
+            $col = $pdo->query("SHOW COLUMNS FROM ceps_usuarios LIKE 'perfil'")->fetch(PDO::FETCH_ASSOC);
+            if ($col && isset($col['Type']) && !str_contains((string) $col['Type'], 'Solo Lectura')) {
+                $pdo->exec("ALTER TABLE ceps_usuarios MODIFY COLUMN perfil ENUM('Caseta / Guardia','Jefe de Grupo / Supervisor','Recursos Humanos','Nóminas y Cumplimiento STPS','Solo Lectura','Administrador') NOT NULL");
+            }
+        } catch (\Throwable $e) {
+            // ignore if already altered
+        }
 
         $count = (int) $pdo->query("SELECT COUNT(*) FROM ceps_usuarios")->fetchColumn();
         if ($count === 0) {
