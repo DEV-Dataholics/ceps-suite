@@ -52,7 +52,7 @@ class SabanaController
         [$lunes, $domingo, $dias] = self::weekBounds($anio, $semana);
 
         $sqlEmp = "SELECT e.id, e.numero_empleado, e.folio_rh, e.nombre_completo, e.planta_base_id,
-                          p.codigo_sufijo, p.nombre AS puesto_nombre,
+                          p.codigo_sufijo, p.codigo_sufijo AS puesto_base_sufijo, p.nombre AS puesto_nombre,
                           pl.codigo_planta, pl.nombre AS planta_nombre, z.nombre AS zona_nombre
                    FROM ceps_empleados e
                    LEFT JOIN ceps_puestos p ON p.id = e.puesto_id
@@ -135,12 +135,23 @@ class SabanaController
                             $minsDia = (int) round(($t2 - $t1) / 60);
                         }
                     }
+                    $ajusteDia = '';
+                    $sufijoDia = (string) ($primera['puesto_cubierto_sufijo'] ?? ($emp['puesto_base_sufijo'] ?? ''));
+                    foreach ($listaC as $ch) {
+                        $aj = strtoupper(trim((string) ($ch['ajuste_puesto'] ?? '')));
+                        if (in_array($aj, ['VPA', 'VDA'], true)) {
+                            $ajusteDia = $aj;
+                            break;
+                        }
+                    }
                     $minSemana += $minsDia;
                     $celdas[$fecha] = [
-                        'tipo'    => 'CHECADA',
-                        'valor'   => $display,
-                        'horas'   => round($minsDia / 60, 2),
-                        'detalle' => "{$inc} · {$turnoPred}",
+                        'tipo'                   => 'CHECADA',
+                        'valor'                  => $display,
+                        'horas'                  => round($minsDia / 60, 2),
+                        'detalle'                => "{$inc} · {$turnoPred}",
+                        'ajuste_puesto'          => $ajusteDia,
+                        'puesto_cubierto_sufijo' => $sufijoDia,
                     ];
                 } elseif (isset($excMap[$eid][$fecha])) {
                     $ex = $excMap[$eid][$fecha];
@@ -182,7 +193,8 @@ class SabanaController
                     'id'              => $eid,
                     'numero_empleado' => $emp['numero_empleado'],
                     'nombre_completo' => $emp['nombre_completo'],
-                    'horas_semana'    => $horasSemana,
+                    'puesto_base_sufijo' => $emp['puesto_base_sufijo'] ?? '',
+                'horas_semana'    => $horasSemana,
                 ];
             }
 
@@ -324,5 +336,46 @@ class SabanaController
             'domingo'      => $domingo,
             'horas_semana' => round($mins / 60, 2),
         ];
+    }
+
+
+    public static function guardarAjustePuesto(array $actor): array
+    {
+        if (!in_array($actor['perfil'] ?? '', ['Administrador', 'Nóminas y Cumplimiento STPS', 'Jefe de Grupo / Supervisor'], true)) {
+            http_response_code(403);
+            return ['status' => 'error', 'message' => 'Acceso denegado para ajustar puesto en Sábana.'];
+        }
+        ChecadasController::ensureSchema();
+        $raw = json_decode((string) file_get_contents('php://input'), true) ?: [];
+        $empId = (int) ($raw['empleado_id'] ?? 0);
+        $fecha = trim((string) ($raw['fecha'] ?? ''));
+        $sufijo = trim((string) ($raw['puesto_cubierto_sufijo'] ?? ''));
+        $ajuste = strtoupper(trim((string) ($raw['ajuste_puesto'] ?? '')));
+        if ($empId <= 0 || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) || !in_array($ajuste, ['', 'VPA', 'VDA'], true)) {
+            http_response_code(422);
+            return ['status' => 'error', 'message' => 'Parámetros inválidos para ajuste de puesto.'];
+        }
+
+        $pdo = Database::conn();
+        $stmt = $pdo->prepare("
+            SELECT c.id, c.turno, pl.codigo_planta, pl.codigo_matutino, pl.codigo_nocturno
+            FROM ceps_checadas c
+            JOIN ceps_plantas pl ON pl.id = c.planta_cubierta_id
+            WHERE c.empleado_id = ? AND c.fecha_operativa = ?
+        ");
+        $stmt->execute([$empId, $fecha]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        if (!$rows) {
+            http_response_code(404);
+            return ['status' => 'error', 'message' => 'No se encontraron checadas para esa jornada.'];
+        }
+        $upd = $pdo->prepare("UPDATE ceps_checadas SET puesto_cubierto_sufijo = ?, ajuste_puesto = ?, codigo_desglose = ? WHERE id = ?");
+        foreach ($rows as $r) {
+            $base = ($r['turno'] === 'NOCTURNO')
+                ? ((string) ($r['codigo_nocturno'] ?: $r['codigo_planta']))
+                : ((string) ($r['codigo_matutino'] ?: $r['codigo_planta']));
+            $upd->execute([$sufijo, $ajuste, $base . $sufijo, (int) $r['id']]);
+        }
+        return ['status' => 'ok', 'updated' => count($rows)];
     }
 }

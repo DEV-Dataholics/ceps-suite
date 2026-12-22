@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { CalendarDays, Search, AlertTriangle, CheckCircle2, Users, X, Sparkles, FileSpreadsheet } from 'lucide-react'
 import type { PerfilCeps } from '../App'
-import { apiFetch } from '../lib/api'
+import { apiFetch, sugerirAjustePuesto } from '../lib/api'
 
 interface Props {
   zonas: Array<{ id: number; codigo: string; nombre: string }>
   plantas: Array<{ id: number; codigo_planta: string; nombre: string; zona_nombre: string }>
+  puestos?: Array<{ id: number; codigo_sufijo: string; nombre: string }>
   perfil: PerfilCeps
 }
 
@@ -14,6 +15,8 @@ interface CeldaInfo {
   valor: string
   horas?: number
   detalle?: string
+  ajuste_puesto?: '' | 'VPA' | 'VDA'
+  puesto_cubierto_sufijo?: string
   observaciones?: string | null
   descuento_nomina?: boolean
   aplica_facturacion?: boolean
@@ -30,6 +33,7 @@ interface SabanaFila {
   zona_nombre: string
   turno: string
   puesto: string
+  puesto_base_sufijo?: string
   celdas: Record<string, CeldaInfo>
   horas_semana: number
   alerta: 'NORMAL' | 'PREVENTIVO' | 'MEDIA' | 'CRITICA'
@@ -79,7 +83,7 @@ function getIsoWeek(d = new Date()): number {
   return Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7)
 }
 
-export function SabanaPanel({ zonas, plantas, perfil, initialFiltro = 'TODOS' }: Props & { initialFiltro?: 'TODOS' | 'VACIOS' | 'PREVENTIVO' | 'MEDIA' | 'CRITICA' }) {
+export function SabanaPanel({ zonas, plantas, puestos = [], perfil, initialFiltro = 'TODOS' }: Props & { initialFiltro?: 'TODOS' | 'VACIOS' | 'PREVENTIVO' | 'MEDIA' | 'CRITICA' }) {
   const [anio, setAnio] = useState<number>(() => new Date().getFullYear())
   const [semana, setSemana] = useState<number>(() => getIsoWeek())
   const [zona, setZona] = useState('TODAS')
@@ -101,6 +105,10 @@ export function SabanaPanel({ zonas, plantas, perfil, initialFiltro = 'TODOS' }:
   const [excFechaFin, setExcFechaFin] = useState('')
   const [excObs, setExcObs] = useState('')
   const [masMotivosModal, setMasMotivosModal] = useState(false)
+  const [ajusteModal, setAjusteModal] = useState<{ fila: SabanaFila; fecha: string; celda: CeldaInfo } | null>(null)
+  const [ajSufijo, setAjSufijo] = useState('')
+  const [ajTipo, setAjTipo] = useState<'' | 'VPA' | 'VDA'>('')
+  const [soloConAjuste, setSoloConAjuste] = useState(false)
   const [colaVacios, setColaVacios] = useState<Array<{ fila: SabanaFila; fecha: string }>>([])
   const [colaIdx, setColaIdx] = useState(0)
   const [revisandoVacios, setRevisandoVacios] = useState(false)
@@ -142,6 +150,10 @@ export function SabanaPanel({ zonas, plantas, perfil, initialFiltro = 'TODOS' }:
         return false
       }
       if (soloVacios && f.dias_vacios === 0) return false
+      if (soloConAjuste) {
+        const tieneAj = Object.values(f.celdas || {}).some((c) => c.ajuste_puesto === 'VPA' || c.ajuste_puesto === 'VDA')
+        if (!tieneAj) return false
+      }
       if (filtroCard === 'VACIOS' && f.dias_vacios === 0) return false
       if (filtroCard === 'PREVENTIVO' && f.alerta !== 'PREVENTIVO') return false
       if (filtroCard === 'MEDIA' && f.alerta !== 'MEDIA') return false
@@ -164,14 +176,51 @@ export function SabanaPanel({ zonas, plantas, perfil, initialFiltro = 'TODOS' }:
   }, [filasFiltradas, data])
 
   const isReadOnly = perfil === 'SOLO_LECTURA'
+  const canEditAjuste = perfil === 'ADMIN' || perfil === 'NOMINAS_STPS' || perfil === 'SUPERVISOR'
 
   const abrirCelda = (fila: SabanaFila, fecha: string, celda: CeldaInfo) => {
-    if (isReadOnly || celda.tipo === 'CHECADA') return
+    if (isReadOnly) return
+    if (celda.tipo === 'CHECADA') {
+      if (!canEditAjuste) return
+      const curSuf = celda.puesto_cubierto_sufijo ?? fila.puesto_base_sufijo ?? ''
+      setAjusteModal({ fila, fecha, celda })
+      setAjSufijo(curSuf)
+      setAjTipo((celda.ajuste_puesto as '' | 'VPA' | 'VDA') || sugerirAjustePuesto(fila.puesto_base_sufijo || '', curSuf))
+      return
+    }
     setModalCell({ fila, fecha, celda })
     setExcCodigo(celda.tipo === 'EXCEPCION' ? celda.valor : 'D')
     setExcFechaFin(fecha)
     setExcObs(celda.observaciones || '')
     setMasMotivosModal(false)
+  }
+
+  const guardarAjuste = async (ev: React.FormEvent) => {
+    ev.preventDefault()
+    if (!ajusteModal) return
+    setGuardando(true)
+    setErr('')
+    try {
+      const r = await apiFetch('/api/v1/sabana/ajuste-puesto', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          empleado_id: ajusteModal.fila.empleado_id,
+          fecha: ajusteModal.fecha,
+          puesto_cubierto_sufijo: ajSufijo,
+          ajuste_puesto: ajTipo,
+        }),
+      })
+      const d = await r.json()
+      if (!r.ok || d.status !== 'ok') throw new Error(d.message || 'Error guardando ajuste de puesto')
+      setAjusteModal(null)
+      setMsg('Ajuste por cambio de puesto guardado correctamente.')
+      await cargar()
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Error guardando ajuste')
+    } finally {
+      setGuardando(false)
+    }
   }
 
   const guardarExcepcion = async (limpiar = false, codigoOverride?: string) => {
@@ -481,7 +530,7 @@ export function SabanaPanel({ zonas, plantas, perfil, initialFiltro = 'TODOS' }:
                       <button
                         key={fecha}
                         type="button"
-                        disabled={isChecada}
+                        disabled={isChecada && !canEditAjuste}
                         onClick={() => abrirCelda(f, fecha, cel)}
                         className={`flex flex-col items-center justify-center py-2 px-1 rounded-lg border text-center min-h-[52px] ${
                           isChecada
@@ -494,6 +543,11 @@ export function SabanaPanel({ zonas, plantas, perfil, initialFiltro = 'TODOS' }:
                         <span className="text-[9px] uppercase text-slate-400">{DIAS_CORTO[idx]}</span>
                         <span className="text-[10px] font-mono text-slate-300">{fecha.slice(8, 10)}</span>
                         <span className="text-[11px] font-extrabold mt-0.5">{cel.valor || 'Vacío'}</span>
+                        {cel.ajuste_puesto && (
+                          <span className={`mt-0.5 px-1 rounded text-[9px] font-black ${cel.ajuste_puesto === 'VPA' ? 'bg-emerald-500 text-slate-950' : 'bg-amber-400 text-slate-950'}`}>
+                            {cel.ajuste_puesto}
+                          </span>
+                        )}
                       </button>
                     )
                   })}
@@ -538,12 +592,20 @@ export function SabanaPanel({ zonas, plantas, perfil, initialFiltro = 'TODOS' }:
                     if (cel.tipo === 'CHECADA') {
                       return (
                         <td key={fecha} className="py-2 px-1 text-center">
-                          <span
-                            title={`${cel.detalle || ''} (${cel.horas ?? 0}h)`}
-                            className="inline-block px-2 py-1 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono font-bold text-[11px]"
+                          <button
+                            type="button"
+                            disabled={!canEditAjuste}
+                            onClick={() => abrirCelda(f, fecha, cel)}
+                            title={`${cel.detalle || ''} (${cel.horas ?? 0}h)${cel.ajuste_puesto ? ' · ' + cel.ajuste_puesto : ''}`}
+                            className={`inline-flex flex-col items-center gap-0.5 px-2 py-1 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono font-bold text-[11px] ${canEditAjuste ? 'hover:bg-emerald-500/25 cursor-pointer' : ''}`}
                           >
-                            {cel.valor}
-                          </span>
+                            <span>{cel.valor}</span>
+                            {cel.ajuste_puesto && (
+                              <span className={`px-1 rounded text-[9px] font-black ${cel.ajuste_puesto === 'VPA' ? 'bg-emerald-500 text-slate-950' : 'bg-amber-400 text-slate-950'}`}>
+                                {cel.ajuste_puesto}
+                              </span>
+                            )}
+                          </button>
                         </td>
                       )
                     }
@@ -710,6 +772,58 @@ export function SabanaPanel({ zonas, plantas, perfil, initialFiltro = 'TODOS' }:
               </div>
             )}
           </div>
+        </div>
+      )}
+
+      {ajusteModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+          <form onSubmit={(ev) => void guardarAjuste(ev)} className="w-full max-w-md rounded-2xl border border-white/15 bg-[#0B1120] p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-[11px] font-mono uppercase text-sky-400">{ajusteModal.fecha} · {ajusteModal.celda.valor}</div>
+                <h3 className="text-base font-extrabold text-white">{ajusteModal.fila.nombre_completo}</h3>
+                <div className="text-xs text-slate-400">Puesto base: {ajusteModal.fila.puesto}</div>
+              </div>
+              <button type="button" onClick={() => setAjusteModal(null)} className="text-slate-400 hover:text-white"><X className="w-5 h-5" /></button>
+            </div>
+            <div className="space-y-3">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-300 mb-1">Puesto Cubierto Hoy</label>
+                <select
+                  value={ajSufijo}
+                  onChange={(e) => {
+                    const ns = e.target.value
+                    setAjSufijo(ns)
+                    setAjTipo(sugerirAjustePuesto(ajusteModal.fila.puesto_base_sufijo || '', ns))
+                  }}
+                  className="w-full rounded-xl border border-white/15 bg-slate-950 px-3 py-2 text-xs text-white"
+                >
+                  <option value="">Oficial (sin sufijo)</option>
+                  {puestos.filter((p) => p.codigo_sufijo !== '').map((p) => (
+                    <option key={p.id} value={p.codigo_sufijo}>{p.nombre} ({p.codigo_sufijo})</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-300 mb-1">Ajuste por Cambio de Puesto</label>
+                <select
+                  value={ajTipo}
+                  onChange={(e) => setAjTipo(e.target.value as '' | 'VPA' | 'VDA')}
+                  className="w-full rounded-xl border border-white/15 bg-slate-950 px-3 py-2 text-xs text-white"
+                >
+                  <option value="">Sin ajuste</option>
+                  <option value="VPA">VPA — Vale de Pago de Ajuste (Puesto superior)</option>
+                  <option value="VDA">VDA — Vale de Descuento por Ajuste (Puesto inferior)</option>
+                </select>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setAjusteModal(null)} className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">Cancelar</button>
+              <button type="submit" disabled={guardando} className="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold cursor-pointer">
+                {guardando ? 'Guardando...' : 'Guardar Ajuste'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

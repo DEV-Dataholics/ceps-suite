@@ -18,6 +18,9 @@ class ChecadasController
             $pdo->exec("ALTER TABLE ceps_checadas ADD COLUMN registrado_por_nombre VARCHAR(160) NULL AFTER registrado_por_usuario_id");
             $pdo->exec("ALTER TABLE ceps_checadas ADD COLUMN puesto_cubierto_sufijo VARCHAR(16) NULL AFTER codigo_desglose");
         }
+        if (!in_array('ajuste_puesto', $cols, true)) {
+            $pdo->exec("ALTER TABLE ceps_checadas ADD COLUMN ajuste_puesto ENUM('','VPA','VDA') NOT NULL DEFAULT '' AFTER puesto_cubierto_sufijo");
+        }
         $pCols = $pdo->query("SHOW COLUMNS FROM ceps_plantas")->fetchAll(\PDO::FETCH_COLUMN);
         if (!in_array('requiere_selfie', $pCols, true)) {
             $pdo->exec("ALTER TABLE ceps_plantas ADD COLUMN requiere_selfie TINYINT(1) NOT NULL DEFAULT 0 AFTER activa");
@@ -175,6 +178,10 @@ class ChecadasController
             ? trim((string) $data['puesto_cubierto_sufijo'])
             : $sufijoGuardia;
         $codigoDesglose = $codigoTurno . $sufijoOverride;
+        $ajustePuesto = strtoupper(trim((string) ($data['ajuste_puesto'] ?? '')));
+        if (!in_array($ajustePuesto, ['', 'VPA', 'VDA'], true)) {
+            $ajustePuesto = '';
+        }
 
         // Guardar fotografía de evidencia del punto si viene en base64
         $selfiePath = null;
@@ -224,7 +231,7 @@ class ChecadasController
             }
         }
 
-        $ins = $pdo->prepare('INSERT INTO ceps_checadas (empleado_id, es_cubre_descanso, nombre_externo, planta_base_id, planta_cubierta_id, tipo_evento, turno, fecha_operativa, hora_registro, metodo_escaneo, latitud, longitud, selfie_path, codigo_desglose, puesto_cubierto_sufijo, incidencia_codigo, es_festivo_lft, permiso_minutos, horas_laboradas_min, notas, es_contingencia, contingencia_motivo, registrado_por_usuario_id, registrado_por_nombre) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+        $ins = $pdo->prepare('INSERT INTO ceps_checadas (empleado_id, es_cubre_descanso, nombre_externo, planta_base_id, planta_cubierta_id, tipo_evento, turno, fecha_operativa, hora_registro, metodo_escaneo, latitud, longitud, selfie_path, codigo_desglose, puesto_cubierto_sufijo, ajuste_puesto, incidencia_codigo, es_festivo_lft, permiso_minutos, horas_laboradas_min, notas, es_contingencia, contingencia_motivo, registrado_por_usuario_id, registrado_por_nombre) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
         $ins->execute([
             $empId,
             $esOtros,
@@ -241,6 +248,7 @@ class ChecadasController
             $selfiePath,
             $codigoDesglose,
             $sufijoOverride,
+            $ajustePuesto,
             $incidencia,
             $esFestivo,
             $permisoMin,
@@ -336,6 +344,7 @@ class ChecadasController
             'S' => 'Entrada Permiso',
             'T' => 'Horas Permiso',
             'U' => 'Horas Laboradas',
+            'V' => 'Ajuste Puesto (VPA / VDA)',
         ];
 
         $fmtHM = static function (int $mins): string {
@@ -432,6 +441,13 @@ class ChecadasController
                 'S' => $entPerm,
                 'T' => $fmtHM($permMins),
                 'U' => $fmtHM($labMins),
+                'V' => (static function (array $evs): string {
+                    foreach ($evs as $ev) {
+                        $aj = strtoupper(trim((string) ($ev['ajuste_puesto'] ?? '')));
+                        if (in_array($aj, ['VPA', 'VDA'], true)) return $aj;
+                    }
+                    return '';
+                })($j['eventos']),
             ];
         }
 
@@ -469,6 +485,9 @@ class ChecadasController
                 $cel = $f['celdas'][$fecha] ?? ['tipo' => 'VACIO', 'valor' => ''];
                 $val = $cel['tipo'] === 'VACIO' ? 'VACÍO' : (string) $cel['valor'];
                 $r[$colLetters[$dIdx]] = $val;
+                if (! empty($cel['ajuste_puesto'])) {
+                    $obsList[] = substr($fecha, 5) . ': ' . $cel['ajuste_puesto'];
+                }
                 if (! empty($cel['observaciones'])) {
                     $obsList[] = substr($fecha, 5) . ': ' . $cel['observaciones'];
                 }

@@ -63,3 +63,29 @@ export async function apiFetch(input: string, init: RequestInit = {}): Promise<R
   }
   return res
 }
+
+
+const RANGO_PUESTO_MAP: Record<string, number> = {
+  '': 1,
+  'OFICIAL': 1,
+  'A': 2,
+  'ASISTENTE': 2,
+  'M': 3,
+  'MONITORISTA': 3,
+  'JG': 4,
+  'JEFE DE GRUPO': 4,
+  'S': 5,
+  'SUPERVISOR': 5,
+}
+
+export function sugerirAjustePuesto(baseSufijo?: string | null, cubiertoSufijo?: string | null): '' | 'VPA' | 'VDA' {
+  const b = (baseSufijo || '').trim().toUpperCase()
+  const c = (cubiertoSufijo || '').trim().toUpperCase()
+  if (b === c || b === 'K9' || c === 'K9') return ''
+  const rb = RANGO_PUESTO_MAP[b]
+  const rc = RANGO_PUESTO_MAP[c]
+  if (!rb || !rc) return ''
+  if (rc > rb) return 'VPA'
+  if (rc < rb) return 'VDA'
+  return ''
+}

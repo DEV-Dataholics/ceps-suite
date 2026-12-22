@@ -326,7 +326,7 @@ export default function App() {
               onToggleModoCaseta={() => setModoCaseta(true)}
             />
           )}
-          {tab === 'sabana' && canSabana && <SabanaPanel zonas={catalogos.zonas || []} plantas={catalogos.plantas} perfil={perfilCeps} initialFiltro={sabanaFiltroInicial} />}
+          {tab === 'sabana' && canSabana && <SabanaPanel zonas={catalogos.zonas || []} plantas={catalogos.plantas} puestos={catalogos.puestos} perfil={perfilCeps} initialFiltro={sabanaFiltroInicial} />}
           {tab === 'rondines' && <RondinesPanel readOnly={isSoloLectura} />}
           {tab === 'personal' && canPersonal && (
             <PersonalPanel

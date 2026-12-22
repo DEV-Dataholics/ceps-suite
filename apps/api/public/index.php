@@ -130,6 +130,10 @@ try {
         echo json_encode(\CepsSuite\Controllers\SabanaController::asignarDescansos(), JSON_UNESCAPED_UNICODE);
         exit;
     }
+    if ($method === 'POST' && $route === '/sabana/ajuste-puesto') {
+        echo json_encode(\CepsSuite\Controllers\SabanaController::guardarAjustePuesto($actor), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
     if ($method === 'GET' && $route === '/checadas') {
         echo json_encode(\CepsSuite\Controllers\ChecadasController::index(), JSON_UNESCAPED_UNICODE);
         exit;

@@ -1,3 +1,4 @@
+import { sugerirAjustePuesto } from '../lib/api'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Camera, MapPin, QrCode, FileSpreadsheet, FileText, CheckCircle2, Search, UserPlus, Sun, Moon, ShieldAlert, AlertTriangle } from 'lucide-react'
 import { Html5Qrcode } from 'html5-qrcode'
@@ -78,6 +79,7 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
   const [tipoEvento, setTipoEvento] = useState<'ENTRADA' | 'COMIDA' | 'SALIDA_PERMISO' | 'ENTRADA_PERMISO' | 'SALIDA'>('ENTRADA')
   const [incidencia, setIncidencia] = useState('A')
   const [puestoCubiertoSufijo, setPuestoCubiertoSufijo] = useState<string>('')
+  const [ajustePuesto, setAjustePuesto] = useState<'' | 'VPA' | 'VDA'>('')
   const [esContingencia, setEsContingencia] = useState(false)
   const [contingenciaMotivo, setContingenciaMotivo] = useState('')
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null)
@@ -162,8 +164,15 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
     const sel = empleados.find((e) => String(e.id) === empleadoId)
     if (sel) {
       setPuestoCubiertoSufijo(sel.codigo_sufijo || '')
+      setAjustePuesto('')
     }
   }, [empleadoId, empleados])
+
+  useEffect(() => {
+    const sel = empleados.find((e) => String(e.id) === empleadoId)
+    if (!sel) return
+    setAjustePuesto(sugerirAjustePuesto(sel.codigo_sufijo || '', puestoCubiertoSufijo))
+  }, [puestoCubiertoSufijo, empleadoId, empleados])
 
   const clavePreview = useMemo(() => {
     if (!plantaSeleccionada) return ''
@@ -284,6 +293,7 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
           turno,
           incidencia_codigo: incidencia,
           puesto_cubierto_sufijo: puestoCubiertoSufijo,
+          ajuste_puesto: ajustePuesto,
           es_contingencia: esContingencia,
           contingencia_motivo: esContingencia ? contingenciaMotivo.trim() : null,
           latitud: coords?.lat ?? null,
@@ -536,6 +546,21 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
                   {p.nombre} ({p.codigo_sufijo})
                 </option>
               ))}
+            </select>
+          </div>
+
+          <div className="space-y-2">
+            <label className="block text-xs font-semibold text-slate-400">
+              Ajuste por Cambio de Puesto
+            </label>
+            <select
+              value={ajustePuesto}
+              onChange={(e) => setAjustePuesto(e.target.value as '' | 'VPA' | 'VDA')}
+              className="w-full px-3 py-2 rounded-xl bg-slate-950/70 border border-white/10 text-xs text-white"
+            >
+              <option value="">Sin ajuste</option>
+              <option value="VPA">VPA — Vale de Pago de Ajuste (Puesto superior)</option>
+              <option value="VDA">VDA — Vale de Descuento por Ajuste (Puesto inferior)</option>
             </select>
           </div>
         </div>
