@@ -3,13 +3,27 @@
 namespace CepsSuite\Controllers;
 
 use CepsSuite\Database;
+use PDO;
 
 class RondinesController
 {
+    private static function fixDefaultBrpPlanta(PDO $pdo): void
+    {
+        try {
+            $brp = $pdo->query("SELECT id FROM ceps_plantas WHERE UPPER(nombre) = 'BRP 1' OR UPPER(codigo_planta) = 'BRP1' ORDER BY id ASC LIMIT 1")->fetchColumn();
+            if ($brp) {
+                $pdo->prepare("UPDATE ceps_rondines_circuitos SET planta_id = ? WHERE nombre LIKE '%BRP%Planta 1%' AND planta_id != ?")->execute([(int) $brp, (int) $brp]);
+            }
+        } catch (\Throwable $e) {}
+    }
+
     public static function circuitos(): array
     {
         $pdo = Database::conn();
-        $circuitos = $pdo->query("SELECT c.*, p.codigo_planta, p.nombre AS planta_nombre FROM ceps_rondines_circuitos c JOIN ceps_plantas p ON p.id = c.planta_id WHERE c.activo = 1 ORDER BY c.id")->fetchAll();
+        self::fixDefaultBrpPlanta($pdo);
+        $incluirInactivos = !empty($_GET['all']);
+        $where = $incluirInactivos ? '1=1' : 'c.activo = 1';
+        $circuitos = $pdo->query("SELECT c.*, p.codigo_planta, p.nombre AS planta_nombre FROM ceps_rondines_circuitos c JOIN ceps_plantas p ON p.id = c.planta_id WHERE {$where} ORDER BY c.id")->fetchAll();
         foreach ($circuitos as &$c) {
             $stmt = $pdo->prepare('SELECT * FROM ceps_rondines_checkpoints WHERE circuito_id = ? ORDER BY orden ASC');
             $stmt->execute([$c['id']]);
@@ -18,25 +32,85 @@ class RondinesController
         return ['status' => 'ok', 'data' => $circuitos];
     }
 
-    public static function crearCircuito(): array
+    public static function crearCircuito(?array $actor = null): array
     {
+        if ($actor && !in_array($actor['perfil'] ?? '', ['Jefe de Grupo / Supervisor', 'Administrador', 'Nóminas y Cumplimiento STPS'], true)) {
+            http_response_code(403);
+            return ['status' => 'error', 'message' => 'Acceso denegado para configurar circuitos.'];
+        }
         $pdo = Database::conn();
         $data = json_decode(file_get_contents('php://input') ?: '[]', true) ?: $_POST;
         $plantaId = (int) ($data['planta_id'] ?? 0);
         $nombre = trim((string) ($data['nombre'] ?? ''));
-        $total = max(30, min(200, (int) ($data['total_checkpoints'] ?? 30)));
+        $custom = is_array($data['checkpoints'] ?? null) ? $data['checkpoints'] : [];
+        $total = count($custom) > 0 ? count($custom) : (int) ($data['total_checkpoints'] ?? 0);
         if ($plantaId <= 0 || $nombre === '') {
             http_response_code(422);
-            return ['status' => 'error', 'message' => 'planta_id y nombre son obligatorios.'];
+            return ['status' => 'error', 'message' => 'Selecciona una planta y escribe el nombre del circuito.'];
         }
-        $pdo->prepare('INSERT INTO ceps_rondines_circuitos (planta_id, nombre, total_checkpoints) VALUES (?,?,?)')
-            ->execute([$plantaId, $nombre, $total]);
+        if ($total < 30 || $total > 200) {
+            http_response_code(422);
+            return ['status' => 'error', 'message' => 'El circuito debe tener entre 30 y 200 puntos de control activos.'];
+        }
+        $activo = isset($data['activo']) ? ((int) (bool) $data['activo']) : 1;
+        $pdo->prepare('INSERT INTO ceps_rondines_circuitos (planta_id, nombre, total_checkpoints, activo) VALUES (?,?,?,?)')
+            ->execute([$plantaId, $nombre, $total, $activo]);
         $circId = (int) $pdo->lastInsertId();
-        $chkStmt = $pdo->prepare('INSERT INTO ceps_rondines_checkpoints (circuito_id, orden, codigo_qr_nfc, nombre_punto) VALUES (?,?,?,?)');
+        $chkStmt = $pdo->prepare('INSERT INTO ceps_rondines_checkpoints (circuito_id, orden, codigo_qr_nfc, nombre_punto, tolerancia_min) VALUES (?,?,?,?,?)');
         for ($i = 1; $i <= $total; $i++) {
-            $chkStmt->execute([$circId, $i, sprintf('CEPS-CHK-%d-%03d', $circId, $i), "Punto Control #{$i}"]);
+            $c = $custom[$i - 1] ?? [];
+            $ord = (int) ($c['orden'] ?? $i);
+            $nom = trim((string) ($c['nombre_punto'] ?? '')) ?: "Punto Control #{$i}";
+            $cod = trim((string) ($c['codigo_qr_nfc'] ?? '')) ?: sprintf('CEPS-CHK-%d-%03d', $circId, $i);
+            $tol = max(1, (int) ($c['tolerancia_min'] ?? 15));
+            $chkStmt->execute([$circId, $ord, $cod, $nom, $tol]);
         }
         return ['status' => 'ok', 'id' => $circId, 'total_checkpoints' => $total];
+    }
+
+    public static function actualizarCircuito(array $actor, int $id): array
+    {
+        if (!in_array($actor['perfil'] ?? '', ['Jefe de Grupo / Supervisor', 'Administrador', 'Nóminas y Cumplimiento STPS'], true)) {
+            http_response_code(403);
+            return ['status' => 'error', 'message' => 'Acceso denegado para editar circuitos.'];
+        }
+        $pdo = Database::conn();
+        $cur = $pdo->prepare('SELECT * FROM ceps_rondines_circuitos WHERE id = ?');
+        $cur->execute([$id]);
+        if (!$cur->fetch()) {
+            http_response_code(404);
+            return ['status' => 'error', 'message' => 'Circuito no encontrado.'];
+        }
+        $data = json_decode(file_get_contents('php://input') ?: '[]', true) ?: $_POST;
+        $plantaId = (int) ($data['planta_id'] ?? 0);
+        $nombre = trim((string) ($data['nombre'] ?? ''));
+        $custom = is_array($data['checkpoints'] ?? null) ? $data['checkpoints'] : [];
+        $total = count($custom) > 0 ? count($custom) : (int) ($data['total_checkpoints'] ?? 0);
+        if ($plantaId <= 0 || $nombre === '') {
+            http_response_code(422);
+            return ['status' => 'error', 'message' => 'Selecciona una planta y escribe el nombre del circuito.'];
+        }
+        if ($total < 30 || $total > 200) {
+            http_response_code(422);
+            return ['status' => 'error', 'message' => 'El circuito debe tener entre 30 y 200 puntos de control activos.'];
+        }
+        $activo = isset($data['activo']) ? ((int) (bool) $data['activo']) : 1;
+        $pdo->prepare('UPDATE ceps_rondines_circuitos SET planta_id = ?, nombre = ?, total_checkpoints = ?, activo = ? WHERE id = ?')
+            ->execute([$plantaId, $nombre, $total, $activo, $id]);
+
+        if (count($custom) > 0) {
+            $pdo->prepare('DELETE FROM ceps_rondines_checkpoints WHERE circuito_id = ?')->execute([$id]);
+            $chkStmt = $pdo->prepare('INSERT INTO ceps_rondines_checkpoints (circuito_id, orden, codigo_qr_nfc, nombre_punto, tolerancia_min) VALUES (?,?,?,?,?)');
+            for ($i = 1; $i <= $total; $i++) {
+                $c = $custom[$i - 1] ?? [];
+                $ord = (int) ($c['orden'] ?? $i);
+                $nom = trim((string) ($c['nombre_punto'] ?? '')) ?: "Punto Control #{$i}";
+                $cod = trim((string) ($c['codigo_qr_nfc'] ?? '')) ?: sprintf('CEPS-CHK-%d-%03d', $id, $i);
+                $tol = max(1, (int) ($c['tolerancia_min'] ?? 15));
+                $chkStmt->execute([$id, $ord, $cod, $nom, $tol]);
+            }
+        }
+        return ['status' => 'ok', 'id' => $id, 'total_checkpoints' => $total];
     }
 
     public static function recorridos(): array

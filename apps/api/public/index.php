@@ -177,7 +177,11 @@ try {
         exit;
     }
     if ($method === 'POST' && $route === '/rondines/circuitos') {
-        echo json_encode(\CepsSuite\Controllers\RondinesController::crearCircuito(), JSON_UNESCAPED_UNICODE);
+        echo json_encode(\CepsSuite\Controllers\RondinesController::crearCircuito($actor), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($method === 'PATCH' && preg_match('#^/rondines/circuitos/(\d+)$#', $route, $m)) {
+        echo json_encode(\CepsSuite\Controllers\RondinesController::actualizarCircuito($actor, (int) $m[1]), JSON_UNESCAPED_UNICODE);
         exit;
     }
     if ($method === 'GET' && $route === '/rondines/recorridos') {
