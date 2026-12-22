@@ -1,3 +1,4 @@
+import { UserCheck } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Edit2, FileSpreadsheet, Plus, Printer, QrCode, Search, Upload, Users, X } from 'lucide-react'
 import * as XLSX from 'xlsx'
@@ -52,7 +53,22 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
   const [empleados, setEmpleados] = useState<EmpleadoRow[]>([])
   const [loading, setLoading] = useState(true)
   const [busqueda, setBusqueda] = useState('')
-  const [filtroEstatus, setFiltroEstatus] = useState<'TODOS' | 'Activo' | 'Suspendido' | 'Baja'>('TODOS')
+  const [filtroEstatus, setFiltroEstatus] = useState<'TODOS' | 'Activo' | 'Suspendido' | 'Baja' | 'Nuevos Ingresos'>('TODOS')
+  const [asignarEmp, setAsignarEmp] = useState<EmpleadoRow | null>(null)
+  const [asigNum, setAsigNum] = useState('')
+  const [asigPlanta, setAsigPlanta] = useState('')
+  const [asigTurno, setAsigTurno] = useState<'MATUTINO' | 'NOCTURNO' | 'MIXTO'>('MATUTINO')
+  const [asigPuesto, setAsigPuesto] = useState('')
+  const [asigErr, setAsigErr] = useState('')
+  const [asigSaving, setAsigSaving] = useState(false)
+
+  const esNuevoIngreso = (e: EmpleadoRow) => {
+    const num = (e.numero_empleado || '').trim().toUpperCase()
+    const sinNumOficial = !num || num.startsWith('RH-')
+    const tieneFolio = Boolean((e.folio_rh || '').trim())
+    const enOtros = !e.planta_base_id || (e.planta_nombre || '').toUpperCase().includes('OTRO')
+    return sinNumOficial || (tieneFolio && enOtros)
+  }
   const [err, setErr] = useState('')
   const [msg, setMsg] = useState('')
 
@@ -105,15 +121,69 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
       .catch(() => setQrDataUrl(''))
   }, [qrEmp])
 
+  const nuevosIngresosCount = useMemo(
+    () => empleados.filter((e) => esNuevoIngreso(e)).length,
+    [empleados]
+  )
+
   const filtrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase()
     return empleados.filter((e) => {
-      if (filtroEstatus !== 'TODOS' && e.estatus !== filtroEstatus) return false
+      if (filtroEstatus === 'Nuevos Ingresos') {
+        if (!esNuevoIngreso(e)) return false
+      } else if (filtroEstatus !== 'TODOS' && e.estatus !== filtroEstatus) {
+        return false
+      }
       if (!q) return true
       const hay = `${e.nombre_completo} ${e.numero_empleado} ${e.folio_rh || ''} ${e.planta_nombre || ''} ${e.estatus}`.toLowerCase()
       return hay.includes(q)
     })
   }, [empleados, busqueda, filtroEstatus])
+
+  const openAsignarModal = (e: EmpleadoRow) => {
+    setAsignarEmp(e)
+    setAsigNum('')
+    setAsigPlanta(e.planta_base_id ? String(e.planta_base_id) : (plantas[0] ? String(plantas[0].id) : ''))
+    setAsigTurno(e.turno || 'MATUTINO')
+    setAsigPuesto(e.puesto_id ? String(e.puesto_id) : (puestos[0] ? String(puestos[0].id) : ''))
+    setAsigErr('')
+  }
+
+  const guardarAsignacionDefinitiva = async (ev: React.FormEvent) => {
+    ev.preventDefault()
+    if (!asignarEmp) return
+    const numClean = asigNum.trim()
+    if (!numClean || numClean.toUpperCase().startsWith('RH-')) {
+      setAsigErr('Ingresa un No. Empleado definitivo válido.')
+      return
+    }
+    setAsigSaving(true)
+    setAsigErr('')
+    setErr('')
+    try {
+      const r = await apiFetch(`/api/v1/empleados/${asignarEmp.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          numero_empleado: numClean,
+          planta_base_id: asigPlanta ? Number(asigPlanta) : null,
+          turno: asigTurno,
+          puesto_id: asigPuesto ? Number(asigPuesto) : null,
+          estatus: 'Activo',
+        }),
+      })
+      const d = await r.json()
+      if (!r.ok || d.status !== 'ok') throw new Error(d.message || 'No se pudo asignar el No. Empleado')
+      setAsignarEmp(null)
+      setMsg(`No. Empleado definitivo ${numClean} asignado a ${asignarEmp.nombre_completo} conservando todo su historial.`)
+      await cargar()
+      onCatalogRefresh()
+    } catch (ex) {
+      setAsigErr(ex instanceof Error ? ex.message : 'Error validando No. Empleado')
+    } finally {
+      setAsigSaving(false)
+    }
+  }
 
   const openNew = () => {
     setEditId(0)
@@ -247,12 +317,20 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
 
   const imprimirCredencial = () => {
     if (!qrEmp || !qrDataUrl) return
-    const w = window.open('', '_blank', 'width=420,height=520')
+    const esProv = esNuevoIngreso(qrEmp)
+    const bandaProvisional = esProv
+      ? `<div style="background:#15803D;color:#ffffff;font-weight:900;font-size:13px;letter-spacing:0.8px;padding:8px 12px;text-transform:uppercase;">NUEVO INGRESO — PROVISIONAL</div>`
+      : ''
+    const detalleNumero = esProv
+      ? `<p style="margin:0;font-size:13px;color:#0A162B;"><strong>Folio RH:</strong> ${qrEmp.folio_rh || qrEmp.numero_empleado} · <strong>Turno:</strong> ${qrEmp.turno}</p><p style="margin:4px 0;font-size:11px;font-weight:700;color:#15803D;">Pendiente de No. Empleado definitivo</p>`
+      : `<p style="margin:0;font-size:13px;color:#0A162B;"><strong>No.:</strong> ${qrEmp.numero_empleado} · <strong>Turno:</strong> ${qrEmp.turno}</p><p style="margin:5px 0;font-size:12px;color:#334155;"><strong>Punto Base:</strong> ${qrEmp.planta_nombre || 'OTROS'}</p>`
+    const w = window.open('', '_blank', 'width=420,height=560')
     if (!w) return
     w.document.write(`
       <html><head><title>Credencial ${qrEmp.numero_empleado}</title></head>
       <body style="font-family:Arial,sans-serif;text-align:center;padding:20px;background:#f8fafc;color:#0A162B;">
         <div style="max-width:340px;margin:0 auto;border:2px solid #0A162B;border-radius:14px;overflow:hidden;background:#ffffff;box-shadow:0 4px 16px rgba(10,22,43,0.12);">
+          ${bandaProvisional}
           <div style="background:#0A162B;border-bottom:3px solid #D4AF37;padding:14px 16px;display:flex;align-items:center;justify-content:center;gap:12px;text-align:left;">
             <img src="${window.location.origin}/ceps-logo.png" style="width:46px;height:46px;object-fit:contain;" />
             <div>
@@ -264,8 +342,7 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
           <div style="padding:18px 16px;">
             <img src="${qrDataUrl}" style="width:205px;height:205px;border:1px solid #cbd5e1;border-radius:10px;" />
             <h3 style="margin:14px 0 4px;color:#0A162B;font-size:16px;">${qrEmp.nombre_completo}</h3>
-            <p style="margin:0;font-size:13px;color:#0A162B;"><strong>No.:</strong> ${qrEmp.numero_empleado} · <strong>Turno:</strong> ${qrEmp.turno}</p>
-            <p style="margin:5px 0;font-size:12px;color:#334155;"><strong>Punto Base:</strong> ${qrEmp.planta_nombre || 'OTROS'}</p>
+            ${detalleNumero}
             <p style="margin:10px 0 0;font-family:monospace;font-size:10px;color:#64748b;">${qrEmp.qr_token}</p>
           </div>
           <div style="background:#0A162B;color:#cbd5e1;font-size:9px;padding:6px 10px;">
@@ -334,18 +411,27 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
             />
           </div>
           <div className="flex gap-1.5 flex-wrap">
-            {(['TODOS', 'Activo', 'Suspendido', 'Baja'] as const).map((st) => (
+            {(['TODOS', 'Activo', 'Suspendido', 'Baja', 'Nuevos Ingresos'] as const).map((st) => (
               <button
                 key={st}
                 type="button"
                 onClick={() => setFiltroEstatus(st)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition inline-flex items-center gap-1.5 ${
                   filtroEstatus === st
-                    ? 'bg-sky-500/20 border-sky-400 text-sky-300'
+                    ? st === 'Nuevos Ingresos'
+                      ? 'bg-[#15803D] border-[#16A34A] text-white'
+                      : 'bg-sky-500/20 border-sky-400 text-sky-300'
+                    : st === 'Nuevos Ingresos'
+                    ? 'bg-[#15803D]/20 border-[#16A34A]/50 text-emerald-300 hover:bg-[#15803D]/35'
                     : 'bg-slate-950/50 border-white/10 text-slate-400 hover:text-white'
                 }`}
               >
-                {st}
+                <span>{st}</span>
+                {st === 'Nuevos Ingresos' && (
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-black/30 text-white">
+                    {nuevosIngresosCount}
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -436,15 +522,22 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
                       {e.turno} · {e.puesto_nombre || 'Oficial'} {e.codigo_sufijo ? `(${e.codigo_sufijo})` : ''}
                     </td>
                     <td className="py-2.5 px-3">
-                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                        e.estatus === 'Activo'
-                          ? 'bg-emerald-500/15 text-emerald-300'
-                          : e.estatus === 'Suspendido'
-                          ? 'bg-amber-500/15 text-amber-300'
-                          : 'bg-rose-500/15 text-rose-300'
-                      }`}>
-                        {e.estatus}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                          e.estatus === 'Activo'
+                            ? 'bg-emerald-500/15 text-emerald-300'
+                            : e.estatus === 'Suspendido'
+                            ? 'bg-amber-500/15 text-amber-300'
+                            : 'bg-rose-500/15 text-rose-300'
+                        }`}>
+                          {e.estatus}
+                        </span>
+                        {esNuevoIngreso(e) && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#15803D] text-white">
+                            Nuevo Ingreso
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="py-2.5 px-3">
                       <div className="flex gap-2">
@@ -455,6 +548,15 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-white/15 text-slate-200 hover:bg-white/10 text-[11px] font-bold"
                           >
                             <Edit2 className="w-3 h-3" /> Editar
+                          </button>
+                        )}
+                        {!readOnly && esNuevoIngreso(e) && (
+                          <button
+                            type="button"
+                            onClick={() => openAsignarModal(e)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#15803D] hover:bg-[#16A34A] text-white text-[11px] font-bold cursor-pointer"
+                          >
+                            <UserCheck className="w-3 h-3" /> Asignar No. Empleado
                           </button>
                         )}
                         <button
@@ -541,26 +643,129 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
       {/* QR Credential Modal */}
       {qrEmp && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#0B1120] p-6 text-center space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-sky-400 uppercase tracking-wider">Credencial QR</span>
-              <button type="button" onClick={() => setQrEmp(null)} className="text-slate-400 hover:text-white"><X className="w-5 h-5" /></button>
+          <div className="w-full max-w-sm rounded-2xl border border-white/15 bg-[#0A162B] overflow-hidden text-center shadow-2xl">
+            {esNuevoIngreso(qrEmp) && (
+              <div className="bg-[#15803D] text-white font-black text-xs tracking-wider py-2.5 px-4 uppercase">
+                NUEVO INGRESO — PROVISIONAL
+              </div>
+            )}
+            <div className="p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <img src="/ceps-logo.png" alt="CEPS" className="w-7 h-7 object-contain" />
+                  <span className="text-xs font-bold text-[#D4AF37] uppercase tracking-wider">Credencial QR</span>
+                </div>
+                <button type="button" onClick={() => setQrEmp(null)} className="text-slate-400 hover:text-white"><X className="w-5 h-5" /></button>
+              </div>
+              {qrDataUrl && <img src={qrDataUrl} alt={qrEmp.qr_token} className="w-52 h-52 mx-auto rounded-xl border border-white/15 bg-white p-2" />}
+              <div>
+                <div className="text-base font-extrabold text-white">{qrEmp.nombre_completo}</div>
+                {esNuevoIngreso(qrEmp) ? (
+                  <>
+                    <div className="text-xs text-slate-200 mt-1">
+                      Folio RH: <span className="font-mono font-bold text-emerald-300">{qrEmp.folio_rh || qrEmp.numero_empleado}</span> · {qrEmp.turno}
+                    </div>
+                    <div className="text-[11px] font-bold text-emerald-300 mt-1">
+                      Pendiente de No. Empleado definitivo
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="text-xs text-slate-300 mt-0.5">No.: {qrEmp.numero_empleado} · {qrEmp.turno}</div>
+                    <div className="text-xs text-slate-400">{qrEmp.planta_nombre || 'OTROS'}</div>
+                  </>
+                )}
+                <div className="text-[11px] font-mono text-sky-400 mt-1">{qrEmp.qr_token}</div>
+              </div>
+              <button
+                type="button"
+                onClick={imprimirCredencial}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-sky-500 hover:bg-sky-400 px-4 py-2.5 text-xs font-bold text-white cursor-pointer"
+              >
+                <Printer className="w-4 h-4" /> Imprimir Credencial QR
+              </button>
             </div>
-            {qrDataUrl && <img src={qrDataUrl} alt={qrEmp.qr_token} className="w-52 h-52 mx-auto rounded-xl border border-white/15 bg-white p-2" />}
-            <div>
-              <div className="text-base font-extrabold text-white">{qrEmp.nombre_completo}</div>
-              <div className="text-xs text-slate-300 mt-0.5">No.: {qrEmp.numero_empleado} · {qrEmp.turno}</div>
-              <div className="text-xs text-slate-400">{qrEmp.planta_nombre || 'OTROS'}</div>
-              <div className="text-[11px] font-mono text-sky-400 mt-1">{qrEmp.qr_token}</div>
-            </div>
-            <button
-              type="button"
-              onClick={imprimirCredencial}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-sky-500 hover:bg-sky-400 px-4 py-2.5 text-xs font-bold text-white"
-            >
-              <Printer className="w-4 h-4" /> Imprimir Credencial QR
-            </button>
           </div>
+        </div>
+      )}
+
+      {/* Assign Definitive Employee Number Modal */}
+      {asignarEmp && (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+          <form onSubmit={(ev) => void guardarAsignacionDefinitiva(ev)} className="w-full max-w-md rounded-2xl border border-white/15 bg-[#0B1120] p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-[11px] font-mono uppercase text-emerald-400">Conversión sin pérdida de historial</div>
+                <h3 className="text-base font-extrabold text-white">Asignar No. Empleado Definitivo</h3>
+              </div>
+              <button type="button" onClick={() => setAsignarEmp(null)} className="text-slate-400 hover:text-white"><X className="w-5 h-5" /></button>
+            </div>
+            <div className="rounded-xl bg-slate-900/80 border border-white/10 p-3 text-xs">
+              <div className="font-bold text-white">{asignarEmp.nombre_completo}</div>
+              <div className="text-slate-400">Folio RH actual: {asignarEmp.folio_rh || asignarEmp.numero_empleado}</div>
+            </div>
+            {asigErr && (
+              <div className="rounded-xl border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-xs font-bold text-rose-200">{asigErr}</div>
+            )}
+            <div className="space-y-3">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-300 mb-1">No. Empleado Definitivo *</label>
+                <input
+                  type="text"
+                  required
+                  value={asigNum}
+                  onChange={(e) => setAsigNum(e.target.value)}
+                  placeholder="Ej. 10452"
+                  className="w-full rounded-xl border border-white/15 bg-slate-950 px-3 py-2 text-xs text-white font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-300 mb-1">Punto Base Definitivo *</label>
+                <select
+                  required
+                  value={asigPlanta}
+                  onChange={(e) => setAsigPlanta(e.target.value)}
+                  className="w-full rounded-xl border border-white/15 bg-slate-950 px-3 py-2 text-xs text-white"
+                >
+                  {plantas.map((p) => (
+                    <option key={p.id} value={p.id}>{p.nombre}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-300 mb-1">Turno</label>
+                  <select
+                    value={asigTurno}
+                    onChange={(e) => setAsigTurno(e.target.value as 'MATUTINO' | 'NOCTURNO' | 'MIXTO')}
+                    className="w-full rounded-xl border border-white/15 bg-slate-950 px-3 py-2 text-xs text-white"
+                  >
+                    <option value="MATUTINO">MATUTINO</option>
+                    <option value="NOCTURNO">NOCTURNO</option>
+                    <option value="MIXTO">MIXTO</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-300 mb-1">Puesto</label>
+                  <select
+                    value={asigPuesto}
+                    onChange={(e) => setAsigPuesto(e.target.value)}
+                    className="w-full rounded-xl border border-white/15 bg-slate-950 px-3 py-2 text-xs text-white"
+                  >
+                    {puestos.map((ps) => (
+                      <option key={ps.id} value={ps.id}>{ps.nombre}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setAsignarEmp(null)} className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">Cancelar</button>
+              <button type="submit" disabled={asigSaving} className="px-4 py-2 rounded-xl bg-[#15803D] hover:bg-[#16A34A] text-white text-xs font-bold cursor-pointer">
+                {asigSaving ? 'Guardando...' : 'Guardar Definitivo'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

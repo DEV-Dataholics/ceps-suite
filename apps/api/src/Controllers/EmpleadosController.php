@@ -150,6 +150,15 @@ class EmpleadosController
         }
         $activo = $estatus === 'Activo' ? 1 : 0;
 
+        if ($numEmp !== '') {
+            $dup = $pdo->prepare("SELECT id FROM ceps_empleados WHERE numero_empleado = ? AND id != ?");
+            $dup->execute([$numEmp, $id]);
+            if ($dup->fetchColumn()) {
+                http_response_code(409);
+                return ['status' => 'error', 'message' => "Ya existe otro trabajador con el No. Empleado '{$numEmp}'."];
+            }
+        }
+
         $pdo->prepare("
             UPDATE ceps_empleados
             SET numero_empleado = ?, folio_rh = ?, nombre_completo = ?, puesto_id = ?, planta_base_id = ?, turno = ?, estatus = ?, activo = ?
