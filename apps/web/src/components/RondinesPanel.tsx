@@ -33,6 +33,7 @@ export function RondinesPanel({ readOnly = false }: { readOnly?: boolean }) {
   const [codigoScan, setCodigoScan] = useState('')
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
+  const [guardando, setGuardando] = useState(false)
 
   const cargar = useCallback(async () => {
     try {
@@ -60,8 +61,11 @@ export function RondinesPanel({ readOnly = false }: { readOnly?: boolean }) {
   }, [cargar])
 
   const iniciar = async () => {
+    if (guardando) return
+    setGuardando(true)
     setErr('')
     setMsg('')
+    try {
     const r = await apiFetch('/api/v1/rondines/recorridos/iniciar', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -73,6 +77,7 @@ export function RondinesPanel({ readOnly = false }: { readOnly?: boolean }) {
       setMsg(`Rondín #${d.id} iniciado (${d.puntos_totales} checkpoints).`)
       await cargar()
     } else setErr(d.message)
+    } finally { setGuardando(false) }
   }
 
   const escanear = async () => {
@@ -177,10 +182,11 @@ export function RondinesPanel({ readOnly = false }: { readOnly?: boolean }) {
           {!readOnly && (
           <div className="flex items-end">
             <button
+              disabled={guardando}
               onClick={() => void iniciar()}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-sm font-extrabold shadow-lg shadow-sky-500/25 transition"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-white text-sm font-extrabold shadow-lg shadow-sky-500/25 transition"
             >
-              <Play className="w-4 h-4" /> Iniciar Recorrido
+              <Play className="w-4 h-4" /> {guardando ? 'Guardando...' : 'Iniciar Recorrido'}
             </button>
           </div>
           )}

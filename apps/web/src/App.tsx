@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { ShieldCheck, Clock, Route, Users, LogOut, IdCard, Smartphone, CalendarRange, Home, MoreHorizontal, X, WifiOff, RefreshCw } from 'lucide-react'
+import { ShieldCheck, Clock, Route, Users, LogOut, IdCard, Smartphone, CalendarRange, Home, MoreHorizontal, X, WifiOff, RefreshCw, Download } from 'lucide-react'
 import { cacheCatalogos, cacheUser, getCachedCatalogos, getCachedUser, getOfflineQueue, syncOfflineQueue } from './lib/offlineQueue'
 import { apiFetch, getAuthToken, setAuthToken, setOnUnauthorized, type AuthUser, type PerfilOperativo } from './lib/api'
 import { LoginView } from './components/LoginView'
@@ -80,6 +80,43 @@ export default function App() {
   const [isOnline, setIsOnline] = useState<boolean>(typeof navigator !== 'undefined' ? navigator.onLine : true)
   const [pendingOffline, setPendingOffline] = useState<number>(() => getOfflineQueue().length)
   const [syncingOffline, setSyncingOffline] = useState(false)
+  const [installPrompt, setInstallPrompt] = useState<any>(null)
+  const [showIosTip, setShowIosTip] = useState(false)
+  const [isStandalone, setIsStandalone] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false
+    return window.matchMedia?.('(display-mode: standalone)').matches || (window.navigator as any).standalone === true
+  })
+  const isIos = typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent)
+
+  useEffect(() => {
+    const onBip = (e: Event) => {
+      e.preventDefault()
+      setInstallPrompt(e)
+    }
+    const onInstalled = () => {
+      setIsStandalone(true)
+      setInstallPrompt(null)
+    }
+    window.addEventListener('beforeinstallprompt', onBip)
+    window.addEventListener('appinstalled', onInstalled)
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBip)
+      window.removeEventListener('appinstalled', onInstalled)
+    }
+  }, [])
+
+  const handleInstallApp = async () => {
+    if (installPrompt) {
+      await installPrompt.prompt()
+      const choice = await installPrompt.userChoice?.catch(() => null)
+      if (choice?.outcome === 'accepted') {
+        setIsStandalone(true)
+      }
+      setInstallPrompt(null)
+    } else if (isIos) {
+      setShowIosTip((v) => !v)
+    }
+  }
 
   const ejecutarSincronizacion = useCallback(async () => {
     if (!navigator.onLine) return
@@ -331,6 +368,16 @@ export default function App() {
                 )}
               </div>
             )}
+            {!isStandalone && (installPrompt || isIos) && (
+              <button
+                type="button"
+                onClick={() => void handleInstallApp()}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-sky-400/50 bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 text-[11px] font-extrabold cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Instalar App</span>
+              </button>
+            )}
             {(!isOnline || pendingOffline > 0) && (
               <div className="flex items-center gap-1.5">
                 {!isOnline ? (
@@ -367,6 +414,14 @@ export default function App() {
             </button>
           </div>
         </div>
+        {showIosTip && !isStandalone && (
+          <div className="max-w-6xl mx-auto px-4 pb-2.5">
+            <div className="rounded-xl border border-sky-500/40 bg-sky-950/80 px-3 py-2 text-xs text-sky-100 flex items-center justify-between gap-2">
+              <span>Para instalar <strong>CEPS Checador</strong> en iPhone/iPad: toca el ícono <strong>Compartir</strong> en Safari y elige <strong>Agregar a pantalla de inicio</strong>.</span>
+              <button type="button" onClick={() => setShowIosTip(false)} className="text-sky-300 font-bold">Cerrar</button>
+            </div>
+          </div>
+        )}
       </header>
 
       {/* Main Content */}

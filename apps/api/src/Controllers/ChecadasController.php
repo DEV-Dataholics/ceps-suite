@@ -49,7 +49,7 @@ class ChecadasController
                     pb.codigo_planta AS planta_base_codigo, pb.nombre AS planta_base_nombre,
                     pc.codigo_planta AS planta_cubierta_codigo, pc.nombre AS planta_cubierta_nombre,
                     pc.codigo_matutino, pc.codigo_nocturno,
-                    pc.cruza_medianoche, z.nombre AS zona_nombre
+                    pc.cruza_medianoche, pc.latitud AS planta_lat, pc.longitud AS planta_lng, pc.radio_metros AS planta_radio, z.nombre AS zona_nombre
                 FROM ceps_checadas c
                 LEFT JOIN ceps_empleados e ON e.id = c.empleado_id
                 LEFT JOIN ceps_puestos pu ON pu.id = e.puesto_id
@@ -64,7 +64,25 @@ class ChecadasController
         $sql .= ' ORDER BY c.hora_registro DESC LIMIT 250';
         $stmt = $pdo->prepare($sql);
         $stmt->execute($params);
-        return ['status' => 'ok', 'data' => $stmt->fetchAll()];
+        $rows = $stmt->fetchAll();
+        foreach ($rows as &$r) {
+            $r['dentro_perimetro'] = null;
+            $r['distancia_metros'] = null;
+            if ($r['latitud'] !== null && $r['longitud'] !== null && $r['planta_lat'] !== null && $r['planta_lng'] !== null) {
+                $lat1 = deg2rad((float) $r['latitud']);
+                $lon1 = deg2rad((float) $r['longitud']);
+                $lat2 = deg2rad((float) $r['planta_lat']);
+                $lon2 = deg2rad((float) $r['planta_lng']);
+                $dlat = $lat2 - $lat1;
+                $dlon = $lon2 - $lon1;
+                $a = sin($dlat / 2) ** 2 + cos($lat1) * cos($lat2) * (sin($dlon / 2) ** 2);
+                $dist = (int) round(6371000 * 2 * asin(min(1.0, sqrt($a))));
+                $radio = max(50, (int) ($r['planta_radio'] ?? 250));
+                $r['distancia_metros'] = $dist;
+                $r['dentro_perimetro'] = $dist <= $radio;
+            }
+        }
+        return ['status' => 'ok', 'data' => $rows];
     }
 
     public static function togglePlantaSelfie(array $actor, int $plantaId): array

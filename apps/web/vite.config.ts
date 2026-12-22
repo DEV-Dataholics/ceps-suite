@@ -8,15 +8,16 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'CEPS Suite — Control Operativo',
-        short_name: 'CEPS Suite',
-        description: 'Control de Asistencia LFT/STPS y Rondines CEPS',
-        theme_color: '#0f172a',
-        background_color: '#0f172a',
+        name: 'CEPS Checador — Control Operativo',
+        short_name: 'CEPS Checador',
+        lang: 'es',
+        description: 'Control de Asistencia LFT/STPS y Rondines CEPS Paso del Norte',
+        theme_color: '#0A162B',
+        background_color: '#0A162B',
         display: 'standalone',
         icons: [
-          { src: '/icon-192.svg', sizes: '192x192', type: 'image/svg+xml' },
-          { src: '/icon-512.svg', sizes: '512x512', type: 'image/svg+xml' }
+          { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+          { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
         ]
       }
     })

@@ -57,6 +57,8 @@ interface ChecadaRow {
   registrado_por_nombre?: string | null
   offline_captured_at?: string | null
   sincronizado_offline?: number
+  dentro_perimetro?: boolean | null
+  distancia_metros?: number | null
 }
 
 const EVENTOS: Array<{ id: 'ENTRADA' | 'COMIDA' | 'SALIDA_PERMISO' | 'ENTRADA_PERMISO' | 'SALIDA'; label: string }> = [
@@ -242,6 +244,27 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
         setErr('Cámara no disponible para QR; puedes seleccionar guardia o capturar token manual.')
       }
     }, 100)
+  }
+
+  const handleQrImageFile = async (file: File | undefined) => {
+    if (!file) return
+    setErr('')
+    try {
+      const qr = new Html5Qrcode('ceps-qr-file-tmp')
+      const decoded = await qr.scanFile(file, false)
+      setQrToken(decoded)
+      const match = empleados.find((e) => e.qr_token === decoded || e.numero_empleado === decoded)
+      if (match) {
+        setEmpleadoId(String(match.id))
+        setEsOtros(false)
+        setManualOtros(false)
+        setMsg(`Gafete QR leído desde imagen: ${match.nombre_completo}`)
+      } else {
+        setMsg(`Código QR leído: ${decoded}`)
+      }
+    } catch {
+      setErr('No se detectó un código QR válido en la imagen seleccionada.')
+    }
   }
 
   const handleSelfie = (file: File | undefined) => {
@@ -816,6 +839,11 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
           >
             <QrCode className="w-4 h-4 text-sky-400" /> {scanning ? 'Detener Cámara' : 'Escanear QR'}
           </button>
+          <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-xs font-bold text-sky-300 transition cursor-pointer">
+            <Camera className="w-4 h-4" /> Subir foto de gafete QR
+            <input type="file" accept="image/*" className="hidden" onChange={(e) => void handleQrImageFile(e.target.files?.[0])} />
+          </label>
+          <div id="ceps-qr-file-tmp" className="hidden" />
 
           <button
             type="button"
@@ -891,6 +919,16 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
                 {Number(r.sincronizado_offline || 0) === 1 && (
                   <span className="px-2 py-0.5 rounded-md bg-purple-500/20 border border-purple-400/40 text-purple-200 text-[10px] font-bold">
                     Offline · Captura {String(r.offline_captured_at || '').slice(11, 16)} / Servidor {r.hora_registro.slice(11, 16)}
+                  </span>
+                )}
+                {r.dentro_perimetro === true && (
+                  <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-bold">
+                    Dentro de perímetro ({r.distancia_metros ?? 0}m)
+                  </span>
+                )}
+                {r.dentro_perimetro === false && (
+                  <span className="px-2 py-0.5 rounded-md bg-rose-500/15 border border-rose-400/30 text-rose-300 text-[10px] font-bold">
+                    Fuera de perímetro ({r.distancia_metros ?? 0}m)
                   </span>
                 )}
                 {Number(r.es_contingencia) === 1 && (
