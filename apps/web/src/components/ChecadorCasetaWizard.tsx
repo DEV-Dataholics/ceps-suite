@@ -1,3 +1,4 @@
+import { enqueueOffline } from '../lib/offlineQueue'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { QrCode, Search, Users, Clock, CheckCircle2, ArrowLeft, Camera, AlertTriangle, RefreshCw } from 'lucide-react'
 import { Html5Qrcode } from 'html5-qrcode'
@@ -293,23 +294,58 @@ export function ChecadorCasetaWizard({ plantas, empleados, registros, onRegister
     setErr('')
     try {
       const gps = await capturarGpsRapido()
-      const res = await apiFetch('/api/v1/checadas', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          planta_cubierta_id: plantaActiva.id,
-          empleado_id: selectedEmp.id,
-          es_cubre_descanso: esApoyo,
-          qr_token: qrToken || undefined,
-          tipo_evento: evento,
-          turno,
-          incidencia_codigo: 'A',
-          latitud: gps?.lat ?? null,
-          longitud: gps?.lng ?? null,
-          selfie_base64: (fotoOverride ?? evidenciaB64) || null,
-          metodo_escaneo: qrToken ? 'QR' : 'MANUAL',
-        }),
-      })
+      const payload = {
+        planta_cubierta_id: plantaActiva.id,
+        empleado_id: selectedEmp.id,
+        es_cubre_descanso: esApoyo,
+        qr_token: qrToken || undefined,
+        tipo_evento: evento,
+        turno,
+        incidencia_codigo: 'A',
+        latitud: gps?.lat ?? null,
+        longitud: gps?.lng ?? null,
+        selfie_base64: (fotoOverride ?? evidenciaB64) || null,
+        metodo_escaneo: qrToken ? 'QR' : 'MANUAL',
+      }
+      if (!navigator.onLine) {
+        const queued = enqueueOffline('CHECADA', payload)
+        setReceipt({
+          eventoLabel: `${evento} (Guardado local sin conexión)`,
+          tipoEvento: evento,
+          guardia: selectedEmp.nombre_completo,
+          numEmpleado: selectedEmp.numero_empleado,
+          planta: `${plantaActiva.nombre} · Pendiente de sincronizar`,
+          codigoDesglose: plantaActiva.codigo_planta,
+          horaJuarez: queued.captured_at.slice(11, 16),
+        })
+        setStep('RECEIPT')
+        setNecesitaFotoStep(null)
+        setEvidenciaB64('')
+        return
+      }
+      let res: Response
+      try {
+        res = await apiFetch('/api/v1/checadas', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        })
+      } catch {
+        const queued = enqueueOffline('CHECADA', payload)
+        setReceipt({
+          eventoLabel: `${evento} (Guardado local sin conexión)`,
+          tipoEvento: evento,
+          guardia: selectedEmp.nombre_completo,
+          numEmpleado: selectedEmp.numero_empleado,
+          planta: `${plantaActiva.nombre} · Pendiente de sincronizar`,
+          codigoDesglose: plantaActiva.codigo_planta,
+          horaJuarez: queued.captured_at.slice(11, 16),
+        })
+        setStep('RECEIPT')
+        setNecesitaFotoStep(null)
+        setEvidenciaB64('')
+        return
+      }
       const d = await res.json()
       if (res.status === 428 && d.requires_manifest && d.empleado_id) {
         setPendingEvento(evento)

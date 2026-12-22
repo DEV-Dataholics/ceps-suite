@@ -21,6 +21,15 @@ class ChecadasController
         if (!in_array('ajuste_puesto', $cols, true)) {
             $pdo->exec("ALTER TABLE ceps_checadas ADD COLUMN ajuste_puesto ENUM('','VPA','VDA') NOT NULL DEFAULT '' AFTER puesto_cubierto_sufijo");
         }
+        if (!in_array('client_uuid', $cols, true)) {
+            $pdo->exec("ALTER TABLE ceps_checadas ADD COLUMN client_uuid VARCHAR(64) NULL AFTER registrado_por_nombre, ADD UNIQUE KEY uq_checadas_client_uuid (client_uuid)");
+        }
+        if (!in_array('offline_captured_at', $cols, true)) {
+            $pdo->exec("ALTER TABLE ceps_checadas ADD COLUMN offline_captured_at DATETIME NULL AFTER client_uuid");
+        }
+        if (!in_array('sincronizado_offline', $cols, true)) {
+            $pdo->exec("ALTER TABLE ceps_checadas ADD COLUMN sincronizado_offline TINYINT(1) NOT NULL DEFAULT 0 AFTER offline_captured_at");
+        }
         $pCols = $pdo->query("SHOW COLUMNS FROM ceps_plantas")->fetchAll(\PDO::FETCH_COLUMN);
         if (!in_array('requiere_selfie', $pCols, true)) {
             $pdo->exec("ALTER TABLE ceps_plantas ADD COLUMN requiere_selfie TINYINT(1) NOT NULL DEFAULT 0 AFTER activa");
@@ -78,6 +87,22 @@ class ChecadasController
         $pdo = Database::conn();
         $raw = json_decode(file_get_contents('php://input') ?: '[]', true);
         $data = is_array($raw) && ! empty($raw) ? $raw : $_POST;
+
+        $clientUuid = trim((string) ($data['client_uuid'] ?? ''));
+        if ($clientUuid !== '') {
+            $dupStmt = $pdo->prepare('SELECT id FROM ceps_checadas WHERE client_uuid = ? LIMIT 1');
+            $dupStmt->execute([$clientUuid]);
+            $dupId = $dupStmt->fetchColumn();
+            if ($dupId) {
+                return ['status' => 'ok', 'id' => (int) $dupId, 'duplicate_skipped' => true];
+            }
+        }
+        $offlineCapturedAtRaw = trim((string) ($data['offline_captured_at'] ?? ''));
+        $offlineCapturedAt = null;
+        if ($offlineCapturedAtRaw !== '' && preg_match('/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}/', $offlineCapturedAtRaw)) {
+            $offlineCapturedAt = str_replace('T', ' ', substr($offlineCapturedAtRaw, 0, 19));
+        }
+        $sincronizadoOffline = $offlineCapturedAt !== null ? 1 : (int) (!empty($data['sincronizado_offline']) ? 1 : 0);
 
         $plantaCubId = (int) ($data['planta_cubierta_id'] ?? 0);
         if ($plantaCubId <= 0) {
@@ -142,9 +167,11 @@ class ChecadasController
 
         $ahora = date('Y-m-d H:i:s');
         $horaInt = (int) date('H');
-        $fechaOp = ($turno === 'NOCTURNO' && $horaInt < 12)
-            ? date('Y-m-d', strtotime('-1 day'))
-            : date('Y-m-d');
+        $refTs = $offlineCapturedAt ? strtotime($offlineCapturedAt) : time();
+        $refHour = (int) date('H', $refTs);
+        $fechaOp = ($turno === 'NOCTURNO' && $refHour < 12)
+            ? date('Y-m-d', strtotime('-1 day', $refTs))
+            : date('Y-m-d', $refTs);
 
         $festivoStmt = $pdo->prepare('SELECT COUNT(*) FROM ceps_dias_festivos WHERE fecha = ? AND es_lft = 1');
         $festivoStmt->execute([$fechaOp]);
@@ -231,7 +258,7 @@ class ChecadasController
             }
         }
 
-        $ins = $pdo->prepare('INSERT INTO ceps_checadas (empleado_id, es_cubre_descanso, nombre_externo, planta_base_id, planta_cubierta_id, tipo_evento, turno, fecha_operativa, hora_registro, metodo_escaneo, latitud, longitud, selfie_path, codigo_desglose, puesto_cubierto_sufijo, ajuste_puesto, incidencia_codigo, es_festivo_lft, permiso_minutos, horas_laboradas_min, notas, es_contingencia, contingencia_motivo, registrado_por_usuario_id, registrado_por_nombre) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+        $ins = $pdo->prepare('INSERT INTO ceps_checadas (empleado_id, es_cubre_descanso, nombre_externo, planta_base_id, planta_cubierta_id, tipo_evento, turno, fecha_operativa, hora_registro, metodo_escaneo, latitud, longitud, selfie_path, codigo_desglose, puesto_cubierto_sufijo, ajuste_puesto, incidencia_codigo, es_festivo_lft, permiso_minutos, horas_laboradas_min, notas, es_contingencia, contingencia_motivo, registrado_por_usuario_id, registrado_por_nombre, client_uuid, offline_captured_at, sincronizado_offline) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
         $ins->execute([
             $empId,
             $esOtros,
@@ -256,8 +283,10 @@ class ChecadasController
             trim((string) ($data['notas'] ?? '')) ?: null,
             $esContingencia,
             $contingenciaMotivo,
-            $actor['id'] ?? null,
             $actor['nombre_completo'] ?? null,
+            $clientUuid !== '' ? $clientUuid : null,
+            $offlineCapturedAt,
+            $sincronizadoOffline,
         ]);
 
         return [

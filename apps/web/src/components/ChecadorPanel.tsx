@@ -1,3 +1,4 @@
+import { enqueueOffline } from '../lib/offlineQueue'
 import { sugerirAjustePuesto } from '../lib/api'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Camera, MapPin, QrCode, FileSpreadsheet, FileText, CheckCircle2, Search, UserPlus, Sun, Moon, ShieldAlert, AlertTriangle } from 'lucide-react'
@@ -54,6 +55,8 @@ interface ChecadaRow {
   es_contingencia?: number
   contingencia_motivo?: string | null
   registrado_por_nombre?: string | null
+  offline_captured_at?: string | null
+  sincronizado_offline?: number
 }
 
 const EVENTOS: Array<{ id: 'ENTRADA' | 'COMIDA' | 'SALIDA_PERMISO' | 'ENTRADA_PERMISO' | 'SALIDA'; label: string }> = [
@@ -280,28 +283,41 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
     }
     setGuardando(true)
     try {
-      const res = await apiFetch('/api/v1/checadas', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          planta_cubierta_id: Number(plantaId),
-          empleado_id: (!esOtros || !manualOtros) && empleadoId ? Number(empleadoId) : null,
-          es_cubre_descanso: esOtros,
-          nombre_externo: esOtros && manualOtros ? nombreExterno : null,
-          qr_token: qrToken,
-          tipo_evento: tipoEvento,
-          turno,
-          incidencia_codigo: incidencia,
-          puesto_cubierto_sufijo: puestoCubiertoSufijo,
-          ajuste_puesto: ajustePuesto,
-          es_contingencia: esContingencia,
-          contingencia_motivo: esContingencia ? contingenciaMotivo.trim() : null,
-          latitud: coords?.lat ?? null,
-          longitud: coords?.lng ?? null,
-          selfie_base64: selfieB64 || null,
-          metodo_escaneo: qrToken ? 'QR' : 'MANUAL',
-        }),
-      })
+      const payload = {
+        planta_cubierta_id: Number(plantaId),
+        empleado_id: (!esOtros || !manualOtros) && empleadoId ? Number(empleadoId) : null,
+        es_cubre_descanso: esOtros,
+        nombre_externo: esOtros && manualOtros ? nombreExterno : null,
+        qr_token: qrToken,
+        tipo_evento: tipoEvento,
+        turno,
+        incidencia_codigo: incidencia,
+        puesto_cubierto_sufijo: puestoCubiertoSufijo,
+        ajuste_puesto: ajustePuesto,
+        es_contingencia: esContingencia,
+        contingencia_motivo: esContingencia ? contingenciaMotivo.trim() : null,
+        latitud: coords?.lat ?? null,
+        longitud: coords?.lng ?? null,
+        selfie_base64: selfieB64 || null,
+        metodo_escaneo: qrToken ? 'QR' : 'MANUAL',
+      }
+      if (!navigator.onLine) {
+        const queued = enqueueOffline('CHECADA', payload)
+        setMsg(`Sin conexión: checada resguardada localmente (${queued.captured_at.slice(11, 16)}) para sincronizar al recuperar señal.`)
+        return
+      }
+      let res: Response
+      try {
+        res = await apiFetch('/api/v1/checadas', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        })
+      } catch {
+        const queued = enqueueOffline('CHECADA', payload)
+        setMsg(`Sin conexión: checada resguardada localmente (${queued.captured_at.slice(11, 16)}) para sincronizar al recuperar señal.`)
+        return
+      }
       const d = await res.json()
       if (res.status === 428 && d.requires_manifest && d.empleado_id) {
         const empObj = empleados.find((e) => e.id === Number(d.empleado_id))
@@ -872,6 +888,11 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
                 <span className="px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-300 text-[10px] font-bold">{r.tipo_evento}</span>
                 <span className="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 text-[10px] font-bold">{r.turno}</span>
                 <span className="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 text-[10px] font-bold">{r.incidencia_codigo}</span>
+                {Number(r.sincronizado_offline || 0) === 1 && (
+                  <span className="px-2 py-0.5 rounded-md bg-purple-500/20 border border-purple-400/40 text-purple-200 text-[10px] font-bold">
+                    Offline · Captura {String(r.offline_captured_at || '').slice(11, 16)} / Servidor {r.hora_registro.slice(11, 16)}
+                  </span>
+                )}
                 {Number(r.es_contingencia) === 1 && (
                   <span className="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 text-[10px] font-bold">
                     Contingencia · {r.registrado_por_nombre || 'Supervisor'}

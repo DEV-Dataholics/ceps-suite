@@ -1,3 +1,4 @@
+import { cacheCircuitos, enqueueOffline, getCachedCircuitos } from '../lib/offlineQueue'
 import { useCallback, useEffect, useState } from 'react'
 import { Play, QrCode, CheckCircle2, AlertTriangle, FileText } from 'lucide-react'
 import { apiFetch } from '../lib/api'
@@ -34,15 +35,24 @@ export function RondinesPanel({ readOnly = false }: { readOnly?: boolean }) {
   const [err, setErr] = useState('')
 
   const cargar = useCallback(async () => {
-    const [rc, rr] = await Promise.all([
-      apiFetch('/api/v1/rondines/circuitos').then((r) => r.json()),
-      apiFetch('/api/v1/rondines/recorridos').then((r) => r.json()),
-    ])
-    if (rc.status === 'ok') {
-      setCircuitos(rc.data || [])
-      if (!circuitoId && rc.data?.length) setCircuitoId(String(rc.data[0].id))
+    try {
+      const [rc, rr] = await Promise.all([
+        apiFetch('/api/v1/rondines/circuitos').then((r) => r.json()),
+        apiFetch('/api/v1/rondines/recorridos').then((r) => r.json()),
+      ])
+      if (rc.status === 'ok') {
+        setCircuitos(rc.data || [])
+        cacheCircuitos(rc.data || [])
+        if (!circuitoId && rc.data?.length) setCircuitoId(String(rc.data[0].id))
+      }
+      if (rr.status === 'ok') setRecorridos(rr.data || [])
+    } catch {
+      const cached = getCachedCircuitos()
+      if (cached) {
+        setCircuitos(cached)
+        if (!circuitoId && cached.length) setCircuitoId(String(cached[0].id))
+      }
     }
-    if (rr.status === 'ok') setRecorridos(rr.data || [])
   }, [circuitoId])
 
   useEffect(() => {
@@ -68,11 +78,26 @@ export function RondinesPanel({ readOnly = false }: { readOnly?: boolean }) {
   const escanear = async () => {
     if (!recorridoActivo || !codigoScan.trim()) return
     setErr('')
-    const r = await apiFetch('/api/v1/rondines/recorridos/escanear', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ recorrido_id: recorridoActivo.id, codigo_qr_nfc: codigoScan.trim(), metodo: 'QR' }),
-    })
+    const payload = { recorrido_id: recorridoActivo.id, codigo_qr_nfc: codigoScan.trim(), metodo: 'QR' }
+    if (!navigator.onLine) {
+      enqueueOffline('RONDIN_ESCANEAR', payload)
+      setCodigoScan('')
+      setMsg('Sin conexión: checkpoint guardado localmente para sincronizar al recuperar señal.')
+      return
+    }
+    let r: Response
+    try {
+      r = await apiFetch('/api/v1/rondines/recorridos/escanear', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+    } catch {
+      enqueueOffline('RONDIN_ESCANEAR', payload)
+      setCodigoScan('')
+      setMsg('Sin conexión: checkpoint guardado localmente para sincronizar al recuperar señal.')
+      return
+    }
     const d = await r.json()
     if (d.status === 'ok') {
       setRecorridoActivo({ id: recorridoActivo.id, completados: d.puntos_completados, totales: d.puntos_totales })

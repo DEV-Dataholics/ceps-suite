@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { ShieldCheck, Clock, Route, Users, LogOut, IdCard, Smartphone, CalendarRange, Home, MoreHorizontal, X } from 'lucide-react'
+import { ShieldCheck, Clock, Route, Users, LogOut, IdCard, Smartphone, CalendarRange, Home, MoreHorizontal, X, WifiOff, RefreshCw } from 'lucide-react'
+import { cacheCatalogos, cacheUser, getCachedCatalogos, getCachedUser, getOfflineQueue, syncOfflineQueue } from './lib/offlineQueue'
 import { apiFetch, getAuthToken, setAuthToken, setOnUnauthorized, type AuthUser, type PerfilOperativo } from './lib/api'
 import { LoginView } from './components/LoginView'
 import type { InicioTargetTab } from './components/InicioPanel'
@@ -76,22 +77,61 @@ export default function App() {
   const [sabanaFiltroInicial, setSabanaFiltroInicial] = useState<'TODOS' | 'VACIOS' | 'PREVENTIVO' | 'MEDIA' | 'CRITICA'>('TODOS')
   const [catalogos, setCatalogos] = useState<CatalogosState>({ plantas: [], puestos: [], zonas: [], empleados: [], incidencias: [] })
   const [serverTime, setServerTime] = useState<string>('')
+  const [isOnline, setIsOnline] = useState<boolean>(typeof navigator !== 'undefined' ? navigator.onLine : true)
+  const [pendingOffline, setPendingOffline] = useState<number>(() => getOfflineQueue().length)
+  const [syncingOffline, setSyncingOffline] = useState(false)
+
+  const ejecutarSincronizacion = useCallback(async () => {
+    if (!navigator.onLine) return
+    setSyncingOffline(true)
+    try {
+      const res = await syncOfflineQueue()
+      setPendingOffline(res.remaining)
+    } finally {
+      setSyncingOffline(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    const onOnline = () => {
+      setIsOnline(true)
+      void ejecutarSincronizacion()
+    }
+    const onOffline = () => setIsOnline(false)
+    const onQueue = () => setPendingOffline(getOfflineQueue().length)
+    window.addEventListener('online', onOnline)
+    window.addEventListener('offline', onOffline)
+    window.addEventListener('ceps-offline-queue-changed', onQueue)
+    if (navigator.onLine && getOfflineQueue().length > 0) {
+      void ejecutarSincronizacion()
+    }
+    return () => {
+      window.removeEventListener('online', onOnline)
+      window.removeEventListener('offline', onOffline)
+      window.removeEventListener('ceps-offline-queue-changed', onQueue)
+    }
+  }, [ejecutarSincronizacion])
 
   const cargarCatalogos = useCallback(() => {
     apiFetch('/api/v1/catalogos')
       .then((r) => r.json())
       .then((d) => {
         if (d.status === 'ok') {
-          setCatalogos({
+          const catObj = {
             plantas: d.plantas || [],
             puestos: d.puestos || [],
             zonas: d.zonas || [],
             empleados: d.empleados || [],
             incidencias: d.incidencias || [],
-          })
+          }
+          setCatalogos(catObj)
+          cacheCatalogos(catObj)
         }
       })
-      .catch(() => undefined)
+      .catch(() => {
+        const cached = getCachedCatalogos()
+        if (cached) setCatalogos(cached)
+      })
   }, [])
 
   const handleLogout = async () => {
@@ -101,6 +141,7 @@ export default function App() {
       // ignore network error on logout
     }
     setAuthToken(null)
+    cacheUser(null)
     setUser(null)
     setCatalogos({ plantas: [], puestos: [], zonas: [], empleados: [], incidencias: [] })
     setTab('checador')
@@ -122,13 +163,23 @@ export default function App() {
         if (d.status === 'ok' && d.user) {
           const u = d.user as AuthUser
           setUser(u)
+          cacheUser(u)
           setServerTime(d.server_time || '')
           setTab(mapPerfilToCeps(u.perfil) === 'CASETA_GUARDIA' ? 'checador' : 'inicio')
         } else {
           setAuthToken(null)
+          cacheUser(null)
         }
       })
-      .catch(() => setAuthToken(null))
+      .catch(() => {
+        const cachedU = getCachedUser()
+        if (cachedU) {
+          setUser(cachedU)
+          const cachedCat = getCachedCatalogos()
+          if (cachedCat) setCatalogos(cachedCat)
+          setTab(mapPerfilToCeps(cachedU.perfil) === 'CASETA_GUARDIA' ? 'checador' : 'inicio')
+        }
+      })
       .finally(() => setCheckingAuth(false))
   }, [])
 
@@ -150,6 +201,7 @@ export default function App() {
       <LoginView
         onLogin={(loggedUser, srvTime) => {
           setUser(loggedUser)
+          cacheUser(loggedUser)
           if (srvTime) setServerTime(srvTime)
           setTab(mapPerfilToCeps(loggedUser.perfil) === 'CASETA_GUARDIA' ? 'checador' : 'inicio')
         }}
@@ -275,6 +327,26 @@ export default function App() {
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 text-xs font-bold cursor-pointer"
                   >
                     Salir de Modo Caseta
+                  </button>
+                )}
+              </div>
+            )}
+            {(!isOnline || pendingOffline > 0) && (
+              <div className="flex items-center gap-1.5">
+                {!isOnline ? (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-amber-500/50 bg-amber-500/15 text-amber-300 text-[11px] font-extrabold">
+                    <WifiOff className="w-3.5 h-3.5" />
+                    <span>Sin conexión · {pendingOffline} {pendingOffline === 1 ? 'pendiente' : 'pendientes'}</span>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={syncingOffline}
+                    onClick={() => void ejecutarSincronizacion()}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-emerald-500/50 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-[11px] font-extrabold cursor-pointer"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${syncingOffline ? 'animate-spin' : ''}`} />
+                    <span>{syncingOffline ? 'Sincronizando...' : `Sincronizar Ahora (${pendingOffline})`}</span>
                   </button>
                 )}
               </div>
