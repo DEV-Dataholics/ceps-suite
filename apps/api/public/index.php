@@ -184,6 +184,9 @@ try {
         echo json_encode(\CepsSuite\Controllers\RondinesController::actualizarCircuito($actor, (int) $m[1]), JSON_UNESCAPED_UNICODE);
         exit;
     }
+    if ($method === 'GET' && $route === '/rondines/export-excel') {
+        \CepsSuite\Controllers\RondinesController::exportExcel($actor);
+    }
     if ($method === 'GET' && $route === '/rondines/recorridos') {
         echo json_encode(\CepsSuite\Controllers\RondinesController::recorridos(), JSON_UNESCAPED_UNICODE);
         exit;

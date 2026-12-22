@@ -284,4 +284,112 @@ class RondinesController
             ->execute([$semaforo, $duracion, $recId]);
         return ['status' => 'ok', 'semaforo' => $semaforo, 'duracion_minutos' => $duracion];
     }
+
+
+    public static function exportExcel(array $actor): void
+    {
+        $pdo = Database::conn();
+        self::ensurePatrolSchema($pdo);
+        $plantaId = (int) ($_GET['planta_id'] ?? 0);
+        $turno = strtoupper(trim((string) ($_GET['turno'] ?? 'TODOS')));
+        $fechaIni = trim((string) ($_GET['fecha_inicio'] ?? ''));
+        $fechaFin = trim((string) ($_GET['fecha_fin'] ?? ''));
+
+        $where = ['1=1'];
+        $params = [];
+        if ($plantaId > 0) {
+            $where[] = 'c.planta_id = ?';
+            $params[] = $plantaId;
+        }
+        if ($fechaIni !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $fechaIni)) {
+            $where[] = 'DATE(r.fecha_inicio) >= ?';
+            $params[] = $fechaIni;
+        }
+        if ($fechaFin !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $fechaFin)) {
+            $where[] = 'DATE(r.fecha_inicio) <= ?';
+            $params[] = $fechaFin;
+        }
+        if ($turno === 'MATUTINO') {
+            $where[] = 'HOUR(r.fecha_inicio) >= 6 AND HOUR(r.fecha_inicio) < 18';
+        } elseif ($turno === 'NOCTURNO') {
+            $where[] = '(HOUR(r.fecha_inicio) < 6 OR HOUR(r.fecha_inicio) >= 18)';
+        }
+
+        $sql = "SELECT r.*, c.nombre AS circuito_nombre, p.nombre AS planta_nombre FROM ceps_rondines_recorridos r JOIN ceps_rondines_circuitos c ON c.id = r.circuito_id JOIN ceps_plantas p ON p.id = c.planta_id WHERE " . implode(' AND ', $where) . " ORDER BY r.fecha_inicio DESC LIMIT 500";
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+        $recorridos = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $recRows = [[
+            'A' => 'ID',
+            'B' => 'Fecha Inicio',
+            'C' => 'Fecha Fin',
+            'D' => 'Planta',
+            'E' => 'Circuito',
+            'F' => 'Responsable',
+            'G' => 'Completados',
+            'H' => 'Totales',
+            'I' => 'Puntos Omitidos',
+            'J' => 'Duración (min)',
+            'K' => 'Retrasos',
+            'L' => 'Saltos Secuencia',
+            'M' => 'Semáforo',
+        ]];
+        $detRows = [[
+            'A' => 'Recorrido ID',
+            'B' => 'Planta',
+            'C' => 'Circuito',
+            'D' => 'Orden',
+            'E' => 'Punto / Apostamiento',
+            'F' => 'Método',
+            'G' => 'Hora Lectura',
+            'H' => 'Tiempo Tramo (min)',
+            'I' => 'Fuera de Secuencia',
+        ]];
+
+        $lecStmt = $pdo->prepare("SELECT l.*, ch.orden, ch.nombre_punto FROM ceps_rondines_lecturas l JOIN ceps_rondines_checkpoints ch ON ch.id = l.checkpoint_id WHERE l.recorrido_id = ? ORDER BY l.id ASC");
+        foreach ($recorridos as $r) {
+            $omitidos = max(0, (int) $r['puntos_totales'] - (int) $r['puntos_completados']);
+            $recRows[] = [
+                'A' => (string) $r['id'],
+                'B' => (string) $r['fecha_inicio'],
+                'C' => (string) ($r['fecha_fin'] ?? ''),
+                'D' => (string) $r['planta_nombre'],
+                'E' => (string) $r['circuito_nombre'],
+                'F' => (string) ($r['supervisor_nombre'] ?? ''),
+                'G' => (string) $r['puntos_completados'],
+                'H' => (string) $r['puntos_totales'],
+                'I' => (string) $omitidos,
+                'J' => (string) $r['duracion_minutos'],
+                'K' => (string) ($r['retrasos_count'] ?? 0),
+                'L' => (string) ($r['saltos_count'] ?? 0),
+                'M' => (string) $r['semaforo'],
+            ];
+            $lecStmt->execute([(int) $r['id']]);
+            foreach ($lecStmt->fetchAll(PDO::FETCH_ASSOC) as $l) {
+                $detRows[] = [
+                    'A' => (string) $r['id'],
+                    'B' => (string) $r['planta_nombre'],
+                    'C' => (string) $r['circuito_nombre'],
+                    'D' => (string) $l['orden'],
+                    'E' => (string) $l['nombre_punto'],
+                    'F' => (string) $l['metodo'],
+                    'G' => (string) $l['leido_en'],
+                    'H' => (string) ($l['tramo_minutos'] ?? 0),
+                    'I' => !empty($l['fuera_secuencia']) ? 'SÍ' : 'NO',
+                ];
+            }
+        }
+
+        $bin = \CepsSuite\XlsxBuilder::buildBinary([
+            ['name' => 'RECORRIDOS RONDINES', 'rows' => $recRows],
+            ['name' => 'DETALLE PUNTOS Y TRAMOS', 'rows' => $detRows],
+        ]);
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="CEPS_Rondines_Cliente_' . date('Y-m-d') . '.xlsx"');
+        header('Content-Length: ' . strlen($bin));
+        header('Cache-Control: no-store, no-cache, must-revalidate');
+        echo $bin;
+        exit;
+    }
 }

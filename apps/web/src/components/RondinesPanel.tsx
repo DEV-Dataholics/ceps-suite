@@ -1,7 +1,7 @@
 import { cacheCircuitos, enqueueOffline, getCachedCircuitos } from '../lib/offlineQueue'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Html5Qrcode } from 'html5-qrcode'
-import { Play, QrCode, CheckCircle2, AlertTriangle, FileText, Settings, Printer, Plus, Camera, Smartphone, Eye, X } from 'lucide-react'
+import { Play, QrCode, CheckCircle2, AlertTriangle, FileText, Settings, Printer, Plus, Camera, Smartphone, Eye, X, FileSpreadsheet } from 'lucide-react'
 import { jsPDF } from 'jspdf'
 import QRCode from 'qrcode'
 import { apiFetch } from '../lib/api'
@@ -25,6 +25,7 @@ interface Recorrido {
   fecha_fin: string | null
   semaforo: 'VERDE' | 'AMARILLO' | 'ROJO' | 'EN_CURSO'
   circuito_id?: number
+  planta_id?: number
   retrasos_count?: number
   saltos_count?: number
   lecturas?: Array<{ id: number; orden: number; nombre_punto: string; codigo_qr_nfc: string; metodo: string; leido_en: string; tramo_minutos: number; fuera_secuencia: number; motivo_manual?: string | null }>
@@ -49,6 +50,53 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
   const [manualOpen, setManualOpen] = useState(false)
   const [motivoManual, setMotivoManual] = useState('')
   const [detalleRec, setDetalleRec] = useState<Recorrido | null>(null)
+  const [fltPlantaId, setFltPlantaId] = useState('TODAS')
+  const [fltTurno, setFltTurno] = useState('TODOS')
+  const [fltFechaIni, setFltFechaIni] = useState('')
+  const [fltFechaFin, setFltFechaFin] = useState('')
+  const [descargandoXlsx, setDescargandoXlsx] = useState(false)
+
+  const recorridosFiltrados = recorridos.filter((r) => {
+    if (fltPlantaId !== 'TODAS') {
+      const pObj = plantas.find((p) => String(p.id) === fltPlantaId)
+      if (pObj && r.planta_nombre !== pObj.nombre) return false
+    }
+    const hr = Number((r.fecha_inicio || '').slice(11, 13) || 12)
+    if (fltTurno === 'MATUTINO' && (hr < 6 || hr >= 18)) return false
+    if (fltTurno === 'NOCTURNO' && hr >= 6 && hr < 18) return false
+    const d = (r.fecha_inicio || '').slice(0, 10)
+    if (fltFechaIni && d < fltFechaIni) return false
+    if (fltFechaFin && d > fltFechaFin) return false
+    return true
+  })
+
+  const descargarExcelRondines = async () => {
+    if (descargandoXlsx) return
+    setDescargandoXlsx(true)
+    setErr('')
+    try {
+      const qs = new URLSearchParams()
+      if (fltPlantaId !== 'TODAS') qs.set('planta_id', fltPlantaId)
+      if (fltTurno !== 'TODOS') qs.set('turno', fltTurno)
+      if (fltFechaIni) qs.set('fecha_inicio', fltFechaIni)
+      if (fltFechaFin) qs.set('fecha_fin', fltFechaFin)
+      const res = await apiFetch(`/api/v1/rondines/export-excel?${qs.toString()}`)
+      if (!res.ok) throw new Error('No se pudo exportar Excel de Rondines')
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `CEPS_Rondines_Cliente_${new Date().toISOString().slice(0, 10)}.xlsx`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Error descargando Excel')
+    } finally {
+      setDescargandoXlsx(false)
+    }
+  }
   const qrCamRef = useRef<Html5Qrcode | null>(null)
 
   useEffect(() => {
@@ -424,15 +472,72 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
 
   const exportarPdf = async () => {
     const { jsPDF } = await import('jspdf')
-    const doc = new jsPDF()
-    doc.setFontSize(14)
-    doc.text('CEPS Suite — Reporte Ejecutivo de Rondines', 14, 15)
-    doc.setFontSize(9)
-    let y = 25
-    for (const r of recorridos.slice(0, 30)) {
-      doc.text(`${r.fecha_inicio} | ${r.circuito_nombre} | ${r.puntos_completados}/${r.puntos_totales} | ${r.semaforo} | ${r.duracion_minutos}m`, 14, y)
-      y += 6
-    }
+    const {
+      loadCepsLogoDataUrl,
+      drawCepsLetterhead,
+      drawAlignedTable,
+      drawSignatureBlock,
+      addPageFooters,
+      formatJuarezTimestamp,
+    } = await import('../lib/cepsPdf')
+    const logo = await loadCepsLogoDataUrl()
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'letter' })
+    const lista = recorridosFiltrados
+    const tot = lista.length || 1
+    const vCount = lista.filter((r) => r.semaforo === 'VERDE').length
+    const aCount = lista.filter((r) => r.semaforo === 'AMARILLO').length
+    const rCount = lista.filter((r) => r.semaforo === 'ROJO').length
+    const omitidosTot = lista.reduce((acc, r) => acc + Math.max(0, r.puntos_totales - r.puntos_completados), 0)
+
+    const addHeader = () =>
+      drawCepsLetterhead(doc, logo, {
+        title: 'REPORTE EJECUTIVO DE RONDINES Y PATRULLAJE',
+        subtitle: 'Control Perimetral QR / NFC y Semaforización',
+        rightLines: [
+          `Recorridos: ${lista.length}`,
+          `Rango: ${fltFechaIni || 'Inicio'} a ${fltFechaFin || 'Hoy'}`,
+          `Emitido: ${formatJuarezTimestamp()}`,
+        ],
+      })
+
+    let y = addHeader()
+    doc.setFillColor(241, 245, 249)
+    doc.roundedRect(10, y, 259, 12, 1.5, 1.5, 'F')
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(8.5)
+    doc.setTextColor(10, 22, 43)
+    doc.text(
+      `RESUMEN: ${lista.length} recorridos  |  VERDE: ${Math.round((vCount * 100) / tot)}% (${vCount})  |  AMARILLO: ${Math.round((aCount * 100) / tot)}% (${aCount})  |  ROJO: ${Math.round((rCount * 100) / tot)}% (${rCount})  |  Omitidos: ${omitidosTot}`,
+      14,
+      y + 7.5
+    )
+    y += 16
+
+    const cols = [
+      { header: 'Inicio', width: 32 },
+      { header: 'Planta', width: 38 },
+      { header: 'Circuito', width: 52 },
+      { header: 'Responsable', width: 42 },
+      { header: 'Pts', width: 18, align: 'center' as const },
+      { header: 'Omit.', width: 14, align: 'center' as const },
+      { header: 'Dur.', width: 16, align: 'center' as const },
+      { header: 'Tramos / Retr.', width: 25, align: 'center' as const },
+      { header: 'Semáforo', width: 22, align: 'center' as const },
+    ]
+    const rows = lista.map((r) => [
+      r.fecha_inicio.slice(0, 16),
+      r.planta_nombre || '-',
+      r.circuito_nombre,
+      r.supervisor_nombre,
+      `${r.puntos_completados}/${r.puntos_totales}`,
+      String(Math.max(0, r.puntos_totales - r.puntos_completados)),
+      `${r.duracion_minutos}m`,
+      `${r.retrasos_count ?? 0} ret / ${r.saltos_count ?? 0} sal`,
+      r.semaforo,
+    ])
+    y = drawAlignedTable(doc, y, cols, rows, addHeader)
+    drawSignatureBlock(doc, y, addHeader)
+    addPageFooters(doc)
     doc.save(`CEPS_Rondines_${new Date().toISOString().slice(0, 10)}.pdf`)
   }
 
@@ -447,6 +552,14 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
             <h2 className="text-lg sm:text-xl font-extrabold text-white">Control de Rondines (30–200 Checkpoints)</h2>
           </div>
           <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={descargandoXlsx}
+              onClick={() => void descargarExcelRondines()}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 text-xs font-bold cursor-pointer disabled:opacity-40"
+            >
+              <FileSpreadsheet className="w-4 h-4" /> {descargandoXlsx ? 'Exportando...' : 'Exportar Excel Cliente (.xlsx)'}
+            </button>
             <button
               type="button"
               disabled={imprimiendoQr || circuitos.length === 0}
@@ -754,9 +867,24 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
       </section>
 
       <section className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 sm:p-6">
-        <h3 className="text-sm font-extrabold text-white mb-3">Semaforización de Recorridos</h3>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+          <h3 className="text-sm font-extrabold text-white">Semaforización de Recorridos ({recorridosFiltrados.length})</h3>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 mb-4 text-xs">
+          <select value={fltPlantaId} onChange={(e) => setFltPlantaId(e.target.value)} className="rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white">
+            <option value="TODAS">Todas las plantas</option>
+            {plantas.map((p) => (<option key={p.id} value={p.id}>{p.nombre}</option>))}
+          </select>
+          <select value={fltTurno} onChange={(e) => setFltTurno(e.target.value)} className="rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white">
+            <option value="TODOS">Todos los turnos</option>
+            <option value="MATUTINO">MATUTINO</option>
+            <option value="NOCTURNO">NOCTURNO</option>
+          </select>
+          <input type="date" value={fltFechaIni} onChange={(e) => setFltFechaIni(e.target.value)} className="rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white" />
+          <input type="date" value={fltFechaFin} onChange={(e) => setFltFechaFin(e.target.value)} className="rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white" />
+        </div>
         <div className="grid grid-cols-1 gap-2.5 md:hidden">
-          {recorridos.map((r) => (
+          {recorridosFiltrados.map((r) => (
             <div key={r.id} className="p-3.5 rounded-xl bg-slate-950/70 border border-white/10 space-y-1">
               <div className="flex justify-between items-center">
                 <span className="font-bold text-sm text-white">{r.circuito_nombre}</span>
@@ -783,7 +911,7 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
-              {recorridos.map((r) => (
+              {recorridosFiltrados.map((r) => (
                 <tr key={r.id} className="hover:bg-white/[0.02]">
                   <td className="py-2.5 px-3 font-mono text-slate-300">{r.fecha_inicio}</td>
                   <td className="py-2.5 px-3 font-semibold text-white">{r.circuito_nombre}</td>

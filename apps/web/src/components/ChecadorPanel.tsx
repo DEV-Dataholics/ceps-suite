@@ -40,6 +40,7 @@ interface ChecadaRow {
   fecha_operativa: string
   hora_registro: string
   guardia_nombre: string
+  planta_cubierta_id?: number
   planta_cubierta_nombre: string
   planta_base_nombre: string | null
   codigo_desglose: string
@@ -97,6 +98,20 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
   const [err, setErr] = useState('')
   const [supStep, setSupStep] = useState<1 | 2 | 3 | 4>(1)
   const [mostrarBitacora, setMostrarBitacora] = useState(false)
+  const [bitPlantaId, setBitPlantaId] = useState('TODAS')
+  const [bitTurno, setBitTurno] = useState('TODOS')
+  const [bitFechaIni, setBitFechaIni] = useState('')
+  const [bitFechaFin, setBitFechaFin] = useState('')
+
+  const registrosFiltrados = useMemo(() => {
+    return registros.filter((r) => {
+      if (bitPlantaId !== 'TODAS' && String(r.planta_cubierta_id) !== bitPlantaId) return false
+      if (bitTurno !== 'TODOS' && r.turno !== bitTurno) return false
+      if (bitFechaIni && r.fecha_operativa < bitFechaIni) return false
+      if (bitFechaFin && r.fecha_operativa > bitFechaFin) return false
+      return true
+    })
+  }, [registros, bitPlantaId, bitTurno, bitFechaIni, bitFechaFin])
   const [descargandoExcel, setDescargandoExcel] = useState(false)
   const scannerRef = useRef<Html5Qrcode | null>(null)
 
@@ -378,13 +393,26 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
         title: 'BITÁCORA DE ASISTENCIA Y CHECADOR EN CAMPO',
         subtitle: 'Control de Jornadas QR / GPS / Consigna',
         rightLines: [
-          `Registros: ${registros.length}`,
-          `Corte: ${new Date().toISOString().slice(0, 10)}`,
+          `Registros: ${registrosFiltrados.length}`,
+          `Rango: ${bitFechaIni || 'Inicio'} a ${bitFechaFin || 'Hoy'}`,
           `Emitido: ${formatJuarezTimestamp()}`,
         ],
       })
 
     let y = addHeader()
+    const totalEnt = registrosFiltrados.filter((r) => r.tipo_evento === 'ENTRADA').length
+    const totalSal = registrosFiltrados.filter((r) => r.tipo_evento === 'SALIDA').length
+    doc.setFillColor(241, 245, 249)
+    doc.roundedRect(10, y, 259, 11, 1.5, 1.5, 'F')
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(8.5)
+    doc.setTextColor(10, 22, 43)
+    doc.text(
+      `RESUMEN EJECUTIVO  |  Total eventos: ${registrosFiltrados.length}   |   Entradas: ${totalEnt}   |   Salidas: ${totalSal}   |   Turno: ${bitTurno}`,
+      14,
+      y + 7
+    )
+    y += 15
     const cols = [
       { header: 'Fecha', width: 24 },
       { header: 'Clave', width: 16, align: 'center' as const },
@@ -395,7 +423,7 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
       { header: 'Inc.', width: 18, align: 'center' as const },
       { header: 'Hora', width: 29, align: 'center' as const },
     ]
-    const rows = registros.map((r) => [
+    const rows = registrosFiltrados.map((r) => [
       r.fecha_operativa,
       r.codigo_desglose,
       r.guardia_nombre,
@@ -890,7 +918,7 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
       {/* Collapsible Log */}
       <section className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 sm:p-6">
         <div className="flex items-center justify-between gap-3">
-          <h3 className="text-sm font-extrabold text-white">Bitácora Reciente ({registros.length})</h3>
+          <h3 className="text-sm font-extrabold text-white">Bitácora Reciente ({registrosFiltrados.length})</h3>
           <button
             type="button"
             onClick={() => setMostrarBitacora((v) => !v)}
@@ -901,10 +929,23 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
         </div>
 
         {mostrarBitacora && (
-        <div className="mt-4">
+        <div className="mt-4 space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
+            <select value={bitPlantaId} onChange={(e) => setBitPlantaId(e.target.value)} className="rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white">
+              <option value="TODAS">Todas las plantas</option>
+              {plantas.map((p) => (<option key={p.id} value={p.id}>{p.nombre}</option>))}
+            </select>
+            <select value={bitTurno} onChange={(e) => setBitTurno(e.target.value)} className="rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white">
+              <option value="TODOS">Todos los turnos</option>
+              <option value="MATUTINO">MATUTINO</option>
+              <option value="NOCTURNO">NOCTURNO</option>
+            </select>
+            <input type="date" value={bitFechaIni} onChange={(e) => setBitFechaIni(e.target.value)} className="rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white" />
+            <input type="date" value={bitFechaFin} onChange={(e) => setBitFechaFin(e.target.value)} className="rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white" />
+          </div>
 
         <div className="grid grid-cols-1 gap-2.5 md:hidden">
-          {registros.slice(0, 20).map((r) => (
+          {registrosFiltrados.map((r) => (
             <div key={r.id} className="p-3.5 rounded-xl bg-slate-950/70 border border-white/10 space-y-1.5">
               <div className="flex items-center justify-between">
                 <span className="font-mono text-xs font-extrabold text-sky-400">{r.codigo_desglose}</span>
