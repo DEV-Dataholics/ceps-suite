@@ -454,7 +454,7 @@ export default function App() {
             />
           )}
           {tab === 'sabana' && canSabana && <SabanaPanel zonas={catalogos.zonas || []} plantas={catalogos.plantas} puestos={catalogos.puestos} perfil={perfilCeps} initialFiltro={sabanaFiltroInicial} />}
-          {tab === 'rondines' && <RondinesPanel readOnly={isSoloLectura} plantas={catalogos.plantas} perfil={perfilCeps} />}
+          {tab === 'rondines' && <RondinesPanel readOnly={isSoloLectura} plantas={catalogos.plantas} perfil={perfilCeps} userName={user.nombre_completo} empleados={catalogos.empleados} />}
           {tab === 'personal' && canPersonal && (
             <PersonalPanel
               plantas={catalogos.plantas}

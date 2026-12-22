@@ -1,6 +1,7 @@
 import { cacheCircuitos, enqueueOffline, getCachedCircuitos } from '../lib/offlineQueue'
-import { useCallback, useEffect, useState } from 'react'
-import { Play, QrCode, CheckCircle2, AlertTriangle, FileText, Settings, Printer, Plus } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Html5Qrcode } from 'html5-qrcode'
+import { Play, QrCode, CheckCircle2, AlertTriangle, FileText, Settings, Printer, Plus, Camera, Smartphone, Eye, X } from 'lucide-react'
 import { jsPDF } from 'jspdf'
 import QRCode from 'qrcode'
 import { apiFetch } from '../lib/api'
@@ -22,22 +23,37 @@ interface Recorrido {
   supervisor_nombre: string
   fecha_inicio: string
   fecha_fin: string | null
-  semaforo: 'VERDE' | 'ROJO' | 'EN_CURSO'
+  semaforo: 'VERDE' | 'AMARILLO' | 'ROJO' | 'EN_CURSO'
+  circuito_id?: number
+  retrasos_count?: number
+  saltos_count?: number
+  lecturas?: Array<{ id: number; orden: number; nombre_punto: string; codigo_qr_nfc: string; metodo: string; leido_en: string; tramo_minutos: number; fuera_secuencia: number; motivo_manual?: string | null }>
+  puntos_omitidos?: Array<{ id: number; orden: number; nombre_punto: string; codigo_qr_nfc: string }>
   puntos_completados: number
   puntos_totales: number
   duracion_minutos: number
 }
 
-export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERVISOR' }: { readOnly?: boolean; plantas?: Array<{ id: number; codigo_planta: string; nombre: string }>; perfil?: string }) {
+export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERVISOR', userName = '', empleados = [] }: { readOnly?: boolean; plantas?: Array<{ id: number; codigo_planta: string; nombre: string }>; perfil?: string; userName?: string; empleados?: Array<{ id: number; nombre_completo: string; numero_empleado: string }> }) {
   const [circuitos, setCircuitos] = useState<Circuito[]>([])
   const [recorridos, setRecorridos] = useState<Recorrido[]>([])
   const [circuitoId, setCircuitoId] = useState('')
-  const [supervisor, setSupervisor] = useState('Supervisor en Turno')
+  const [supervisor, setSupervisor] = useState(userName || '')
   const [recorridoActivo, setRecorridoActivo] = useState<{ id: number; completados: number; totales: number } | null>(null)
   const [codigoScan, setCodigoScan] = useState('')
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
   const [guardando, setGuardando] = useState(false)
+  const [nextOrden, setNextOrden] = useState<number>(1)
+  const [scanCamOpen, setScanCamOpen] = useState(false)
+  const [manualOpen, setManualOpen] = useState(false)
+  const [motivoManual, setMotivoManual] = useState('')
+  const [detalleRec, setDetalleRec] = useState<Recorrido | null>(null)
+  const qrCamRef = useRef<Html5Qrcode | null>(null)
+
+  useEffect(() => {
+    if (userName && !supervisor) setSupervisor(userName)
+  }, [userName, supervisor])
   const canConfig = !readOnly && (perfil === 'ADMIN' || perfil === 'SUPERVISOR' || perfil === 'NOMINAS_STPS')
   const [vista, setVista] = useState<'campo' | 'config'>('campo')
   const [editCircId, setEditCircId] = useState<number>(0)
@@ -260,49 +276,149 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
     } finally { setGuardando(false) }
   }
 
-  const escanear = async () => {
-    if (!recorridoActivo || !codigoScan.trim()) return
+  const getGpsQuick = (): Promise<{ lat: number; lng: number } | null> =>
+    new Promise((resolve) => {
+      if (!navigator.geolocation) return resolve(null)
+      navigator.geolocation.getCurrentPosition(
+        (pos) => resolve({ lat: Number(pos.coords.latitude.toFixed(6)), lng: Number(pos.coords.longitude.toFixed(6)) }),
+        () => resolve(null),
+        { enableHighAccuracy: true, timeout: 3000 },
+      )
+    })
+
+  const enviarLectura = async (codigo: string, metodo: 'QR' | 'NFC' | 'MANUAL', motivo = '') => {
+    if (!recorridoActivo || !codigo.trim() || guardando) return
+    if (metodo === 'MANUAL' && !motivo.trim()) {
+      setErr('El motivo es obligatorio para captura manual.')
+      return
+    }
+    setGuardando(true)
     setErr('')
-    const payload = { recorrido_id: recorridoActivo.id, codigo_qr_nfc: codigoScan.trim(), metodo: 'QR' }
-    if (!navigator.onLine) {
-      enqueueOffline('RONDIN_ESCANEAR', payload)
-      setCodigoScan('')
-      setMsg('Sin conexión: checkpoint guardado localmente para sincronizar al recuperar señal.')
-      return
-    }
-    let r: Response
     try {
-      r = await apiFetch('/api/v1/rondines/recorridos/escanear', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      })
-    } catch {
-      enqueueOffline('RONDIN_ESCANEAR', payload)
-      setCodigoScan('')
-      setMsg('Sin conexión: checkpoint guardado localmente para sincronizar al recuperar señal.')
+      const gps = await getGpsQuick()
+      const payload = {
+        recorrido_id: recorridoActivo.id,
+        codigo_qr_nfc: codigo.trim(),
+        metodo,
+        motivo_manual: motivo.trim() || undefined,
+        latitud: gps?.lat ?? null,
+        longitud: gps?.lng ?? null,
+      }
+      if (!navigator.onLine) {
+        enqueueOffline('RONDIN_ESCANEAR', payload)
+        setCodigoScan('')
+        setMotivoManual('')
+        setNextOrden((n) => n + 1)
+        setMsg('Sin conexión: checkpoint guardado localmente para sincronizar al recuperar señal.')
+        return
+      }
+      let r: Response
+      try {
+        r = await apiFetch('/api/v1/rondines/recorridos/escanear', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        })
+      } catch {
+        enqueueOffline('RONDIN_ESCANEAR', payload)
+        setCodigoScan('')
+        setMotivoManual('')
+        setMsg('Sin conexión: checkpoint guardado localmente para sincronizar al recuperar señal.')
+        return
+      }
+      const d = await r.json()
+      if (d.status === 'ok') {
+        setRecorridoActivo({ id: recorridoActivo.id, completados: d.puntos_completados, totales: d.puntos_totales })
+        setNextOrden((Number(d.orden_leido || nextOrden) + 1))
+        const alerta = d.fuera_secuencia ? ' [ALERTA: fuera de secuencia]' : ''
+        setMsg(`Checkpoint #${d.orden_leido || ''} (${d.nombre_punto || ''}) por ${metodo} · ${d.tramo_minutos ?? 0} min · ${d.puntos_completados}/${d.puntos_totales} (${d.semaforo})${alerta}`)
+        setCodigoScan('')
+        setMotivoManual('')
+        await cargar()
+      } else {
+        setErr(d.message || 'Error validando checkpoint')
+      }
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  const escanear = () => enviarLectura(codigoScan, 'MANUAL', motivoManual)
+
+  const toggleCamaraRondin = async () => {
+    if (scanCamOpen) {
+      await qrCamRef.current?.stop().catch(() => undefined)
+      setScanCamOpen(false)
       return
     }
-    const d = await r.json()
-    if (d.status === 'ok') {
-      setRecorridoActivo({ id: recorridoActivo.id, completados: d.puntos_completados, totales: d.puntos_totales })
-      setMsg(`Checkpoint leído: ${d.puntos_completados}/${d.puntos_totales} (${d.semaforo})`)
-      setCodigoScan('')
-      await cargar()
-    } else setErr(d.message)
+    setScanCamOpen(true)
+    setErr('')
+    setTimeout(async () => {
+      try {
+        const qr = new Html5Qrcode('ceps-rondin-qr-cam')
+        qrCamRef.current = qr
+        await qr.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          (decoded) => {
+            void qr.stop().then(() => setScanCamOpen(false)).catch(() => setScanCamOpen(false))
+            void enviarLectura(decoded, 'QR')
+          },
+          () => undefined,
+        )
+      } catch {
+        setScanCamOpen(false)
+        setErr('No se pudo abrir la cámara trasera; verifica permisos o usa captura manual con motivo.')
+      }
+    }, 100)
+  }
+
+  const leerTagNfc = async () => {
+    setErr('')
+    if (!('NDEFReader' in window)) {
+      setErr('Este dispositivo o navegador no soporta lectura NFC directa; usa "Escanear QR con Cámara".')
+      return
+    }
+    try {
+      const ndef = new (window as any).NDEFReader()
+      await ndef.scan()
+      setMsg('Acerca el teléfono al tag NFC del apostamiento...')
+      ndef.onreading = (ev: any) => {
+        let code = ev.serialNumber || ''
+        for (const rec of ev.message?.records || []) {
+          if (rec.recordType === 'text') {
+            code = new TextDecoder().decode(rec.data)
+            break
+          }
+        }
+        if (code) void enviarLectura(code, 'NFC')
+      }
+    } catch {
+      setErr('No se pudo activar el lector NFC; verifica permisos o usa la cámara QR.')
+    }
   }
 
   const finalizar = async (id: number) => {
-    const r = await apiFetch('/api/v1/rondines/recorridos/finalizar', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ recorrido_id: id }),
-    })
-    const d = await r.json()
-    if (d.status === 'ok') {
+    if (guardando) return
+    setGuardando(true)
+    setErr('')
+    try {
+      const r = await apiFetch('/api/v1/rondines/recorridos/finalizar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ recorrido_id: id }),
+      })
+      const d = await r.json()
+      if (!r.ok || d.status !== 'ok') {
+        setErr(d.message || 'No se pudo finalizar el recorrido')
+        return
+      }
       setRecorridoActivo(null)
+      setNextOrden(1)
       setMsg(`Rondín #${id} finalizado — Semáforo: ${d.semaforo} (${d.duracion_minutos} min)`)
       await cargar()
+    } finally {
+      setGuardando(false)
     }
   }
 
@@ -525,12 +641,17 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-400 mb-1.5">Guardia / Supervisor</label>
-            <input
+            <label className="block text-xs font-semibold text-slate-400 mb-1.5">Patrullero / Responsable</label>
+            <select
               value={supervisor}
               onChange={(e) => setSupervisor(e.target.value)}
               className="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500/50"
-            />
+            >
+              {userName && <option value={userName}>{userName} (Sesión actual)</option>}
+              {empleados.map((em) => (
+                <option key={em.id} value={em.nombre_completo}>{em.nombre_completo} ({em.numero_empleado})</option>
+              ))}
+            </select>
           </div>
           {!readOnly && (
           <div className="flex items-end">
@@ -546,7 +667,10 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
         </div>
 
         {/* Live Patrol HUD */}
-        {recorridoActivo && (
+        {recorridoActivo && (() => {
+          const circAct = circuitos.find((c) => String(c.id) === circuitoId)
+          const nextPt = circAct?.checkpoints?.find((p) => Number(p.orden) === nextOrden) || circAct?.checkpoints?.[0]
+          return (
           <div className="p-4 rounded-xl bg-slate-950/80 border border-sky-500/30 space-y-3 mb-3">
             <div className="flex items-center justify-between text-xs font-bold">
               <span className="text-sky-400">Recorrido Activo #{recorridoActivo.id}</span>
@@ -555,25 +679,72 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
             <div className="h-2.5 rounded-full bg-slate-800 overflow-hidden">
               <div className="h-full bg-emerald-400 transition-all duration-300" style={{ width: `${pct}%` }} />
             </div>
-            <div className="flex flex-col sm:flex-row gap-2">
-              <div className="relative flex-1">
-                <QrCode className="w-4 h-4 text-sky-400 absolute left-3 top-3" />
-                <input
-                  value={codigoScan}
-                  onChange={(e) => setCodigoScan(e.target.value)}
-                  placeholder="Código QR/NFC (ej. CEPS-CHK-BRP1-01)"
-                  className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-900 border border-white/10 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500/50"
-                />
+            {nextPt && (
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs">
+                <span className="text-emerald-300 font-bold">Siguiente Punto Esperado: </span>
+                <span className="text-white font-extrabold">#{nextPt.orden} — {nextPt.nombre_punto}</span>
+                <span className="text-slate-400 ml-2">(Tolerancia: {nextPt.tolerancia_min || 15} min)</span>
               </div>
-              <button onClick={() => void escanear()} className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-extrabold transition">
-                Validar Punto
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <button
+                type="button"
+                disabled={guardando}
+                onClick={() => void toggleCamaraRondin()}
+                className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer"
+              >
+                <Camera className="w-4 h-4" /> {scanCamOpen ? 'Detener Cámara' : 'Escanear QR con Cámara'}
               </button>
-              <button onClick={() => void finalizar(recorridoActivo.id)} className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-white text-xs font-extrabold transition">
-                Finalizar
+              <button
+                type="button"
+                disabled={guardando}
+                onClick={() => void leerTagNfc()}
+                className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-indigo-500/25 hover:bg-indigo-500/35 border border-indigo-400/40 disabled:opacity-50 text-indigo-200 text-xs font-extrabold cursor-pointer"
+              >
+                <Smartphone className="w-4 h-4" /> Acercar Tag NFC
+              </button>
+              <button
+                type="button"
+                disabled={guardando}
+                onClick={() => void finalizar(recorridoActivo.id)}
+                className="px-4 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-white text-xs font-extrabold transition cursor-pointer"
+              >
+                {guardando ? 'Guardando...' : 'Finalizar Recorrido'}
               </button>
             </div>
+            {scanCamOpen && <div id="ceps-rondin-qr-cam" className="max-w-xs mx-auto rounded-xl overflow-hidden border border-sky-400/40" />}
+            <div>
+              <button type="button" onClick={() => setManualOpen((v) => !v)} className="text-[11px] font-bold text-slate-400 hover:text-white underline cursor-pointer">
+                {manualOpen ? 'Ocultar captura manual de excepción' : 'Captura manual de excepción (requiere motivo)'}
+              </button>
+              {manualOpen && (
+                <div className="mt-2 flex flex-col sm:flex-row gap-2">
+                  <input
+                    value={codigoScan}
+                    onChange={(e) => setCodigoScan(e.target.value)}
+                    placeholder="Código QR/NFC"
+                    className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-white/10 text-xs text-white"
+                  />
+                  <input
+                    value={motivoManual}
+                    onChange={(e) => setMotivoManual(e.target.value)}
+                    placeholder="Motivo obligatorio (ej. etiqueta dañada)"
+                    className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-white/10 text-xs text-white"
+                  />
+                  <button
+                    type="button"
+                    disabled={guardando}
+                    onClick={() => void escanear()}
+                    className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer"
+                  >
+                    {guardando ? 'Guardando...' : 'Validar Manual'}
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
-        )}
+          )
+        })()}
 
         </>
         )}
@@ -589,11 +760,11 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
             <div key={r.id} className="p-3.5 rounded-xl bg-slate-950/70 border border-white/10 space-y-1">
               <div className="flex justify-between items-center">
                 <span className="font-bold text-sm text-white">{r.circuito_nombre}</span>
-                <span className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold ${r.semaforo === 'VERDE' ? 'bg-emerald-500/15 text-emerald-400' : r.semaforo === 'ROJO' ? 'bg-red-500/15 text-red-400' : 'bg-amber-500/15 text-amber-400'}`}>
+                <span className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold ${r.semaforo === 'VERDE' ? 'bg-emerald-500/15 text-emerald-400' : r.semaforo === 'AMARILLO' ? 'bg-amber-500/20 text-amber-300' : r.semaforo === 'ROJO' ? 'bg-red-500/15 text-red-400' : 'bg-sky-500/15 text-sky-300'}`}>
                   {r.semaforo}
                 </span>
               </div>
-              <div className="text-xs text-slate-400">{r.supervisor_nombre} · {r.puntos_completados}/{r.puntos_totales} pts · {r.duracion_minutos} min</div>
+              <div className="flex items-center justify-between text-xs text-slate-400"><span>{r.supervisor_nombre} · {r.puntos_completados}/{r.puntos_totales} pts · {r.duracion_minutos} min</span><button type="button" onClick={() => setDetalleRec(r)} className="text-sky-400 font-bold inline-flex items-center gap-1"><Eye className="w-3.5 h-3.5" /> Detalle</button></div>
             </div>
           ))}
         </div>
@@ -608,6 +779,7 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
                 <th className="py-2.5 px-3">Checkpoints</th>
                 <th className="py-2.5 px-3">Duración</th>
                 <th className="py-2.5 px-3">Semáforo</th>
+                <th className="py-2.5 px-3">Detalle</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
@@ -619,7 +791,7 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
                   <td className="py-2.5 px-3 font-mono">{r.puntos_completados} / {r.puntos_totales}</td>
                   <td className="py-2.5 px-3">{r.duracion_minutos} min</td>
                   <td className="py-2.5 px-3">
-                    <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-extrabold ${r.semaforo === 'VERDE' ? 'bg-emerald-500/15 text-emerald-400' : r.semaforo === 'ROJO' ? 'bg-red-500/15 text-red-400' : 'bg-amber-500/15 text-amber-400'}`}>
+                    <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-extrabold ${r.semaforo === 'VERDE' ? 'bg-emerald-500/15 text-emerald-400' : r.semaforo === 'AMARILLO' ? 'bg-amber-500/20 text-amber-300' : r.semaforo === 'ROJO' ? 'bg-red-500/15 text-red-400' : 'bg-sky-500/15 text-sky-300'}`}>
                       {r.semaforo === 'VERDE' && <CheckCircle2 className="w-3.5 h-3.5" />}
                       {r.semaforo === 'ROJO' && <AlertTriangle className="w-3.5 h-3.5" />}
                       {r.semaforo}
@@ -631,6 +803,44 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
           </table>
         </div>
       </section>
+
+      {detalleRec && (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+          <div className="w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-2xl border border-white/15 bg-[#0B1120] p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-xs font-mono text-sky-400">Recorrido #{detalleRec.id} · {detalleRec.semaforo}</div>
+                <h3 className="text-base font-extrabold text-white">{detalleRec.circuito_nombre}</h3>
+              </div>
+              <button type="button" onClick={() => setDetalleRec(null)} className="text-slate-400 hover:text-white"><X className="w-5 h-5" /></button>
+            </div>
+            <div className="text-xs text-slate-300">
+              Escaneados: <strong>{detalleRec.lecturas?.length ?? detalleRec.puntos_completados}</strong> · Omitidos: <strong>{detalleRec.puntos_omitidos?.length ?? 0}</strong>
+            </div>
+            {detalleRec.lecturas && detalleRec.lecturas.length > 0 && (
+              <div className="space-y-1.5">
+                <div className="text-xs font-bold text-emerald-300">Puntos Escaneados y Tiempos por Tramo</div>
+                {detalleRec.lecturas.map((l) => (
+                  <div key={l.id} className="rounded-lg border border-white/10 bg-slate-900/80 px-3 py-2 text-xs flex justify-between gap-2">
+                    <span className="text-white">#{l.orden} {l.nombre_punto} <span className="text-sky-400 font-mono">({l.metodo})</span>{l.fuera_secuencia ? ' [Fuera de secuencia]' : ''}</span>
+                    <span className="text-slate-400 font-mono">{l.tramo_minutos} min · {l.leido_en.slice(11, 16)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {detalleRec.puntos_omitidos && detalleRec.puntos_omitidos.length > 0 && (
+              <div className="space-y-1.5">
+                <div className="text-xs font-bold text-rose-300">Puntos Omitidos ({detalleRec.puntos_omitidos.length})</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {detalleRec.puntos_omitidos.map((p) => (
+                    <span key={p.id} className="px-2 py-1 rounded bg-rose-500/15 text-rose-200 text-[11px]">#{p.orden} {p.nombre_punto}</span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

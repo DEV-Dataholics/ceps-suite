@@ -7,6 +7,33 @@ use PDO;
 
 class RondinesController
 {
+    private static function ensurePatrolSchema(PDO $pdo): void
+    {
+        try {
+            $col = $pdo->query("SHOW COLUMNS FROM ceps_rondines_recorridos LIKE 'semaforo'")->fetch(PDO::FETCH_ASSOC);
+            if ($col && isset($col['Type']) && !str_contains((string) $col['Type'], 'AMARILLO')) {
+                $pdo->exec("ALTER TABLE ceps_rondines_recorridos MODIFY COLUMN semaforo ENUM('VERDE','AMARILLO','ROJO','EN_CURSO') NOT NULL DEFAULT 'EN_CURSO'");
+            }
+            $rCols = $pdo->query("SHOW COLUMNS FROM ceps_rondines_recorridos")->fetchAll(PDO::FETCH_COLUMN);
+            if (!in_array('retrasos_count', $rCols, true)) {
+                $pdo->exec("ALTER TABLE ceps_rondines_recorridos ADD COLUMN retrasos_count INT UNSIGNED NOT NULL DEFAULT 0 AFTER duracion_minutos");
+            }
+            if (!in_array('saltos_count', $rCols, true)) {
+                $pdo->exec("ALTER TABLE ceps_rondines_recorridos ADD COLUMN saltos_count INT UNSIGNED NOT NULL DEFAULT 0 AFTER retrasos_count");
+            }
+            $lCols = $pdo->query("SHOW COLUMNS FROM ceps_rondines_lecturas")->fetchAll(PDO::FETCH_COLUMN);
+            if (!in_array('tramo_minutos', $lCols, true)) {
+                $pdo->exec("ALTER TABLE ceps_rondines_lecturas ADD COLUMN tramo_minutos INT UNSIGNED NOT NULL DEFAULT 0 AFTER longitud");
+            }
+            if (!in_array('fuera_secuencia', $lCols, true)) {
+                $pdo->exec("ALTER TABLE ceps_rondines_lecturas ADD COLUMN fuera_secuencia TINYINT(1) NOT NULL DEFAULT 0 AFTER tramo_minutos");
+            }
+            if (!in_array('motivo_manual', $lCols, true)) {
+                $pdo->exec("ALTER TABLE ceps_rondines_lecturas ADD COLUMN motivo_manual VARCHAR(255) NULL AFTER fuera_secuencia");
+            }
+            $pdo->exec("ALTER TABLE ceps_rondines_lecturas MODIFY COLUMN metodo ENUM('QR','NFC','MANUAL') NOT NULL DEFAULT 'QR'");
+        } catch (\Throwable $e) {}
+    }
     private static function fixDefaultBrpPlanta(PDO $pdo): void
     {
         try {
@@ -116,7 +143,19 @@ class RondinesController
     public static function recorridos(): array
     {
         $pdo = Database::conn();
+        self::ensurePatrolSchema($pdo);
         $rows = $pdo->query("SELECT r.*, c.nombre AS circuito_nombre, p.nombre AS planta_nombre FROM ceps_rondines_recorridos r JOIN ceps_rondines_circuitos c ON c.id = r.circuito_id JOIN ceps_plantas p ON p.id = c.planta_id ORDER BY r.fecha_inicio DESC LIMIT 100")->fetchAll();
+        $lecStmt = $pdo->prepare("SELECT l.*, ch.orden, ch.nombre_punto, ch.codigo_qr_nfc, ch.tolerancia_min FROM ceps_rondines_lecturas l JOIN ceps_rondines_checkpoints ch ON ch.id = l.checkpoint_id WHERE l.recorrido_id = ? ORDER BY l.id ASC");
+        $chkStmt = $pdo->prepare("SELECT id, orden, nombre_punto, codigo_qr_nfc, tolerancia_min FROM ceps_rondines_checkpoints WHERE circuito_id = ? ORDER BY orden ASC");
+        foreach ($rows as &$r) {
+            $lecStmt->execute([(int) $r['id']]);
+            $lecturas = $lecStmt->fetchAll(PDO::FETCH_ASSOC);
+            $r['lecturas'] = $lecturas;
+            $chkStmt->execute([(int) $r['circuito_id']]);
+            $allPts = $chkStmt->fetchAll(PDO::FETCH_ASSOC);
+            $visitedIds = array_flip(array_map(static fn ($l) => (int) $l['checkpoint_id'], $lecturas));
+            $r['puntos_omitidos'] = array_values(array_filter($allPts, static fn ($pt) => !isset($visitedIds[(int) $pt['id']])));
+        }
         return ['status' => 'ok', 'data' => $rows];
     }
 
@@ -141,10 +180,17 @@ class RondinesController
     public static function escanear(): array
     {
         $pdo = Database::conn();
+        self::ensurePatrolSchema($pdo);
         $data = json_decode(file_get_contents('php://input') ?: '[]', true) ?: $_POST;
         $recId = (int) ($data['recorrido_id'] ?? 0);
         $codigo = trim((string) ($data['codigo_qr_nfc'] ?? ''));
-        $metodo = ($data['metodo'] ?? 'QR') === 'NFC' ? 'NFC' : 'QR';
+        $rawMet = strtoupper(trim((string) ($data['metodo'] ?? 'QR')));
+        $metodo = in_array($rawMet, ['QR', 'NFC', 'MANUAL'], true) ? $rawMet : 'QR';
+        $motivoManual = trim((string) ($data['motivo_manual'] ?? ''));
+        if ($metodo === 'MANUAL' && $motivoManual === '') {
+            http_response_code(422);
+            return ['status' => 'error', 'message' => 'El motivo es obligatorio para captura manual de checkpoint.'];
+        }
 
         $recStmt = $pdo->prepare('SELECT * FROM ceps_rondines_recorridos WHERE id = ?');
         $recStmt->execute([$recId]);
@@ -152,6 +198,10 @@ class RondinesController
         if (! $rec) {
             http_response_code(404);
             return ['status' => 'error', 'message' => 'Recorrido no encontrado.'];
+        }
+        if (!empty($rec['fecha_fin'])) {
+            http_response_code(409);
+            return ['status' => 'error', 'message' => 'Este recorrido ya fue finalizado.'];
         }
 
         $chkStmt = $pdo->prepare('SELECT * FROM ceps_rondines_checkpoints WHERE circuito_id = ? AND codigo_qr_nfc = ?');
@@ -162,23 +212,49 @@ class RondinesController
             return ['status' => 'error', 'message' => 'Checkpoint QR/NFC no pertenece a este circuito.'];
         }
 
-        $pdo->prepare('INSERT INTO ceps_rondines_lecturas (recorrido_id, checkpoint_id, leido_en, metodo, latitud, longitud) VALUES (?,?,NOW(),?,?,?)')
-            ->execute([$recId, $chk['id'], $metodo, $data['latitud'] ?? null, $data['longitud'] ?? null]);
+        $lastStmt = $pdo->prepare('SELECT l.leido_en, ch.orden FROM ceps_rondines_lecturas l JOIN ceps_rondines_checkpoints ch ON ch.id = l.checkpoint_id WHERE l.recorrido_id = ? ORDER BY l.id DESC LIMIT 1');
+        $lastStmt->execute([$recId]);
+        $lastLec = $lastStmt->fetch(PDO::FETCH_ASSOC);
+        $prevTime = $lastLec ? strtotime((string) $lastLec['leido_en']) : strtotime((string) $rec['fecha_inicio']);
+        $tramoMin = max(0, (int) round((time() - $prevTime) / 60));
+
+        $expectedOrden = $lastLec ? ((int) $lastLec['orden'] + 1) : 1;
+        $fueraSecuencia = ((int) $chk['orden'] !== $expectedOrden) ? 1 : 0;
+        $tolerancia = max(1, (int) ($chk['tolerancia_min'] ?? 15));
+        $conRetraso = ($tramoMin > $tolerancia) ? 1 : 0;
+
+        $pdo->prepare('INSERT INTO ceps_rondines_lecturas (recorrido_id, checkpoint_id, leido_en, metodo, latitud, longitud, tramo_minutos, fuera_secuencia, motivo_manual) VALUES (?,?,NOW(),?,?,?,?,?,?)')
+            ->execute([$recId, $chk['id'], $metodo, $data['latitud'] ?? null, $data['longitud'] ?? null, $tramoMin, $fueraSecuencia, $motivoManual !== '' ? $motivoManual : null]);
 
         $cntStmt = $pdo->prepare('SELECT COUNT(DISTINCT checkpoint_id) FROM ceps_rondines_lecturas WHERE recorrido_id = ?');
         $cntStmt->execute([$recId]);
         $completados = (int) $cntStmt->fetchColumn();
 
-        $semaforo = $completados >= (int) $rec['puntos_totales'] ? 'VERDE' : 'EN_CURSO';
-        $pdo->prepare('UPDATE ceps_rondines_recorridos SET puntos_completados = ?, semaforo = ? WHERE id = ?')
-            ->execute([$completados, $semaforo, $recId]);
+        $retrasos = (int) ($rec['retrasos_count'] ?? 0) + $conRetraso;
+        $saltos = (int) ($rec['saltos_count'] ?? 0) + $fueraSecuencia;
+        $semaforo = 'AMARILLO';
+        if ($completados >= (int) $rec['puntos_totales']) {
+            $semaforo = ($saltos > 0) ? 'ROJO' : (($retrasos > 0) ? 'AMARILLO' : 'VERDE');
+        }
+        $pdo->prepare('UPDATE ceps_rondines_recorridos SET puntos_completados = ?, semaforo = ?, retrasos_count = ?, saltos_count = ? WHERE id = ?')
+            ->execute([$completados, $semaforo, $retrasos, $saltos, $recId]);
 
-        return ['status' => 'ok', 'puntos_completados' => $completados, 'puntos_totales' => (int) $rec['puntos_totales'], 'semaforo' => $semaforo];
+        return [
+            'status' => 'ok',
+            'puntos_completados' => $completados,
+            'puntos_totales' => (int) $rec['puntos_totales'],
+            'semaforo' => $semaforo,
+            'tramo_minutos' => $tramoMin,
+            'fuera_secuencia' => (bool) $fueraSecuencia,
+            'orden_leido' => (int) $chk['orden'],
+            'nombre_punto' => $chk['nombre_punto'],
+        ];
     }
 
     public static function finalizar(): array
     {
         $pdo = Database::conn();
+        self::ensurePatrolSchema($pdo);
         $data = json_decode(file_get_contents('php://input') ?: '[]', true) ?: $_POST;
         $recId = (int) ($data['recorrido_id'] ?? 0);
         $recStmt = $pdo->prepare('SELECT * FROM ceps_rondines_recorridos WHERE id = ?');
@@ -188,7 +264,21 @@ class RondinesController
             http_response_code(404);
             return ['status' => 'error', 'message' => 'Recorrido no encontrado.'];
         }
-        $semaforo = (int) $rec['puntos_completados'] >= (int) $rec['puntos_totales'] ? 'VERDE' : 'ROJO';
+        if (!empty($rec['fecha_fin'])) {
+            http_response_code(409);
+            return ['status' => 'error', 'message' => 'Este recorrido ya fue finalizado anteriormente.'];
+        }
+        $completados = (int) $rec['puntos_completados'];
+        $totales = (int) $rec['puntos_totales'];
+        $retrasos = (int) ($rec['retrasos_count'] ?? 0);
+        $saltos = (int) ($rec['saltos_count'] ?? 0);
+        if ($completados < $totales || $saltos > 0) {
+            $semaforo = 'ROJO';
+        } elseif ($retrasos > 0) {
+            $semaforo = 'AMARILLO';
+        } else {
+            $semaforo = 'VERDE';
+        }
         $duracion = max(1, (int) round((time() - strtotime((string) $rec['fecha_inicio'])) / 60));
         $pdo->prepare('UPDATE ceps_rondines_recorridos SET fecha_fin = NOW(), semaforo = ?, duracion_minutos = ? WHERE id = ?')
             ->execute([$semaforo, $duracion, $recId]);
