@@ -6,23 +6,58 @@ use ZipArchive;
 
 /**
  * Minimal, zero-dependency native OOXML (.xlsx) generator using ZipArchive.
- * Supports multiple named worksheets, exact column letters (including sparse columns like B..U),
- * and proper XML escaping without corrupt-file warnings in Microsoft Excel.
+ * Strictly orders <cols> and <c> elements by column index, strips invalid XML 1.0
+ * control characters, and sanitizes worksheet names so Microsoft Excel Desktop
+ * (Windows & Mac) opens every workbook cleanly with zero repair warnings.
  */
 class XlsxBuilder
 {
+    private static function colToIndex(string $colLetter): int
+    {
+        $colIdx = 0;
+        $u = strtoupper(trim($colLetter));
+        for ($k = 0; $k < strlen($u); $k++) {
+            $c = ord($u[$k]);
+            if ($c >= 65 && $c <= 90) {
+                $colIdx = $colIdx * 26 + ($c - 64);
+            }
+        }
+        return $colIdx;
+    }
+
+    private static function stripXmlControlChars(string $s): string
+    {
+        $clean = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $s);
+        return $clean !== null ? $clean : '';
+    }
+
+    private static function sanitizeSheetName(string $name, int $idx): string
+    {
+        $clean = self::stripXmlControlChars($name);
+        $clean = preg_replace('/[:\\\/\?\*\[\]]/', ' ', $clean) ?? $clean;
+        $clean = trim(preg_replace('/\s+/', ' ', $clean) ?? $clean);
+        if ($clean === '') {
+            $clean = 'Hoja ' . ($idx + 1);
+        }
+        return mb_substr($clean, 0, 31, 'UTF-8');
+    }
+
     /**
      * @param array<int, array{name: string, rows: array<int, array<string, string|int|float|null>>}> $sheets
      */
     public static function buildBinary(array $sheets): string
     {
+        if (empty($sheets)) {
+            $sheets = [['name' => 'Datos', 'rows' => [['A' => 'Sin datos']]]];
+        }
+
         $tmp = tempnam(sys_get_temp_dir(), 'ceps_xlsx_');
         $zip = new ZipArchive();
         if ($zip->open($tmp, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
             throw new \RuntimeException('No se pudo inicializar ZipArchive para .xlsx');
         }
 
-        $esc = static fn (string $s): string => htmlspecialchars($s, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+        $esc = static fn (string $s): string => htmlspecialchars(self::stripXmlControlChars($s), ENT_XML1 | ENT_QUOTES, 'UTF-8');
 
         // [Content_Types].xml
         $ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -46,7 +81,7 @@ class XlsxBuilder
             . '</Relationships>'
         );
 
-        // xl/styles.xml (CEPS Paso del Norte #0A162B header + white bold text)
+        // xl/styles.xml (CEPS Paso del Norte #0A162B header + white bold text + gold border)
         $zip->addFromString('xl/styles.xml',
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
@@ -68,6 +103,7 @@ class XlsxBuilder
             . '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
             . '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>'
             . '</cellXfs>'
+            . '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
             . '</styleSheet>'
         );
 
@@ -78,31 +114,41 @@ class XlsxBuilder
         $wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">';
 
+        $usedNames = [];
         foreach ($sheets as $idx => $sh) {
             $n = $idx + 1;
-            $wb .= "<sheet name=\"{$esc($sh['name'])}\" sheetId=\"{$n}\" r:id=\"rId{$n}\"/>";
+            $sName = self::sanitizeSheetName((string) ($sh['name'] ?? ''), $idx);
+            if (isset($usedNames[$sName])) {
+                $sName = mb_substr($sName, 0, 28, 'UTF-8') . " ({$n})";
+            }
+            $usedNames[$sName] = true;
+
+            $wb .= "<sheet name=\"{$esc($sName)}\" sheetId=\"{$n}\" r:id=\"rId{$n}\"/>";
             $wbRels .= "<Relationship Id=\"rId{$n}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet{$n}.xml\"/>";
 
-            $colWidths = [];
+            // Compute column widths keyed by numeric colIdx, sorted strictly ascending
+            $colWidthsByIdx = [];
             foreach ($sh['rows'] as $cols) {
                 foreach ($cols as $colLetter => $val) {
                     if ($val === null || $val === '') {
                         continue;
                     }
-                    $len = mb_strlen((string) $val, 'UTF-8');
-                    if (!isset($colWidths[$colLetter]) || $len > $colWidths[$colLetter]) {
-                        $colWidths[$colLetter] = $len;
+                    $cIdx = self::colToIndex((string) $colLetter);
+                    if ($cIdx <= 0) {
+                        continue;
+                    }
+                    $len = mb_strlen(self::stripXmlControlChars((string) $val), 'UTF-8');
+                    if (!isset($colWidthsByIdx[$cIdx]) || $len > $colWidthsByIdx[$cIdx]) {
+                        $colWidthsByIdx[$cIdx] = $len;
                     }
                 }
             }
+            ksort($colWidthsByIdx, SORT_NUMERIC);
+
             $colsXml = '';
-            if (!empty($colWidths)) {
+            if (!empty($colWidthsByIdx)) {
                 $colsXml .= '<cols>';
-                foreach ($colWidths as $colLetter => $maxLen) {
-                    $colIdx = 0;
-                    for ($k = 0; $k < strlen($colLetter); $k++) {
-                        $colIdx = $colIdx * 26 + (ord($colLetter[$k]) - 64);
-                    }
+                foreach ($colWidthsByIdx as $colIdx => $maxLen) {
                     $w = max(12, min(48, $maxLen + 4));
                     $colsXml .= "<col min=\"{$colIdx}\" max=\"{$colIdx}\" width=\"{$w}\" customWidth=\"1\"/>";
                 }
@@ -115,17 +161,34 @@ class XlsxBuilder
                 . '<sheetData>';
             foreach ($sh['rows'] as $rIdx => $cols) {
                 $rowNum = $rIdx + 1;
-                $ws .= "<row r=\"{$rowNum}\">";
+                // Sort cells within the row strictly by column index ascending
+                $sortedCells = [];
                 foreach ($cols as $colLetter => $val) {
                     if ($val === null || $val === '') {
                         continue;
                     }
+                    $cIdx = self::colToIndex((string) $colLetter);
+                    if ($cIdx <= 0) {
+                        continue;
+                    }
+                    $sortedCells[$cIdx] = [strtoupper(trim((string) $colLetter)), $val];
+                }
+                ksort($sortedCells, SORT_NUMERIC);
+
+                $ws .= "<row r=\"{$rowNum}\">";
+                foreach ($sortedCells as [$colLetter, $val]) {
                     $ref = "{$colLetter}{$rowNum}";
                     $style = $rowNum === 1 ? ' s="1"' : '';
                     if (is_int($val) || is_float($val)) {
+                        if (is_nan((float) $val) || is_infinite((float) $val)) {
+                            continue;
+                        }
                         $ws .= "<c r=\"{$ref}\"{$style}><v>{$val}</v></c>";
                     } else {
-                        $s = (string) $val;
+                        $s = self::stripXmlControlChars((string) $val);
+                        if ($s === '') {
+                            continue;
+                        }
                         if (preg_match('/^[=+\-@]/', $s)) {
                             $s = "'" . $s;
                         }
@@ -139,7 +202,7 @@ class XlsxBuilder
         }
 
         $wb .= '</sheets></workbook>';
-        $wbRels .= "<Relationship Id=\"rId99\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/></Relationships>";
+        $wbRels .= '<Relationship Id="rId99" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
 
         $zip->addFromString('xl/workbook.xml', $wb);
         $zip->addFromString('xl/_rels/workbook.xml.rels', $wbRels);

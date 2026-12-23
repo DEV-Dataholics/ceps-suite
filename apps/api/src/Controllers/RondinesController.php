@@ -385,6 +385,7 @@ class RondinesController
             ['name' => 'RECORRIDOS RONDINES', 'rows' => $recRows],
             ['name' => 'DETALLE PUNTOS Y TRAMOS', 'rows' => $detRows],
         ]);
+        while (ob_get_level() > 0) { ob_end_clean(); }
         header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         header('Content-Disposition: attachment; filename="CEPS_Rondines_Cliente_' . date('Y-m-d') . '.xlsx"');
         header('Content-Length: ' . strlen($bin));

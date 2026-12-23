@@ -571,6 +571,7 @@ final class ReportesStpsController
             $fname = 'CEPS_Reporte1_Oficial_STPS_Sem' . $data['periodo']['semana'] . '_' . $data['periodo']['anio'] . '.xlsx';
         }
 
+        while (ob_get_level() > 0) { ob_end_clean(); }
         header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         header('Content-Disposition: attachment; filename="' . $fname . '"');
         header('Content-Length: ' . strlen($bin));

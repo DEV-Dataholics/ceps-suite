@@ -550,6 +550,7 @@ class ChecadasController
             ['name' => 'SABANA SEMANAL', 'rows' => $sabRows],
         ]);
 
+        while (ob_get_level() > 0) { ob_end_clean(); }
         header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         header('Content-Disposition: attachment; filename="CEPS_Nomina_Sem' . $semana . '_' . $anio . '.xlsx"');
         header('Content-Length: ' . strlen($bin));
