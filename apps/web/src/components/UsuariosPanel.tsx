@@ -393,7 +393,7 @@ export function UsuariosPanel() {
               onChange={(e) => setDemoSemana(Number(e.target.value))}
               className="rounded-xl border border-white/15 bg-slate-950 px-3 py-2 text-xs text-white"
             >
-              {Array.from({ length: 52 }, (_, i) => i + 1).map((w) => (
+              {Array.from({ length: 53 }, (_, i) => i + 1).map((w) => (
                 <option key={w} value={w}>Semana {w}</option>
               ))}
             </select>

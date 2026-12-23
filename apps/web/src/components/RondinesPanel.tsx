@@ -1,3 +1,4 @@
+import { getJuarezDateStr } from '../lib/juarezDate'
 import { cacheCircuitos, enqueueOffline, getCachedCircuitos } from '../lib/offlineQueue'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { startSafeQrScanner, stopSafeQrScanner, formatCameraErrorMessage } from '../lib/qrScannerHelper'
@@ -86,7 +87,7 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `CEPS_Rondines_Cliente_${new Date().toISOString().slice(0, 10)}.xlsx`
+      a.download = `CEPS_Rondines_Cliente_${getJuarezDateStr()}.xlsx`
       document.body.appendChild(a)
       a.click()
       a.remove()
@@ -558,7 +559,7 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
     y = drawAlignedTable(doc, y, cols, rows, addHeader)
     drawSignatureBlock(doc, y, addHeader)
     addPageFooters(doc)
-    doc.save(`CEPS_Rondines_${new Date().toISOString().slice(0, 10)}.pdf`)
+    doc.save(`CEPS_Rondines_${getJuarezDateStr()}.pdf`)
   }
 
   const pct = recorridoActivo ? Math.round((recorridoActivo.completados / Math.max(1, recorridoActivo.totales)) * 100) : 0

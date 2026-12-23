@@ -1,3 +1,4 @@
+import { getJuarezDateStr } from '../lib/juarezDate'
 import { enqueueOffline } from '../lib/offlineQueue'
 import { sugerirAjustePuesto } from '../lib/api'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -322,7 +323,7 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `CEPS_Nomina_${new Date().toISOString().slice(0, 10)}.xlsx`
+      a.download = `CEPS_Nomina_${getJuarezDateStr()}.xlsx`
       document.body.appendChild(a)
       a.click()
       a.remove()
@@ -459,7 +460,7 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
     y = drawAlignedTable(doc, y, cols, rows, addHeader)
     drawSignatureBlock(doc, y, addHeader)
     addPageFooters(doc)
-    doc.save(`CEPS_Asistencia_${new Date().toISOString().slice(0, 10)}.pdf`)
+    doc.save(`CEPS_Asistencia_${getJuarezDateStr()}.pdf`)
   }
 
   if (user.perfil === 'Caseta / Guardia' || modoCaseta) {

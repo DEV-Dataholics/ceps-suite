@@ -1,3 +1,4 @@
+import { getJuarezDateStr } from '../lib/juarezDate'
 import { useEffect, useState } from 'react'
 import {
   AlertTriangle,
@@ -62,7 +63,7 @@ export function InicioPanel({ perfil, nombreUsuario, onNavigate }: Props) {
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `CEPS_Nomina_${new Date().toISOString().slice(0, 10)}.xlsx`
+      a.download = `CEPS_Nomina_${getJuarezDateStr()}.xlsx`
       document.body.appendChild(a)
       a.click()
       a.remove()

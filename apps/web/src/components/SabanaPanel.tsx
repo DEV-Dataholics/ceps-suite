@@ -1,3 +1,4 @@
+import { getJuarezIsoWeekAndYear, getIsoWeeksInYear } from '../lib/juarezDate'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { CalendarDays, Search, AlertTriangle, CheckCircle2, Users, X, Sparkles, FileSpreadsheet } from 'lucide-react'
 import type { PerfilCeps } from '../App'
@@ -75,17 +76,9 @@ const EXCEPCIONES = [
 
 const DIAS_CORTO = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 
-function getIsoWeek(d = new Date()): number {
-  const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()))
-  const dayNum = date.getUTCDay() || 7
-  date.setUTCDate(date.getUTCDate() + 4 - dayNum)
-  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1))
-  return Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7)
-}
-
 export function SabanaPanel({ zonas, plantas, puestos = [], perfil, initialFiltro = 'TODOS' }: Props & { initialFiltro?: 'TODOS' | 'VACIOS' | 'PREVENTIVO' | 'MEDIA' | 'CRITICA' }) {
-  const [anio, setAnio] = useState<number>(() => new Date().getFullYear())
-  const [semana, setSemana] = useState<number>(() => getIsoWeek())
+  const [anio, setAnio] = useState<number>(() => getJuarezIsoWeekAndYear().anio)
+  const [semana, setSemana] = useState<number>(() => getJuarezIsoWeekAndYear().semana)
   const [zona, setZona] = useState('TODAS')
   const [plantaId, setPlantaId] = useState('0')
   const [busqueda, setBusqueda] = useState('')
@@ -403,7 +396,7 @@ export function SabanaPanel({ zonas, plantas, puestos = [], perfil, initialFiltr
               onChange={(e) => setSemana(Number(e.target.value))}
               className="w-full bg-transparent text-xs font-bold text-white focus:outline-none"
             >
-              {Array.from({ length: 52 }, (_, i) => i + 1).map((w) => (
+              {Array.from({ length: getIsoWeeksInYear(anio) }, (_, i) => i + 1).map((w) => (
                 <option key={w} value={w} className="bg-slate-900">Semana {w}</option>
               ))}
             </select>

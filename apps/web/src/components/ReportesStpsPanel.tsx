@@ -1,3 +1,4 @@
+import { getJuarezIsoWeekAndYear, getIsoWeeksInYear } from '../lib/juarezDate'
 import { useEffect, useState } from 'react'
 import { jsPDF } from 'jspdf'
 import { ShieldCheck, FileSpreadsheet, FileText, AlertTriangle, Download, Filter } from 'lucide-react'
@@ -89,8 +90,8 @@ function getIsoWeek(): number {
 export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
   const puedeVerR2 = perfil === 'NOMINAS_STPS' || perfil === 'ADMIN'
   const [subTab, setSubTab] = useState<'reporte1' | 'reporte2'>('reporte1')
-  const [semana, setSemana] = useState<number>(getIsoWeek())
-  const [anio, setAnio] = useState<number>(new Date().getFullYear())
+  const [semana, setSemana] = useState<number>(() => getJuarezIsoWeekAndYear().semana)
+  const [anio, setAnio] = useState<number>(() => getJuarezIsoWeekAndYear().anio)
   const [fechaInicio, setFechaInicio] = useState<string>('')
   const [fechaFin, setFechaFin] = useState<string>('')
   const [zonaId, setZonaId] = useState<string>('')
@@ -461,13 +462,30 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
 
         <div className="grid grid-cols-2 md:grid-cols-6 gap-2.5 items-end bg-slate-950/60 p-3 rounded-xl border border-white/10">
           <div>
+            <label className="block text-[11px] font-semibold text-slate-300 mb-1">Año</label>
+            <select
+              value={anio}
+              onChange={(e) => {
+                const ny = Number(e.target.value)
+                setAnio(ny)
+                const maxW = getIsoWeeksInYear(ny)
+                if (semana > maxW) setSemana(maxW)
+              }}
+              className="w-full rounded-lg border border-white/15 px-2.5 py-1.5 text-xs bg-slate-900 text-white focus:outline-none focus:border-sky-400"
+            >
+              {[2025, 2026, 2027].map((y) => (
+                <option key={y} value={y}>{y}</option>
+              ))}
+            </select>
+          </div>
+          <div>
             <label className="block text-[11px] font-semibold text-slate-300 mb-1">Semana Operativa</label>
             <select
               value={semana}
               onChange={(e) => setSemana(Number(e.target.value))}
               className="w-full rounded-lg border border-white/15 px-2.5 py-1.5 text-xs bg-slate-900 text-white focus:outline-none focus:border-sky-400"
             >
-              {Array.from({ length: 52 }, (_, i) => i + 1).map((w) => (
+              {Array.from({ length: getIsoWeeksInYear(anio) }, (_, i) => i + 1).map((w) => (
                 <option key={w} value={w}>
                   Semana {w}
                 </option>

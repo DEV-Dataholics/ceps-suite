@@ -114,7 +114,8 @@ final class ReportesStpsController
         }
 
         $dt = new \DateTime();
-        $dt->setISODate($anio, max(1, min(52, $semana)), 1);
+        $maxWeeks = (int) (new \DateTime("{$anio}-12-28"))->format('W');
+        $dt->setISODate($anio, max(1, min($maxWeeks, $semana)), 1);
         $inicio = $dt->format('Y-m-d');
         $dt->modify('+6 days');
         $fin = $dt->format('Y-m-d');
