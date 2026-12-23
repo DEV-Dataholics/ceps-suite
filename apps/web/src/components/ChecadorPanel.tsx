@@ -3,6 +3,7 @@ import { sugerirAjustePuesto } from '../lib/api'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Camera, MapPin, QrCode, FileSpreadsheet, FileText, CheckCircle2, Search, UserPlus, Sun, Moon, ShieldAlert, AlertTriangle } from 'lucide-react'
 import { Html5Qrcode } from 'html5-qrcode'
+import { startSafeQrScanner, stopSafeQrScanner, formatCameraErrorMessage } from '../lib/qrScannerHelper'
 import { apiFetch, withTokenUrl, type AuthUser } from '../lib/api'
 import { ManifiestoLftModal } from './ManifiestoLftModal'
 import { ChecadorCasetaWizard } from './ChecadorCasetaWizard'
@@ -228,35 +229,44 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
     )
   }
 
+  useEffect(() => {
+    return () => {
+      void stopSafeQrScanner(scannerRef.current)
+      scannerRef.current = null
+    }
+  }, [])
+
   const toggleScanner = async () => {
     if (scanning) {
-      await scannerRef.current?.stop().catch(() => undefined)
+      await stopSafeQrScanner(scannerRef.current)
+      scannerRef.current = null
       setScanning(false)
       return
     }
+    setErr('')
     setScanning(true)
+    setMsg('Activando cámara...')
     setTimeout(async () => {
       try {
-        const qr = new Html5Qrcode('ceps-qr-reader')
+        const { qr } = await startSafeQrScanner('ceps-qr-reader', (decoded) => {
+          setQrToken(decoded)
+          const match = empleados.find((e) => e.qr_token === decoded || e.numero_empleado === decoded)
+          if (match) {
+            setEmpleadoId(String(match.id))
+            setEsOtros(false)
+            setManualOtros(false)
+          }
+          void stopSafeQrScanner(qr).then(() => {
+            scannerRef.current = null
+            setScanning(false)
+          })
+        })
         scannerRef.current = qr
-        await qr.start(
-          { facingMode: 'environment' },
-          { fps: 10, qrbox: 220 },
-          (decoded) => {
-            setQrToken(decoded)
-            const match = empleados.find((e) => e.qr_token === decoded || e.numero_empleado === decoded)
-            if (match) {
-              setEmpleadoId(String(match.id))
-              setEsOtros(false)
-              setManualOtros(false)
-            }
-            void qr.stop().then(() => setScanning(false))
-          },
-          () => undefined,
-        )
-      } catch {
+        setMsg('')
+      } catch (e) {
         setScanning(false)
-        setErr('Cámara no disponible para QR; puedes seleccionar guardia o capturar token manual.')
+        setMsg('')
+        setErr(formatCameraErrorMessage(e))
       }
     }, 100)
   }

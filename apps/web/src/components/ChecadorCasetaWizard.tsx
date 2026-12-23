@@ -2,6 +2,7 @@ import { enqueueOffline } from '../lib/offlineQueue'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { QrCode, Search, Users, Clock, CheckCircle2, ArrowLeft, Camera, AlertTriangle, RefreshCw } from 'lucide-react'
 import { Html5Qrcode } from 'html5-qrcode'
+import { startSafeQrScanner, stopSafeQrScanner, formatCameraErrorMessage } from '../lib/qrScannerHelper'
 import { apiFetch, type AuthUser } from '../lib/api'
 import { ManifiestoLftModal } from './ManifiestoLftModal'
 
@@ -108,6 +109,8 @@ export function ChecadorCasetaWizard({ plantas, empleados, registros, onRegister
   } | null>(null)
   const [countdown, setCountdown] = useState(4)
   const scannerRef = useRef<Html5Qrcode | null>(null)
+  const [camLoading, setCamLoading] = useState(false)
+  const [camUsbInput, setCamUsbInput] = useState('')
 
   // Live Ciudad Juarez clock
   useEffect(() => {
@@ -167,39 +170,67 @@ export function ChecadorCasetaWizard({ plantas, empleados, registros, onRegister
       .catch(() => setHorasSemana(null))
   }, [selectedEmp])
 
+  const procesarQrLeido = (decoded: string) => {
+    const clean = (decoded || '').trim()
+    if (!clean) return
+    const emp = empleados.find((e) => e.qr_token === clean || e.numero_empleado === clean)
+    if (emp) {
+      void stopSafeQrScanner(scannerRef.current)
+      scannerRef.current = null
+      setQrToken(clean)
+      setSelectedEmp(emp)
+      setEsApoyo(Boolean(plantaActiva && emp.planta_base_id !== plantaActiva.id))
+      setSubMode('MENU')
+      setStep('ACTION')
+      setErr('')
+    } else {
+      setErr(`Código QR no reconocido (${clean}).`)
+    }
+  }
+
+  const handleQrImageCaseta = async (file: File | undefined) => {
+    if (!file) return
+    setErr('')
+    try {
+      const qr = new Html5Qrcode('ceps-caseta-qr-file-tmp')
+      const decoded = await qr.scanFile(file, false)
+      procesarQrLeido(decoded)
+    } catch {
+      setErr('No se detectó un código QR válido en la imagen seleccionada.')
+    }
+  }
+
   // QR Scanner lifecycle
   useEffect(() => {
     if (subMode !== 'QR') return
     let active = true
-    const elemId = 'ceps-caseta-qr-reader'
-    const qr = new Html5Qrcode(elemId)
-    scannerRef.current = qr
-    qr.start(
-      { facingMode: 'environment' },
-      { fps: 10, qrbox: { width: 230, height: 230 } },
-      (decoded) => {
+    setCamLoading(true)
+    setErr('')
+    const timer = window.setTimeout(() => {
+      startSafeQrScanner('ceps-caseta-qr-reader', (decoded) => {
         if (!active) return
-        const emp = empleados.find((e) => e.qr_token === decoded || e.numero_empleado === decoded)
-        if (emp) {
-          void qr.stop().catch(() => {})
-          setQrToken(decoded)
-          setSelectedEmp(emp)
-          setEsApoyo(Boolean(plantaActiva && emp.planta_base_id !== plantaActiva.id))
-          setSubMode('MENU')
-          setStep('ACTION')
-          setErr('')
-        } else {
-          setErr(`Código QR no reconocido (${decoded}).`)
-        }
-      },
-      () => {}
-    ).catch(() => {
-      if (active) setErr('No se pudo iniciar la cámara para escanear QR.')
-    })
+        procesarQrLeido(decoded)
+      })
+        .then(({ qr }) => {
+          if (!active) {
+            void stopSafeQrScanner(qr)
+            return
+          }
+          scannerRef.current = qr
+        })
+        .catch((e) => {
+          if (active) setErr(formatCameraErrorMessage(e))
+        })
+        .finally(() => {
+          if (active) setCamLoading(false)
+        })
+    }, 80)
 
     return () => {
       active = false
-      void qr.stop().catch(() => {})
+      window.clearTimeout(timer)
+      setCamLoading(false)
+      void stopSafeQrScanner(scannerRef.current)
       scannerRef.current = null
     }
   }, [subMode, empleados, plantaActiva])
@@ -538,12 +569,43 @@ export function ChecadorCasetaWizard({ plantas, empleados, registros, onRegister
               )}
 
               {subMode === 'QR' && (
-                <div className="space-y-4">
-                  <div id="ceps-caseta-qr-reader" className="w-full max-w-sm mx-auto overflow-hidden rounded-2xl border border-sky-500/40 bg-black" />
+                <div className="space-y-3">
+                  {camLoading && (
+                    <div className="text-center text-xs font-bold text-sky-300 py-2">
+                      Activando cámara...
+                    </div>
+                  )}
+                  <div id="ceps-caseta-qr-reader" className="w-full max-w-sm mx-auto overflow-hidden rounded-2xl border border-sky-500/40 bg-slate-950 min-h-[180px]" />
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <label className="flex-1 py-3 px-4 rounded-xl border border-sky-500/40 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer">
+                      <Camera className="w-4 h-4" /> Subir foto de gafete QR
+                      <input type="file" accept="image/*" className="hidden" onChange={(e) => void handleQrImageCaseta(e.target.files?.[0])} />
+                    </label>
+                    <input
+                      type="text"
+                      value={camUsbInput}
+                      onChange={(e) => setCamUsbInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault()
+                          procesarQrLeido(camUsbInput)
+                          setCamUsbInput('')
+                        }
+                      }}
+                      placeholder="Lector USB / Token QR + Enter"
+                      className="flex-1 px-3 py-3 rounded-xl border border-white/15 bg-slate-950 text-xs text-white font-mono"
+                    />
+                  </div>
+                  <div id="ceps-caseta-qr-file-tmp" className="hidden" />
                   <button
                     type="button"
-                    onClick={() => setSubMode('MENU')}
-                    className="w-full py-3.5 rounded-xl border border-white/15 bg-slate-800 text-white font-bold flex items-center justify-center gap-2 cursor-pointer"
+                    onClick={() => {
+                      void stopSafeQrScanner(scannerRef.current)
+                      scannerRef.current = null
+                      setErr('')
+                      setSubMode('MENU')
+                    }}
+                    className="w-full py-3.5 rounded-xl border border-white/15 bg-slate-800 hover:bg-slate-700 text-white font-bold flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <ArrowLeft className="w-4 h-4" /> Regresar
                   </button>

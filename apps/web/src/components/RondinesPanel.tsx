@@ -1,6 +1,6 @@
 import { cacheCircuitos, enqueueOffline, getCachedCircuitos } from '../lib/offlineQueue'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Html5Qrcode } from 'html5-qrcode'
+import { startSafeQrScanner, stopSafeQrScanner, formatCameraErrorMessage } from '../lib/qrScannerHelper'
 import { Play, QrCode, CheckCircle2, AlertTriangle, FileText, Settings, Printer, Plus, Camera, Smartphone, Eye, X, FileSpreadsheet } from 'lucide-react'
 import { jsPDF } from 'jspdf'
 import QRCode from 'qrcode'
@@ -97,7 +97,7 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
       setDescargandoXlsx(false)
     }
   }
-  const qrCamRef = useRef<Html5Qrcode | null>(null)
+  const qrCamRef = useRef<any>(null)
 
   useEffect(() => {
     if (userName && !supervisor) setSupervisor(userName)
@@ -393,30 +393,38 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
 
   const escanear = () => enviarLectura(codigoScan, 'MANUAL', motivoManual)
 
+  useEffect(() => {
+    return () => {
+      void stopSafeQrScanner(qrCamRef.current)
+      qrCamRef.current = null
+    }
+  }, [])
+
   const toggleCamaraRondin = async () => {
     if (scanCamOpen) {
-      await qrCamRef.current?.stop().catch(() => undefined)
+      await stopSafeQrScanner(qrCamRef.current)
+      qrCamRef.current = null
       setScanCamOpen(false)
       return
     }
     setScanCamOpen(true)
     setErr('')
+    setMsg('Activando cámara...')
     setTimeout(async () => {
       try {
-        const qr = new Html5Qrcode('ceps-rondin-qr-cam')
+        const { qr } = await startSafeQrScanner('ceps-rondin-qr-cam', (decoded) => {
+          void stopSafeQrScanner(qr).then(() => {
+            qrCamRef.current = null
+            setScanCamOpen(false)
+          })
+          void enviarLectura(decoded, 'QR')
+        })
         qrCamRef.current = qr
-        await qr.start(
-          { facingMode: 'environment' },
-          { fps: 10, qrbox: { width: 220, height: 220 } },
-          (decoded) => {
-            void qr.stop().then(() => setScanCamOpen(false)).catch(() => setScanCamOpen(false))
-            void enviarLectura(decoded, 'QR')
-          },
-          () => undefined,
-        )
-      } catch {
+        setMsg('')
+      } catch (e) {
         setScanCamOpen(false)
-        setErr('No se pudo abrir la cámara trasera; verifica permisos o usa captura manual con motivo.')
+        setMsg('')
+        setErr(formatCameraErrorMessage(e))
       }
     }, 100)
   }
