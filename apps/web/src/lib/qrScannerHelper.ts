@@ -1,9 +1,5 @@
 import { Html5Qrcode } from 'html5-qrcode'
 
-export interface SafeQrHandle {
-  stop: () => Promise<void>
-}
-
 export async function stopSafeQrScanner(qr: Html5Qrcode | null | undefined): Promise<void> {
   if (!qr) return
   try {
@@ -23,7 +19,9 @@ export async function stopSafeQrScanner(qr: Html5Qrcode | null | undefined): Pro
 export async function startSafeQrScanner(
   elemId: string,
   onDecode: (decoded: string) => void,
+  opts?: { isCancelled?: () => boolean },
 ): Promise<{ qr: Html5Qrcode; stop: () => Promise<void> }> {
+  const cancelled = () => Boolean(opts?.isCancelled?.())
   if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
     throw new Error('Este navegador o equipo no dispone de acceso a cámara. Usa "Subir foto de gafete QR".')
   }
@@ -31,21 +29,31 @@ export async function startSafeQrScanner(
   let cameraConfig: string | MediaTrackConstraints = { facingMode: 'environment' }
   try {
     const cams = await Html5Qrcode.getCameras()
+    if (cancelled()) throw new Error('CANCELLED')
     if (cams && cams.length > 0) {
       const rear = cams.find((c) => /back|rear|environment|trasera/i.test(c.label))
       cameraConfig = rear ? rear.id : cams[0].id
     }
-  } catch {
-    // fallback to facingMode constraints
+  } catch (e) {
+    if (String((e as any)?.message || '') === 'CANCELLED') throw e
   }
 
+  if (cancelled()) throw new Error('CANCELLED')
   const qr = new Html5Qrcode(elemId)
   const cfg = { fps: 10, qrbox: { width: 220, height: 220 } }
   try {
     await qr.start(cameraConfig, cfg, onDecode, () => undefined)
-  } catch {
-    // Fallback to user-facing / default camera if environment failed
+  } catch (e) {
+    if (cancelled()) {
+      await stopSafeQrScanner(qr)
+      throw new Error('CANCELLED')
+    }
     await qr.start({ facingMode: 'user' }, cfg, onDecode, () => undefined)
+  }
+
+  if (cancelled()) {
+    await stopSafeQrScanner(qr)
+    throw new Error('CANCELLED')
   }
 
   return {

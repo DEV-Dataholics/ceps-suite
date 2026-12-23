@@ -115,6 +115,7 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
   }, [registros, bitPlantaId, bitTurno, bitFechaIni, bitFechaFin])
   const [descargandoExcel, setDescargandoExcel] = useState(false)
   const scannerRef = useRef<Html5Qrcode | null>(null)
+  const camCancelledRef = useRef(false)
 
   const canSupervisor = user.perfil === 'Jefe de Grupo / Supervisor' || user.perfil === 'Administrador'
 
@@ -231,6 +232,7 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
 
   useEffect(() => {
     return () => {
+      camCancelledRef.current = true
       void stopSafeQrScanner(scannerRef.current)
       scannerRef.current = null
     }
@@ -238,35 +240,45 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
 
   const toggleScanner = async () => {
     if (scanning) {
+      camCancelledRef.current = true
       await stopSafeQrScanner(scannerRef.current)
       scannerRef.current = null
       setScanning(false)
+      setMsg('')
       return
     }
+    camCancelledRef.current = false
     setErr('')
     setScanning(true)
     setMsg('Activando cámara...')
     setTimeout(async () => {
+      if (camCancelledRef.current) return
       try {
-        const { qr } = await startSafeQrScanner('ceps-qr-reader', (decoded) => {
-          setQrToken(decoded)
-          const match = empleados.find((e) => e.qr_token === decoded || e.numero_empleado === decoded)
-          if (match) {
-            setEmpleadoId(String(match.id))
-            setEsOtros(false)
-            setManualOtros(false)
-          }
-          void stopSafeQrScanner(qr).then(() => {
-            scannerRef.current = null
-            setScanning(false)
-          })
-        })
+        const { qr } = await startSafeQrScanner(
+          'ceps-qr-reader',
+          (decoded) => {
+            setQrToken(decoded)
+            const match = empleados.find((e) => e.qr_token === decoded || e.numero_empleado === decoded)
+            if (match) {
+              setEmpleadoId(String(match.id))
+              setEsOtros(false)
+              setManualOtros(false)
+            }
+            void stopSafeQrScanner(qr).then(() => {
+              scannerRef.current = null
+              setScanning(false)
+            })
+          },
+          { isCancelled: () => camCancelledRef.current },
+        )
         scannerRef.current = qr
         setMsg('')
       } catch (e) {
         setScanning(false)
         setMsg('')
-        setErr(formatCameraErrorMessage(e))
+        if (String((e as any)?.message || '') !== 'CANCELLED') {
+          setErr(formatCameraErrorMessage(e))
+        }
       }
     }, 100)
   }

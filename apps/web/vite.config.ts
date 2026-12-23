@@ -7,6 +7,12 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      workbox: {
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
+        navigateFallbackDenylist: [/^\/api\//, /\.xlsx$/i, /\.pdf$/i],
+      },
       manifest: {
         name: 'CEPS Checador — Control Operativo',
         short_name: 'CEPS Checador',

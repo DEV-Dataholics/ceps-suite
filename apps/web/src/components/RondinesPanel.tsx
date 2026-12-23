@@ -98,6 +98,7 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
     }
   }
   const qrCamRef = useRef<any>(null)
+  const ronCamCancelledRef = useRef(false)
 
   useEffect(() => {
     if (userName && !supervisor) setSupervisor(userName)
@@ -395,6 +396,7 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
 
   useEffect(() => {
     return () => {
+      ronCamCancelledRef.current = true
       void stopSafeQrScanner(qrCamRef.current)
       qrCamRef.current = null
     }
@@ -402,29 +404,39 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
 
   const toggleCamaraRondin = async () => {
     if (scanCamOpen) {
+      ronCamCancelledRef.current = true
       await stopSafeQrScanner(qrCamRef.current)
       qrCamRef.current = null
       setScanCamOpen(false)
+      setMsg('')
       return
     }
+    ronCamCancelledRef.current = false
     setScanCamOpen(true)
     setErr('')
     setMsg('Activando cámara...')
     setTimeout(async () => {
+      if (ronCamCancelledRef.current) return
       try {
-        const { qr } = await startSafeQrScanner('ceps-rondin-qr-cam', (decoded) => {
-          void stopSafeQrScanner(qr).then(() => {
-            qrCamRef.current = null
-            setScanCamOpen(false)
-          })
-          void enviarLectura(decoded, 'QR')
-        })
+        const { qr } = await startSafeQrScanner(
+          'ceps-rondin-qr-cam',
+          (decoded) => {
+            void stopSafeQrScanner(qr).then(() => {
+              qrCamRef.current = null
+              setScanCamOpen(false)
+            })
+            void enviarLectura(decoded, 'QR')
+          },
+          { isCancelled: () => ronCamCancelledRef.current },
+        )
         qrCamRef.current = qr
         setMsg('')
       } catch (e) {
         setScanCamOpen(false)
         setMsg('')
-        setErr(formatCameraErrorMessage(e))
+        if (String((e as any)?.message || '') !== 'CANCELLED') {
+          setErr(formatCameraErrorMessage(e))
+        }
       }
     }, 100)
   }
