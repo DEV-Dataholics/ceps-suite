@@ -56,7 +56,12 @@ export async function apiFetch(input: string, init: RequestInit = {}): Promise<R
   if (token && !headers.has('Authorization')) {
     headers.set('Authorization', `Bearer ${token}`)
   }
-  const res = await fetch(input, { ...init, headers })
+  let res: Response
+  try {
+    res = await fetch(input, { ...init, headers })
+  } catch {
+    throw new Error('No se pudo conectar con el servidor en este momento. Verifica tu conexión e intenta nuevamente.')
+  }
   if (res.status === 401 && !input.includes('/auth/login')) {
     setAuthToken(null)
     if (onUnauthorizedCb) onUnauthorizedCb()

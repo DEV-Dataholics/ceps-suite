@@ -302,24 +302,24 @@ export default function App() {
     <div className="min-h-screen flex flex-col bg-[#070B14] text-slate-100 pb-24 md:pb-10">
       {/* Glassmorphic Top Header */}
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0B1120]/85 backdrop-blur-md">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-[#0A162B] border border-[#D4AF37]/40 flex items-center justify-center shadow-lg shadow-sky-950/40 p-1">
+        <div className="max-w-screen-2xl mx-auto px-3 lg:px-5 py-2.5 flex items-center justify-between gap-2 flex-wrap lg:flex-nowrap">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#0A162B] border border-[#D4AF37]/40 flex items-center justify-center shadow-lg shadow-sky-950/40 p-1">
               <img src="/ceps-logo.png" alt="CEPS Paso del Norte" className="w-full h-full object-contain" />
             </div>
             <div>
-              <div className="font-extrabold tracking-tight text-base sm:text-lg text-white leading-tight">
+              <div className="font-extrabold tracking-tight text-sm sm:text-base text-white leading-tight whitespace-nowrap">
                 CEPS <span className="text-[#D4AF37]">PASO DEL NORTE</span>
               </div>
-              <div className="text-[11px] text-slate-400 hidden sm:block">
+              <div className="text-[10px] text-slate-400 hidden 2xl:block">
                 Seguridad Privada y Custodia · Control LFT / STPS
               </div>
             </div>
           </div>
 
-          {/* Desktop Navigation (>=1024px) */}
+          {/* Desktop Navigation (>=1024px) single-line */}
           {!isKioskOnly && (
-            <nav className="hidden lg:flex items-center gap-1.5 bg-slate-900/80 p-1 rounded-xl border border-white/10 flex-wrap">
+            <nav className="hidden lg:flex items-center gap-1 bg-slate-900/80 p-1 rounded-xl border border-white/10 flex-nowrap shrink-0">
               {tabs.map((t) => {
                 const Icon = t.icon
                 const active = tab === t.id
@@ -327,14 +327,15 @@ export default function App() {
                   <button
                     key={t.id}
                     onClick={() => setTab(t.id)}
-                    className={`inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition-all duration-200 ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer ${
                       active
                         ? 'bg-sky-500 text-white shadow-md shadow-sky-500/25'
                         : 'text-slate-400 hover:text-white hover:bg-white/5'
                     }`}
                   >
-                    <Icon className="w-4 h-4" />
-                    {t.desktopLabel}
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span className="2xl:hidden">{t.label}</span>
+                    <span className="hidden 2xl:inline">{t.desktopLabel}</span>
                   </button>
                 )
               })}
@@ -407,7 +408,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => void handleLogout()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 text-xs font-bold transition"
+              className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 text-xs font-bold whitespace-nowrap shrink-0 transition cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Cerrar Sesión</span>

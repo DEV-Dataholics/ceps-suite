@@ -1,7 +1,6 @@
 import { UserCheck } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Edit2, FileSpreadsheet, Plus, Printer, QrCode, Search, Upload, Users, X } from 'lucide-react'
-import * as XLSX from 'xlsx'
 import QRCode from 'qrcode'
 import { apiFetch } from '../lib/api'
 
@@ -245,6 +244,7 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
     setErr('')
     setMsg('')
     try {
+      const XLSX = await import('xlsx')
       const buf = await file.arrayBuffer()
       const wb = XLSX.read(buf, { type: 'array' })
       const sheet = wb.Sheets[wb.SheetNames[0]]
