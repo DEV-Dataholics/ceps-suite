@@ -237,6 +237,7 @@ try {
     http_response_code(404);
     echo json_encode(['status' => 'error', 'message' => "Ruta no encontrada: {$method} {$route}"], JSON_UNESCAPED_UNICODE);
 } catch (\Throwable $e) {
+    error_log('[CEPS-SUITE API ERROR] ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
     http_response_code(500);
-    echo json_encode(['status' => 'error', 'message' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['status' => 'error', 'message' => 'Ocurrió un error interno al procesar la solicitud. Por favor intente nuevamente.'], JSON_UNESCAPED_UNICODE);
 }
