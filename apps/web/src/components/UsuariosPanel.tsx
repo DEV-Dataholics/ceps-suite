@@ -26,14 +26,9 @@ export function UsuariosPanel() {
 
   const [resetId, setResetId] = useState<number | null>(null)
   const [resetPass, setResetPass] = useState('')
-  const [demoSemana, setDemoSemana] = useState<number>(() => {
-    const now = new Date()
-    const d = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()))
-    const dayNum = d.getUTCDay() || 7
-    d.setUTCDate(d.getUTCDate() + 4 - dayNum)
-    const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1))
-    return Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7)
-  })
+  const [demoAnio, setDemoAnio] = useState<number>(2026)
+  const [demoSemana, setDemoSemana] = useState<number>(49)
+  const [demoDuracion, setDemoDuracion] = useState<1 | 4>(4)
   const [demoLoading, setDemoLoading] = useState(false)
   const [demoResumen, setDemoResumen] = useState<Record<string, number> | null>(null)
   const [confirmLimpiarText, setConfirmLimpiarText] = useState('')
@@ -46,12 +41,16 @@ export function UsuariosPanel() {
     try {
       const res = await apiFetch('/api/v1/admin/demo-cargar', {
         method: 'POST',
-        body: JSON.stringify({ semana: demoSemana, anio: new Date().getFullYear() }),
+        body: JSON.stringify({ anio: demoAnio, semana: demoSemana, duracion: demoDuracion }),
       })
       const d = await res.json()
       if (!res.ok || d.status !== 'ok') throw new Error(d.message || 'Error cargando datos demo')
       setDemoResumen(d.resumen || null)
-      setMsg(`Semana ${demoSemana} de demostración cargada correctamente sobre el padrón real.`)
+      setMsg(
+        demoDuracion === 4
+          ? `4 semanas consecutivas (desde Semana ${demoSemana} de ${demoAnio}) cargadas correctamente sobre el padrón real.`
+          : `Semana ${demoSemana} de ${demoAnio} cargada correctamente sobre el padrón real.`
+      )
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Error cargando demostración')
     } finally {
@@ -389,6 +388,17 @@ export function UsuariosPanel() {
 
           <div className="flex flex-wrap items-center gap-2">
             <select
+              aria-label="Año demo"
+              value={demoAnio}
+              onChange={(e) => setDemoAnio(Number(e.target.value))}
+              className="rounded-xl border border-white/15 bg-slate-950 px-3 py-2 text-xs text-white"
+            >
+              {[2026, 2027].map((yr) => (
+                <option key={yr} value={yr}>Año {yr}</option>
+              ))}
+            </select>
+            <select
+              aria-label="Semana inicial demo"
               value={demoSemana}
               onChange={(e) => setDemoSemana(Number(e.target.value))}
               className="rounded-xl border border-white/15 bg-slate-950 px-3 py-2 text-xs text-white"
@@ -396,6 +406,15 @@ export function UsuariosPanel() {
               {Array.from({ length: 53 }, (_, i) => i + 1).map((w) => (
                 <option key={w} value={w}>Semana {w}</option>
               ))}
+            </select>
+            <select
+              aria-label="Duración demo"
+              value={demoDuracion}
+              onChange={(e) => setDemoDuracion((Number(e.target.value) === 1 ? 1 : 4))}
+              className="rounded-xl border border-white/15 bg-slate-950 px-3 py-2 text-xs text-white"
+            >
+              <option value={1}>1 semana</option>
+              <option value={4}>4 semanas consecutivas</option>
             </select>
             <button
               type="button"
@@ -445,15 +464,17 @@ export function UsuariosPanel() {
         )}
 
         {demoResumen && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 pt-1">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-9 gap-2.5 pt-1">
             {[
+              ['Semanas cargadas', demoResumen.semanas_cargadas],
               ['Jornadas', demoResumen.jornadas],
-              ['Equipos Consigna', demoResumen.equipos_consigna],
-              ['Manifiestos LFT', demoResumen.manifiestos_firmados],
-              ['Sin Manifiesto', demoResumen.sin_manifiesto],
+              ['Incidencias y Vacíos', demoResumen.incidencias_y_vacios],
+              ['Ajustes VPA / VDA', demoResumen.ajustes_vpa_vda],
               ['Alertas >=58h', demoResumen.alertas_58h],
               ['Excedidos >59h', demoResumen.excedidos_59h],
-              ['Vacíos Pendientes', demoResumen.vacios_pendientes],
+              ['Equipos Consigna', demoResumen.equipos_consigna],
+              ['Manifiestos LFT', demoResumen.manifiestos_firmados],
+              ['Recorridos Rondines', demoResumen.recorridos_rondines],
             ].map(([label, val]) => (
               <div key={String(label)} className="rounded-xl border border-white/10 bg-slate-950/70 p-2.5">
                 <div className="text-[10px] uppercase tracking-wider text-slate-400">{label}</div>
