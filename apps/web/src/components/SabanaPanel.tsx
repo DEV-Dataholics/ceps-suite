@@ -66,12 +66,12 @@ const EXCEPCIONES = [
   { codigo: 'I', label: 'I — Incapacidad', descuento: true, factura: false },
   { codigo: 'P', label: 'P — Permiso sin goce', descuento: true, factura: false },
   { codigo: 'B', label: 'B — Baja', descuento: true, factura: false },
-  { codigo: 'C', label: 'C — Capacitación', descuento: false, factura: true },
+  { codigo: 'C', label: 'C — Convenio', descuento: false, factura: true },
   { codigo: 'S', label: 'S — Suspensión', descuento: true, factura: false },
   { codigo: 'PP', label: 'PP — Permiso Paternidad', descuento: false, factura: true },
   { codigo: 'PD', label: 'PD — Permiso Defunción', descuento: false, factura: true },
-  { codigo: 'PN', label: 'PN — Permiso Nupcias', descuento: false, factura: true },
-  { codigo: 'PM', label: 'PM — Permiso Maternidad', descuento: false, factura: true },
+  { codigo: 'PN', label: 'PN — Permiso por Nacimiento', descuento: false, factura: true },
+  { codigo: 'PM', label: 'PM — Permiso por Matrimonio', descuento: false, factura: true },
 ]
 
 const DIAS_CORTO = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']

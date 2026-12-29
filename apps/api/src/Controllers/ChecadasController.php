@@ -222,6 +222,9 @@ class ChecadasController
         $sufijoOverride = array_key_exists('puesto_cubierto_sufijo', $data) && $data['puesto_cubierto_sufijo'] !== null
             ? trim((string) $data['puesto_cubierto_sufijo'])
             : $sufijoGuardia;
+        if (strcasecmp($sufijoOverride, 'Oficial') === 0) {
+            $sufijoOverride = '';
+        }
         $codigoDesglose = $codigoTurno . $sufijoOverride;
         $ajustePuesto = strtoupper(trim((string) ($data['ajuste_puesto'] ?? '')));
         if (!in_array($ajustePuesto, ['', 'VPA', 'VDA'], true)) {
@@ -482,7 +485,7 @@ class ChecadasController
                 'L' => (string) $m['planta_cubierta_nombre'],
                 'M' => $sufijo,
                 'N' => $codPlanta,
-                'O' => $codDesglose,
+                'O' => trim((string) preg_replace('/\s*\bOficial\b/i', '', (string) $codDesglose)),
                 'P' => $salComida,
                 'Q' => $entComida,
                 'R' => $salPerm,
@@ -531,7 +534,10 @@ class ChecadasController
             $obsList = [];
             foreach ($sab['dias'] as $dIdx => $fecha) {
                 $cel = $f['celdas'][$fecha] ?? ['tipo' => 'VACIO', 'valor' => ''];
-                $val = $cel['tipo'] === 'VACIO' ? 'VACÍO' : (string) $cel['valor'];
+                $val = $cel['tipo'] === 'VACIO' ? 'VACÍO' : trim((string) preg_replace('/\s*\bOficial\b/i', '', (string) $cel['valor']));
+                if ($cel['tipo'] === 'CHECADA' && ! empty($cel['ajuste_puesto'])) {
+                    $val = trim($val . ' ' . $cel['ajuste_puesto']);
+                }
                 $r[$colLetters[$dIdx]] = $val;
                 if (! empty($cel['ajuste_puesto'])) {
                     $obsList[] = substr($fecha, 5) . ': ' . $cel['ajuste_puesto'];

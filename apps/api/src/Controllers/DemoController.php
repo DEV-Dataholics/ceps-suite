@@ -220,7 +220,7 @@ final class DemoController
             if (str_contains($u, 'SUPERVISOR')) return 'S';
             if (str_contains($u, 'MONITOR') || str_contains($u, 'M')) return 'M';
             if (str_contains($u, 'K9')) return 'K9';
-            return 'Oficial';
+            return '';
         };
 
         $insChec = $pdo->prepare("
@@ -318,13 +318,13 @@ final class DemoController
 
                     $suf = $sufBase;
                     $ajustePuesto = '';
-                    if ($sufBase === 'Oficial' && $weekVpa < 4 && $dIdx === 1) {
+                    if ($sufBase === '' && $weekVpa < 4 && $dIdx === 1) {
                         $suf = 'JG';
                         $ajustePuesto = 'VPA';
                         $weekVpa++;
                         $ajustesVpaVdaCount++;
                     } elseif (in_array($sufBase, ['JG', 'S'], true) && $weekVda < 4 && $dIdx === 2) {
-                        $suf = 'Oficial';
+                        $suf = '';
                         $ajustePuesto = 'VDA';
                         $weekVda++;
                         $ajustesVpaVdaCount++;

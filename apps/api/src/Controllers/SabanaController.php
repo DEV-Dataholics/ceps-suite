@@ -147,7 +147,7 @@ class SabanaController
                     $minSemana += $minsDia;
                     $celdas[$fecha] = [
                         'tipo'                   => 'CHECADA',
-                        'valor'                  => $display,
+                        'valor'                  => trim((string) preg_replace('/\s*\bOficial\b/i', '', (string) $display)),
                         'horas'                  => round($minsDia / 60, 2),
                         'detalle'                => "{$inc} · {$turnoPred}",
                         'ajuste_puesto'          => $ajusteDia,
@@ -350,6 +350,7 @@ class SabanaController
         $empId = (int) ($raw['empleado_id'] ?? 0);
         $fecha = trim((string) ($raw['fecha'] ?? ''));
         $sufijo = trim((string) ($raw['puesto_cubierto_sufijo'] ?? ''));
+        if (strcasecmp($sufijo, 'Oficial') === 0) { $sufijo = ''; }
         $ajuste = strtoupper(trim((string) ($raw['ajuste_puesto'] ?? '')));
         if ($empId <= 0 || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) || !in_array($ajuste, ['', 'VPA', 'VDA'], true)) {
             http_response_code(422);
