@@ -266,13 +266,33 @@ export function ChecadorCasetaWizard({ plantas, empleados, registros, onRegister
     setErr('')
   }
 
+  const plantaNombrePorId = useMemo(() => {
+    const m = new Map<number, string>()
+    plantas.forEach((pl) => m.set(pl.id, `${pl.codigo_planta} · ${pl.nombre}`))
+    return m
+  }, [plantas])
+
   const guardiasFiltrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase()
-    return empleados.filter((e) => {
-      if (subMode === 'BUSCAR' && plantaActiva && e.planta_base_id !== plantaActiva.id) return false
-      if (!q) return true
-      return e.nombre_completo.toLowerCase().includes(q) || e.numero_empleado.toLowerCase().includes(q)
-    })
+    return empleados
+      .filter((e) => {
+        if (subMode === 'BUSCAR' && plantaActiva && e.planta_base_id !== plantaActiva.id) return false
+        if (!q) return true
+        return e.nombre_completo.toLowerCase().includes(q) || e.numero_empleado.toLowerCase().includes(q)
+      })
+      .sort((a, b) => a.nombre_completo.localeCompare(b.nombre_completo, 'es'))
+  }, [empleados, subMode, plantaActiva, busqueda])
+
+  const guardiasRespaldo = useMemo(() => {
+    if (subMode !== 'BUSCAR') return []
+    const q = busqueda.trim().toLowerCase()
+    if (!q) return []
+    return empleados
+      .filter((e) => {
+        if (plantaActiva && e.planta_base_id === plantaActiva.id) return false
+        return e.nombre_completo.toLowerCase().includes(q) || e.numero_empleado.toLowerCase().includes(q)
+      })
+      .sort((a, b) => a.nombre_completo.localeCompare(b.nombre_completo, 'es'))
   }, [empleados, subMode, plantaActiva, busqueda])
 
   // Smart action deduction from latest guard event
@@ -626,8 +646,8 @@ export function ChecadorCasetaWizard({ plantas, empleados, registros, onRegister
                       type="text"
                       value={busqueda}
                       onChange={(e) => setBusqueda(e.target.value)}
-                      placeholder="Escribe tu nombre o número de empleado..."
-                      className="flex-1 rounded-xl bg-slate-950 border border-white/20 px-4 py-3 text-base text-white placeholder:text-slate-400"
+                      placeholder="Nombre o No. de empleado..."
+                      className="flex-1 min-w-0 rounded-xl bg-slate-950 border border-white/20 px-3.5 py-3 text-base text-white placeholder:text-slate-400"
                     />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[46vh] overflow-y-auto pr-1">
@@ -648,9 +668,52 @@ export function ChecadorCasetaWizard({ plantas, empleados, registros, onRegister
                         <div className="text-xs font-mono text-sky-400 mt-0.5">#{emp.numero_empleado}</div>
                       </button>
                     ))}
-                    {guardiasFiltrados.length === 0 && (
-                      <div className="col-span-full text-center py-6 text-sm text-slate-400">
-                        Sin guardias encontrados con ese criterio.
+
+                    {guardiasRespaldo.length > 0 && (
+                      <>
+                        <div className="col-span-full pt-2 pb-1 border-t border-white/10">
+                          <span className="text-[11px] font-mono uppercase tracking-wider text-amber-300 font-bold">
+                            Otros puntos / Nuevo ingreso (se registrará como apoyo)
+                          </span>
+                        </div>
+                        {guardiasRespaldo.slice(0, 20).map((emp) => (
+                          <button
+                            key={`respaldo-${emp.id}`}
+                            type="button"
+                            onClick={() => {
+                              setSelectedEmp(emp)
+                              setEsApoyo(true)
+                              setQrToken('')
+                              setStep('ACTION')
+                              setErr('')
+                            }}
+                            className="text-left p-4 rounded-xl border border-amber-500/30 bg-amber-950/20 hover:border-amber-400 hover:bg-amber-950/40 transition cursor-pointer"
+                          >
+                            <div className="text-base font-bold text-white">{emp.nombre_completo}</div>
+                            <div className="text-xs font-mono text-amber-300 mt-0.5">
+                              #{emp.numero_empleado} · {emp.planta_base_id ? (plantaNombrePorId.get(emp.planta_base_id) || 'Otra planta') : 'Otros / Nuevo ingreso'}
+                            </div>
+                          </button>
+                        ))}
+                      </>
+                    )}
+
+                    {guardiasFiltrados.length === 0 && guardiasRespaldo.length === 0 && (
+                      <div className="col-span-full text-center py-6 px-3 space-y-3">
+                        <p className="text-sm text-slate-300">
+                          {subMode === 'BUSCAR' && busqueda.trim() === ''
+                            ? 'Esta planta aún no tiene guardias base asignados. Escribe tu nombre o número arriba para buscarte en todo el padrón, o pulsa el botón inferior.'
+                            : 'Sin guardias encontrados con ese criterio.'}
+                        </p>
+                        {subMode === 'BUSCAR' && (
+                          <button
+                            type="button"
+                            onClick={() => setSubMode('APOYO')}
+                            className="inline-flex items-center justify-center rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-4 py-2.5 cursor-pointer"
+                          >
+                            Ver todo el padrón (Apoyo / Otro punto)
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
