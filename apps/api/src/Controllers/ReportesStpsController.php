@@ -283,14 +283,25 @@ final class ReportesStpsController
             ];
         }
 
-        // Anexo A: Equipos Móviles en Consigna Activos
-        $anexoARaw = $pdo->query("
+        // Anexo A: Equipos Móviles en Consigna Activos (filtrado estricto por planta / zona)
+        $anexoAParams = [];
+        $anexoAWhere = "WHERE UPPER(COALESCE(ec.estatus, 'Activo')) = 'ACTIVO'";
+        if (! empty($_GET['planta_id'])) {
+            $anexoAWhere .= " AND ec.planta_id = ?";
+            $anexoAParams[] = (int) $_GET['planta_id'];
+        } elseif (! empty($_GET['zona_id'])) {
+            $anexoAWhere .= " AND p.zona_id = ?";
+            $anexoAParams[] = (int) $_GET['zona_id'];
+        }
+        $anexoAStmt = $pdo->prepare("
             SELECT ec.*, CONCAT(COALESCE(p.codigo_planta, ''), ' - ', COALESCE(p.nombre, '')) AS planta_asignada
             FROM ceps_equipos_consigna ec
             LEFT JOIN ceps_plantas p ON p.id = ec.planta_id
-            WHERE UPPER(COALESCE(ec.estatus, 'Activo')) = 'ACTIVO'
+            {$anexoAWhere}
             ORDER BY p.codigo_planta ASC, ec.id ASC
-        ")->fetchAll();
+        ");
+        $anexoAStmt->execute($anexoAParams);
+        $anexoARaw = $anexoAStmt->fetchAll();
         $anexoA = [];
         foreach ($anexoARaw as $a) {
             $modelo = trim((string) ($a['marca_modelo'] ?? $a['modelo'] ?? $a['nombre_equipo'] ?? ''));
@@ -310,15 +321,64 @@ final class ReportesStpsController
             ];
         }
 
-        // Anexo B: Relación de Manifiestos Legales LFT Firmados
-        $anexoBRaw = $pdo->query("
+        // Anexo B: Relación de Manifiestos Legales LFT Firmados (filtrado estricto por planta / zona)
+        $empIdsPeriodo = array_keys($empleadosMap);
+        $anexoBParams = [];
+        $anexoBWhere = "WHERE 1=1";
+        if (! empty($_GET['planta_id'])) {
+            $pidFilter = (int) $_GET['planta_id'];
+            if (! empty($empIdsPeriodo)) {
+                $inPh = implode(',', array_fill(0, count($empIdsPeriodo), '?'));
+                $anexoBWhere .= " AND (m.empleado_id IN ({$inPh}) OR COALESCE(m.planta_id, e.planta_base_id) = ?)";
+                foreach ($empIdsPeriodo as $eidItem) {
+                    $anexoBParams[] = (int) $eidItem;
+                }
+                $anexoBParams[] = $pidFilter;
+            } else {
+                $anexoBWhere .= " AND COALESCE(m.planta_id, e.planta_base_id) = ?";
+                $anexoBParams[] = $pidFilter;
+            }
+        } elseif (! empty($_GET['zona_id'])) {
+            $zidFilter = (int) $_GET['zona_id'];
+            if (! empty($empIdsPeriodo)) {
+                $inPh = implode(',', array_fill(0, count($empIdsPeriodo), '?'));
+                $anexoBWhere .= " AND (m.empleado_id IN ({$inPh}) OR pz.zona_id = ?)";
+                foreach ($empIdsPeriodo as $eidItem) {
+                    $anexoBParams[] = (int) $eidItem;
+                }
+                $anexoBParams[] = $zidFilter;
+            } else {
+                $anexoBWhere .= " AND pz.zona_id = ?";
+                $anexoBParams[] = $zidFilter;
+            }
+        }
+        $anexoBStmt = $pdo->prepare("
             SELECT m.*, e.numero_empleado, e.folio_rh, e.nombre_completo AS trabajador,
                    eq.serie_imei AS eq_serie_imei, eq.marca_modelo AS eq_marca_modelo
             FROM ceps_manifiestos_lft m
             JOIN ceps_empleados e ON e.id = m.empleado_id
+            LEFT JOIN ceps_plantas pz ON pz.id = COALESCE(m.planta_id, e.planta_base_id)
             LEFT JOIN ceps_equipos_consigna eq ON eq.id = m.equipo_id
+            {$anexoBWhere}
             ORDER BY m.id DESC
-        ")->fetchAll();
+        ");
+        $anexoBStmt->execute($anexoBParams);
+        $anexoBRaw = $anexoBStmt->fetchAll();
+
+        $plantaLabel = 'Todas las Plantas';
+        if (! empty($_GET['planta_id'])) {
+            $plStmt = $pdo->prepare("SELECT codigo_planta, nombre FROM ceps_plantas WHERE id = ? LIMIT 1");
+            $plStmt->execute([(int) $_GET['planta_id']]);
+            if ($plInfo = $plStmt->fetch()) {
+                $plantaLabel = trim((string) ($plInfo['codigo_planta'] ?? '') . ' - ' . (string) ($plInfo['nombre'] ?? ''), ' -');
+            }
+        } elseif (! empty($_GET['zona_id'])) {
+            $zStmt = $pdo->prepare("SELECT nombre FROM ceps_zonas WHERE id = ? LIMIT 1");
+            $zStmt->execute([(int) $_GET['zona_id']]);
+            if ($zNom = $zStmt->fetchColumn()) {
+                $plantaLabel = 'Zona: ' . (string) $zNom;
+            }
+        }
         $anexoB = [];
         foreach ($anexoBRaw as $b) {
             $identificador = trim((string) ($b['numero_empleado'] ?? ''));
@@ -352,6 +412,7 @@ final class ReportesStpsController
                 'anio' => $anio,
                 'fecha_inicio' => $inicio,
                 'fecha_fin' => $fin,
+                'planta_label' => $plantaLabel,
             ],
             'total_registros' => count($rows),
             'total_empleados' => count($empleados),

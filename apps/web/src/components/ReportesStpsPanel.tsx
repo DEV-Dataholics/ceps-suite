@@ -96,11 +96,19 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
   const [fechaFin, setFechaFin] = useState<string>('')
   const [zonaId, setZonaId] = useState<string>('')
   const [plantaId, setPlantaId] = useState<string>('')
+  const [plantaSearch, setPlantaSearch] = useState<string>('')
   const [cargando, setCargando] = useState(false)
   const [error, setError] = useState('')
 
+  const plantasFiltradas = plantas.filter((pl) => {
+    if (zonaId && String(pl.zona_id || '') !== zonaId) return false
+    const q = plantaSearch.trim().toLowerCase()
+    if (!q) return true
+    return `${pl.codigo_planta} ${pl.nombre}`.toLowerCase().includes(q)
+  })
+
   const [r1Data, setR1Data] = useState<{
-    periodo: { semana: number; anio: number; fecha_inicio: string; fecha_fin: string }
+    periodo: { semana: number; anio: number; fecha_inicio: string; fecha_fin: string; planta_label?: string }
     total_registros: number
     total_empleados: number
     empleados: EmpleadoR1[]
@@ -109,7 +117,7 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
   } | null>(null)
 
   const [r2Data, setR2Data] = useState<{
-    periodo: { semana: number; anio: number; fecha_inicio: string; fecha_fin: string }
+    periodo: { semana: number; anio: number; fecha_inicio: string; fecha_fin: string; planta_label?: string }
     total_excedidos: number
     empleados: EmpleadoR2[]
   } | null>(null)
@@ -133,32 +141,36 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
     return p.toString()
   }
 
-  const cargarDatos = async () => {
+  const cargarDatos = async (targetTab: 'reporte1' | 'reporte2' = subTab) => {
     setCargando(true)
     setError('')
     try {
       const qs = buildQuery()
-      if (subTab === 'reporte1') {
+      if (targetTab === 'reporte1') {
         const res = await apiFetch(`/api/v1/reportes-stps/reporte1?${qs}`)
         const json = await res.json()
         if (!res.ok || !json.ok) throw new Error(json.error || 'Error cargando Reporte 1')
         setR1Data(json.data)
+        return json.data
       } else if (puedeVerR2) {
         const res = await apiFetch(`/api/v1/reportes-stps/reporte2?${qs}`)
         const json = await res.json()
         if (!res.ok || !json.ok) throw new Error(json.error || 'Error cargando Reporte 2')
         setR2Data(json.data)
+        return json.data
       }
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Error al consultar reportes STPS')
     } finally {
       setCargando(false)
     }
+    return null
   }
 
   useEffect(() => {
-    cargarDatos()
-  }, [subTab, perfil])
+    if ((fechaInicio && !fechaFin) || (!fechaInicio && fechaFin)) return
+    void cargarDatos()
+  }, [subTab, perfil, anio, semana, fechaInicio, fechaFin, zonaId, plantaId])
 
   const descargarExcel = async (tipo: 'reporte1' | 'reporte2') => {
     try {
@@ -183,7 +195,11 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
   }
 
   const descargarPdfReporte1 = async () => {
-    if (!r1Data) return
+    const fresh = (await cargarDatos('reporte1')) || r1Data
+    if (!fresh) return
+    const r1 = fresh as NonNullable<typeof r1Data>
+    const plSel = plantas.find((pl) => String(pl.id) === plantaId)
+    const plantaTxt = r1.periodo.planta_label || (plSel ? `${plSel.codigo_planta} - ${plSel.nombre}` : 'Todas las Plantas')
     const logo = await loadCepsLogoDataUrl()
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'letter' })
     const emitido = formatJuarezTimestamp()
@@ -191,10 +207,11 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
     const addHeader = () =>
       drawCepsLetterhead(doc, logo, {
         title: 'REPORTE 1 — BITÁCORA OFICIAL LFT / STPS',
-        subtitle: 'Registro Íntegro de Asistencia, Jornadas, Equipos en Consigna y Manifiestos LFT',
+        subtitle: `Planta: ${plantaTxt} · Periodo: ${r1.periodo.fecha_inicio} al ${r1.periodo.fecha_fin}`,
         rightLines: [
-          `Semana Operativa: ${r1Data.periodo.semana} (${r1Data.periodo.anio})`,
-          `Periodo: ${r1Data.periodo.fecha_inicio} al ${r1Data.periodo.fecha_fin}`,
+          `Planta: ${plantaTxt}`,
+          `Semana Operativa: ${r1.periodo.semana} (${r1.periodo.anio})`,
+          `Periodo: ${r1.periodo.fecha_inicio} al ${r1.periodo.fecha_fin}`,
           `Emitido Cd. Juárez: ${emitido}`,
         ],
       })
@@ -210,13 +227,13 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
       }
       return `${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, '0')}h`
     }
-    const ordTotal = sumMinutes(r1Data.empleados.map((e) => e.horas_ordinarias))
-    const festTotal = sumMinutes(r1Data.empleados.map((e) => e.horas_festivo_lft))
-    const adicTotal = sumMinutes(r1Data.empleados.map((e) => e.horas_adicionales))
+    const ordTotal = sumMinutes(r1.empleados.map((e) => e.horas_ordinarias))
+    const festTotal = sumMinutes(r1.empleados.map((e) => e.horas_festivo_lft))
+    const adicTotal = sumMinutes(r1.empleados.map((e) => e.horas_adicionales))
 
     y = drawKpiStrip(doc, y, [
-      { label: 'Empleados Auditados', value: String(r1Data.total_empleados), accent: [10, 22, 43] },
-      { label: 'Jornadas Reales', value: String(r1Data.total_registros), accent: [14, 165, 233] },
+      { label: 'Empleados Auditados', value: String(r1.total_empleados), accent: [10, 22, 43] },
+      { label: 'Jornadas Reales', value: String(r1.total_registros), accent: [14, 165, 233] },
       { label: 'Horas Ordinarias', value: ordTotal, accent: [16, 185, 129] },
       { label: 'Horas Festivo LFT', value: festTotal, accent: [212, 175, 55] },
       { label: 'Horas Adicionales', value: adicTotal, accent: [59, 130, 246] },
@@ -236,7 +253,7 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
       { header: 'Ord / Fest / Adic', width: 28, align: 'right' as const },
     ]
     const r1Rows: string[][] = []
-    for (const emp of r1Data.empleados) {
+    for (const emp of r1.empleados) {
       if (emp.jornadas.length === 0) {
         r1Rows.push([
           emp.folio_rh,
@@ -291,8 +308,8 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
         { header: 'Planta Asignada', width: 65 },
         { header: 'Referencia Factura', width: 50 },
       ],
-      r1Data.anexo_a.length
-        ? r1Data.anexo_a.map((a) => [a.serie_imei, a.modelo, a.linea_telefonica, a.planta_asignada, a.referencia_factura])
+      r1.anexo_a.length
+        ? r1.anexo_a.map((a) => [a.serie_imei, a.modelo, a.linea_telefonica, a.planta_asignada, a.referencia_factura])
         : [['--', 'Sin equipos en consigna activos', '--', '--', '--']],
       addHeader
     )
@@ -317,19 +334,24 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
         { header: 'Equipo en Consigna', width: 56 },
         { header: 'Código de Verificación SHA-256', width: 69 },
       ],
-      r1Data.anexo_b.length
-        ? r1Data.anexo_b.map((b) => [b.folio_rh, b.trabajador, b.firmado_at, b.equipo_consigna, b.codigo_verificacion])
+      r1.anexo_b.length
+        ? r1.anexo_b.map((b) => [b.folio_rh, b.trabajador, b.firmado_at, b.equipo_consigna, b.codigo_verificacion])
         : [['--', 'Sin manifiestos legales firmados en este corte', '--', '--', '--']],
       addHeader
     )
 
     drawSignatureBlock(doc, y, addHeader)
     addPageFooters(doc)
-    doc.save(`CEPS_Reporte1_Oficial_STPS_Sem${r1Data.periodo.semana}_${r1Data.periodo.anio}.pdf`)
+    doc.save(`CEPS_Reporte1_Oficial_STPS_Sem${r1.periodo.semana}_${r1.periodo.anio}.pdf`)
   }
 
   const descargarPdfReporte2 = async () => {
-    if (!r2Data || !puedeVerR2) return
+    if (!puedeVerR2) return
+    const fresh2 = (await cargarDatos('reporte2')) || r2Data
+    if (!fresh2) return
+    const r2 = fresh2 as NonNullable<typeof r2Data>
+    const plSel = plantas.find((pl) => String(pl.id) === plantaId)
+    const plantaTxt = r2.periodo.planta_label || (plSel ? `${plSel.codigo_planta} - ${plSel.nombre}` : 'Todas las Plantas')
     const logo = await loadCepsLogoDataUrl()
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'letter' })
     const emitido = formatJuarezTimestamp()
@@ -339,22 +361,23 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
         title: 'REPORTE 2 — EXTRACTO ADMINISTRATIVO DE EXCEDENTES (>59 HORAS)',
         internalBadge: 'USO INTERNO EXCLUSIVO — NÓMINAS Y DIRECCIÓN',
         rightLines: [
-          `Semana Operativa: ${r2Data.periodo.semana} (${r2Data.periodo.anio})`,
-          `Periodo: ${r2Data.periodo.fecha_inicio} al ${r2Data.periodo.fecha_fin}`,
+          `Planta: ${plantaTxt}`,
+          `Semana Operativa: ${r2.periodo.semana} (${r2.periodo.anio})`,
+          `Periodo: ${r2.periodo.fecha_inicio} al ${r2.periodo.fecha_fin}`,
           `Emitido Cd. Juárez: ${emitido}`,
         ],
       })
 
     let y = addHeader()
 
-    const totalExcMins = r2Data.empleados.reduce((acc, emp) => {
+    const totalExcMins = r2.empleados.reduce((acc, emp) => {
       const parts = (emp.horas_excedentes_59 || '0:0').split(':')
       return acc + (parseInt(parts[0] || '0', 10) || 0) * 60 + (parseInt(parts[1] || '0', 10) || 0)
     }, 0)
     const totalExcFmt = `${Math.floor(totalExcMins / 60)}:${String(totalExcMins % 60).padStart(2, '0')}h`
 
     y = drawKpiStrip(doc, y, [
-      { label: 'Personal Excedido (>59h)', value: String(r2Data.total_excedidos), accent: [185, 28, 28] },
+      { label: 'Personal Excedido (>59h)', value: String(r2.total_excedidos), accent: [185, 28, 28] },
       { label: 'Total Horas Excedentes', value: totalExcFmt, accent: [212, 175, 55] },
     ])
 
@@ -370,7 +393,7 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
       { header: 'Post-59h', width: 18, align: 'right' as const },
     ]
     const r2Rows: string[][] = []
-    for (const emp of r2Data.empleados) {
+    for (const emp of r2.empleados) {
       if (emp.turnos_excedentes.length === 0) {
         r2Rows.push([
           emp.folio_rh,
@@ -410,7 +433,7 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
 
     drawSignatureBlock(doc, y, addHeader)
     addPageFooters(doc)
-    doc.save(`CEPS_Reporte2_Excedentes59h_Sem${r2Data.periodo.semana}_${r2Data.periodo.anio}.pdf`)
+    doc.save(`CEPS_Reporte2_Excedentes59h_Sem${r2.periodo.semana}_${r2.periodo.anio}.pdf`)
   }
 
   return (
@@ -514,7 +537,14 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
             <label className="block text-[11px] font-semibold text-slate-300 mb-1">Zona</label>
             <select
               value={zonaId}
-              onChange={(e) => setZonaId(e.target.value)}
+              onChange={(e) => {
+                const nz = e.target.value
+                setZonaId(nz)
+                if (nz && plantaId) {
+                  const match = plantas.find((pl) => String(pl.id) === plantaId)
+                  if (match && String(match.zona_id || '') !== nz) setPlantaId('')
+                }
+              }}
               className="w-full rounded-lg border border-white/15 px-2.5 py-1.5 text-xs bg-slate-900 text-white focus:outline-none focus:border-sky-400"
             >
               <option value="">Todas las Zonas</option>
@@ -527,22 +557,29 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
           </div>
           <div>
             <label className="block text-[11px] font-semibold text-slate-300 mb-1">Planta</label>
+            <input
+              type="text"
+              value={plantaSearch}
+              onChange={(e) => setPlantaSearch(e.target.value)}
+              placeholder="Buscar planta o código..."
+              className="w-full rounded-lg border border-white/15 px-2.5 py-1 text-[11px] bg-slate-950 text-white placeholder-slate-500 mb-1 focus:outline-none focus:border-sky-400"
+            />
             <select
               value={plantaId}
               onChange={(e) => setPlantaId(e.target.value)}
               className="w-full rounded-lg border border-white/15 px-2.5 py-1.5 text-xs bg-slate-900 text-white focus:outline-none focus:border-sky-400"
             >
-              <option value="">Todas las Plantas</option>
-              {plantas.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.codigo_planta} - {p.nombre}
+              <option value="">Todas las Plantas ({plantasFiltradas.length})</option>
+              {plantasFiltradas.map((pl) => (
+                <option key={pl.id} value={pl.id}>
+                  {pl.codigo_planta} - {pl.nombre}
                 </option>
               ))}
             </select>
           </div>
           <button
             type="button"
-            onClick={cargarDatos}
+            onClick={() => void cargarDatos()}
             className="flex items-center justify-center gap-1.5 bg-sky-600 hover:bg-sky-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer shadow"
           >
             <Filter className="w-3.5 h-3.5" />
