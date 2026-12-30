@@ -55,6 +55,9 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
   const [fltTurno, setFltTurno] = useState('TODOS')
   const [fltFechaIni, setFltFechaIni] = useState('')
   const [fltFechaFin, setFltFechaFin] = useState('')
+  const [fltSemaforo, setFltSemaforo] = useState('TODOS')
+  const [recPagina, setRecPagina] = useState(1)
+  const REC_POR_PAGINA = 20
   const [descargandoXlsx, setDescargandoXlsx] = useState(false)
 
   const recorridosFiltrados = recorridos.filter((r) => {
@@ -68,8 +71,13 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
     const d = (r.fecha_inicio || '').slice(0, 10)
     if (fltFechaIni && d < fltFechaIni) return false
     if (fltFechaFin && d > fltFechaFin) return false
+    if (fltSemaforo !== 'TODOS' && r.semaforo !== fltSemaforo) return false
     return true
   })
+  const recTotalPaginas = Math.max(1, Math.ceil(recorridosFiltrados.length / REC_POR_PAGINA))
+  const recPaginaActual = Math.min(recPagina, recTotalPaginas)
+  const recInicio = (recPaginaActual - 1) * REC_POR_PAGINA
+  const recorridosPaginados = recorridosFiltrados.slice(recInicio, recInicio + REC_POR_PAGINA)
 
   const descargarExcelRondines = async () => {
     if (descargandoXlsx) return
@@ -589,6 +597,13 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
             >
               <Printer className="w-4 h-4" /> {imprimiendoQr ? 'Generando PDF...' : 'Imprimir Etiquetas QR'}
             </button>
+            <button
+              type="button"
+              onClick={() => void exportarPdf()}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-orange-500/15 border border-orange-500/30 text-orange-300 hover:bg-orange-500/25 text-xs font-bold transition cursor-pointer"
+            >
+              <FileText className="w-4 h-4" /> Reporte Ejecutivo PDF
+            </button>
             {canConfig && (
               <button
                 type="button"
@@ -605,12 +620,6 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
               </button>
             )}
           </div>
-          <button
-            onClick={() => void exportarPdf()}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-orange-500/15 border border-orange-500/30 text-orange-300 hover:bg-orange-500/25 text-xs font-bold transition self-start"
-          >
-            <FileText className="w-4 h-4" /> Reporte Ejecutivo PDF
-          </button>
         </div>
 
         {vista === 'config' && canConfig ? (
@@ -891,21 +900,27 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
           <h3 className="text-sm font-extrabold text-white">Semaforización de Recorridos ({recorridosFiltrados.length})</h3>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 mb-4 text-xs">
-          <select value={fltPlantaId} onChange={(e) => setFltPlantaId(e.target.value)} className="rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white">
+        <div className="grid grid-cols-1 sm:grid-cols-5 gap-2 mb-4 text-xs">
+          <select value={fltPlantaId} onChange={(e) => { setFltPlantaId(e.target.value); setRecPagina(1) }} className="rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white">
             <option value="TODAS">Todas las plantas</option>
             {plantas.map((p) => (<option key={p.id} value={p.id}>{p.nombre}</option>))}
           </select>
-          <select value={fltTurno} onChange={(e) => setFltTurno(e.target.value)} className="rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white">
+          <select value={fltTurno} onChange={(e) => { setFltTurno(e.target.value); setRecPagina(1) }} className="rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white">
             <option value="TODOS">Todos los turnos</option>
             <option value="MATUTINO">MATUTINO</option>
             <option value="NOCTURNO">NOCTURNO</option>
           </select>
-          <input type="date" value={fltFechaIni} onChange={(e) => setFltFechaIni(e.target.value)} className="rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white" />
-          <input type="date" value={fltFechaFin} onChange={(e) => setFltFechaFin(e.target.value)} className="rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white" />
+          <select value={fltSemaforo} onChange={(e) => { setFltSemaforo(e.target.value); setRecPagina(1) }} className="rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white">
+            <option value="TODOS">Todos los semáforos</option>
+            <option value="VERDE">VERDE</option>
+            <option value="AMARILLO">AMARILLO</option>
+            <option value="ROJO">ROJO</option>
+          </select>
+          <input type="date" value={fltFechaIni} onChange={(e) => { setFltFechaIni(e.target.value); setRecPagina(1) }} className="rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white" />
+          <input type="date" value={fltFechaFin} onChange={(e) => { setFltFechaFin(e.target.value); setRecPagina(1) }} className="rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white" />
         </div>
         <div className="grid grid-cols-1 gap-2.5 md:hidden">
-          {recorridosFiltrados.map((r) => (
+          {recorridosPaginados.map((r) => (
             <div key={r.id} className="p-3.5 rounded-xl bg-slate-950/70 border border-white/10 space-y-1">
               <div className="flex justify-between items-center">
                 <span className="font-bold text-sm text-white">{r.circuito_nombre}</span>
@@ -932,7 +947,7 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
-              {recorridosFiltrados.map((r) => (
+              {recorridosPaginados.map((r) => (
                 <tr key={r.id} className="hover:bg-white/[0.02]">
                   <td className="py-2.5 px-3 font-mono text-slate-300">{r.fecha_inicio}</td>
                   <td className="py-2.5 px-3 font-semibold text-white">{r.circuito_nombre}</td>
@@ -946,10 +961,45 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
                       {r.semaforo}
                     </span>
                   </td>
+                  <td className="py-2.5 px-3">
+                    <button
+                      type="button"
+                      onClick={() => setDetalleRec(r)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-sky-400/30 bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 font-bold text-xs cursor-pointer"
+                    >
+                      <Eye className="w-3.5 h-3.5" /> Ver Detalle
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
+        </div>
+        <div className="mt-3 pt-3 border-t border-white/10 flex items-center justify-between text-xs text-slate-400">
+          <span>
+            Mostrando <strong className="text-white">{recorridosFiltrados.length === 0 ? 0 : recInicio + 1}–{Math.min(recInicio + REC_POR_PAGINA, recorridosFiltrados.length)}</strong> de <strong className="text-white">{recorridosFiltrados.length}</strong> recorridos
+          </span>
+          {recTotalPaginas > 1 && (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={recPaginaActual <= 1}
+                onClick={() => setRecPagina((p) => Math.max(1, p - 1))}
+                className="px-2.5 py-1 rounded-lg border border-white/10 bg-slate-950 text-slate-300 hover:text-white disabled:opacity-40 cursor-pointer"
+              >
+                ‹ Anterior
+              </button>
+              <span className="px-2 font-mono text-white">{recPaginaActual} / {recTotalPaginas}</span>
+              <button
+                type="button"
+                disabled={recPaginaActual >= recTotalPaginas}
+                onClick={() => setRecPagina((p) => Math.min(recTotalPaginas, p + 1))}
+                className="px-2.5 py-1 rounded-lg border border-white/10 bg-slate-950 text-slate-300 hover:text-white disabled:opacity-40 cursor-pointer"
+              >
+                Siguiente ›
+              </button>
+            </div>
+          )}
         </div>
       </section>
 
