@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { KeyRound, Plus, Shield, UserCheck, UserX, Database, Trash2, Play } from 'lucide-react'
+import { ChevronDown, ChevronRight, Eye, EyeOff, KeyRound, Plus, Shield, UserCheck, UserX, Database, Trash2, Play } from 'lucide-react'
 import { apiFetch, PERFILES_OPERATIVOS, type PerfilOperativo } from '../lib/api'
 
 interface UsuarioRow {
@@ -26,6 +26,9 @@ export function UsuariosPanel() {
 
   const [resetId, setResetId] = useState<number | null>(null)
   const [resetPass, setResetPass] = useState('')
+  const [showNuevaPass, setShowNuevaPass] = useState(false)
+  const [showResetPass, setShowResetPass] = useState(false)
+  const [showDemoPanel, setShowDemoPanel] = useState(false)
   const [demoAnio, setDemoAnio] = useState<number>(2026)
   const [demoSemana, setDemoSemana] = useState<number>(49)
   const [demoDuracion, setDemoDuracion] = useState<1 | 4>(4)
@@ -194,15 +197,25 @@ export function UsuariosPanel() {
               <option key={p} value={p}>{p}</option>
             ))}
           </select>
-          <input
-            type="password"
-            required
-            minLength={6}
-            placeholder="Contraseña (mín. 6)"
-            value={nuevaPass}
-            onChange={(e) => setNuevaPass(e.target.value)}
-            className="rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-xs text-white placeholder-slate-500"
-          />
+          <div className="relative">
+            <input
+              type={showNuevaPass ? 'text' : 'password'}
+              required
+              minLength={6}
+              placeholder="Contraseña (mín. 6)"
+              value={nuevaPass}
+              onChange={(e) => setNuevaPass(e.target.value)}
+              className="w-full min-h-[44px] rounded-xl border border-white/10 bg-slate-900 pl-3 pr-9 py-2 text-xs text-white placeholder-slate-500"
+            />
+            <button
+              type="button"
+              aria-label={showNuevaPass ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+              onClick={() => setShowNuevaPass((v) => !v)}
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-white cursor-pointer"
+            >
+              {showNuevaPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          </div>
           <button
             type="submit"
             disabled={creando}
@@ -242,7 +255,7 @@ export function UsuariosPanel() {
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
-                      onClick={() => void actualizar(u.id, { activo: Number(u.activo) === 1 ? 0 : 1 }, `Acceso de '${u.usuario}' ${Number(u.activo) === 1 ? 'desactivado' : 'reactivado'}.`)}
+                      onClick={() => { if (Number(u.activo) === 1 && !window.confirm(`¿Desactivar la cuenta de '${u.usuario}'?`)) return; void actualizar(u.id, { activo: Number(u.activo) === 1 ? 0 : 1 }, `Acceso de '${u.usuario}' ${Number(u.activo) === 1 ? 'desactivado' : 'reactivado'}.`) }}
                       className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold border ${Number(u.activo) === 1 ? 'border-rose-500/30 text-rose-300' : 'border-emerald-500/30 text-emerald-300'}`}
                     >
                       {Number(u.activo) === 1 ? <UserX className="w-3.5 h-3.5" /> : <UserCheck className="w-3.5 h-3.5" />}
@@ -250,14 +263,24 @@ export function UsuariosPanel() {
                     </button>
                     {resetId === u.id ? (
                       <div className="flex w-full items-center gap-2">
-                        <input
-                          type="password"
-                          minLength={6}
-                          placeholder="Nueva clave"
-                          value={resetPass}
-                          onChange={(e) => setResetPass(e.target.value)}
-                          className="flex-1 rounded-lg border border-white/15 bg-slate-900 px-2.5 py-1.5 text-xs text-white"
-                        />
+                        <div className="relative flex-1">
+                          <input
+                            type={showResetPass ? 'text' : 'password'}
+                            minLength={6}
+                            placeholder="Nueva clave"
+                            value={resetPass}
+                            onChange={(e) => setResetPass(e.target.value)}
+                            className="w-full min-h-[44px] rounded-lg border border-white/15 bg-slate-900 pl-2.5 pr-8 py-1.5 text-xs text-white"
+                          />
+                          <button
+                            type="button"
+                            aria-label="Mostrar u ocultar nueva clave"
+                            onClick={() => setShowResetPass((v) => !v)}
+                            className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-white cursor-pointer"
+                          >
+                            {showResetPass ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                          </button>
+                        </div>
                         <button
                           type="button"
                           onClick={() => void actualizar(u.id, { password: resetPass }, `Contraseña de '${u.usuario}' restablecida.`)}
@@ -317,7 +340,7 @@ export function UsuariosPanel() {
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => void actualizar(u.id, { activo: Number(u.activo) === 1 ? 0 : 1 }, `Acceso de '${u.usuario}' ${Number(u.activo) === 1 ? 'desactivado' : 'reactivado'}.`)}
+                          onClick={() => { if (Number(u.activo) === 1 && !window.confirm(`¿Desactivar la cuenta de '${u.usuario}'?`)) return; void actualizar(u.id, { activo: Number(u.activo) === 1 ? 0 : 1 }, `Acceso de '${u.usuario}' ${Number(u.activo) === 1 ? 'desactivado' : 'reactivado'}.`) }}
                           className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border ${Number(u.activo) === 1 ? 'border-rose-500/30 text-rose-300 hover:bg-rose-500/15' : 'border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/15'}`}
                         >
                           {Number(u.activo) === 1 ? <UserX className="w-3.5 h-3.5" /> : <UserCheck className="w-3.5 h-3.5" />}
@@ -325,14 +348,24 @@ export function UsuariosPanel() {
                         </button>
                         {resetId === u.id ? (
                           <div className="inline-flex items-center gap-1">
-                            <input
-                              type="password"
-                              minLength={6}
-                              placeholder="Nueva clave"
-                              value={resetPass}
-                              onChange={(e) => setResetPass(e.target.value)}
-                              className="w-28 rounded-lg border border-white/15 bg-slate-950 px-2 py-1 text-[11px] text-white"
-                            />
+                            <div className="relative">
+                              <input
+                                type={showResetPass ? 'text' : 'password'}
+                                minLength={6}
+                                placeholder="Nueva clave"
+                                value={resetPass}
+                                onChange={(e) => setResetPass(e.target.value)}
+                                className="w-32 min-h-[36px] rounded-lg border border-white/15 bg-slate-950 pl-2 pr-7 py-1 text-[11px] text-white"
+                              />
+                              <button
+                                type="button"
+                                aria-label="Mostrar u ocultar nueva clave"
+                                onClick={() => setShowResetPass((v) => !v)}
+                                className="absolute right-1 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-white cursor-pointer"
+                              >
+                                {showResetPass ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                              </button>
+                            </div>
                             <button
                               type="button"
                               onClick={() => void actualizar(u.id, { password: resetPass }, `Contraseña de '${u.usuario}' restablecida.`)}
@@ -368,9 +401,13 @@ export function UsuariosPanel() {
         )}
       </section>
 
-      {/* Datos de Demostración (Reversible) — Exclusivo Administrador */}
+      {/* Herramientas de Demostración y Pruebas (Reversible) — Exclusivo Administrador */}
       <section className="rounded-2xl border border-[#D4AF37]/30 bg-slate-900/70 backdrop-blur-md p-4 sm:p-6 shadow-xl space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => setShowDemoPanel((v) => !v)}
+          className="w-full flex items-center justify-between gap-3 text-left cursor-pointer"
+        >
           <div className="flex items-center gap-2.5">
             <Database className="w-5 h-5 text-[#D4AF37]" />
             <div>
@@ -378,13 +415,19 @@ export function UsuariosPanel() {
                 Utilidad Ejecutiva · Solo Administrador
               </span>
               <h3 className="text-base sm:text-lg font-extrabold text-white">
-                Datos de Demostración (Reversible)
+                Herramientas de Demostración y Pruebas (Reversible)
               </h3>
-              <p className="text-xs text-slate-400">
-                Genera una semana operativa completa sobre el padrón real sin alterar el reloj en vivo del checador ni los catálogos base.
-              </p>
             </div>
           </div>
+          {showDemoPanel ? <ChevronDown className="w-5 h-5 text-[#D4AF37]" /> : <ChevronRight className="w-5 h-5 text-[#D4AF37]" />}
+        </button>
+
+        {showDemoPanel && (
+        <>
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
+          <p className="text-xs text-slate-400">
+            Genera una semana operativa completa sobre el padrón real sin alterar el reloj en vivo del checador ni los catálogos base.
+          </p>
 
           <div className="flex flex-wrap items-center gap-2">
             <select
@@ -482,6 +525,8 @@ export function UsuariosPanel() {
               </div>
             ))}
           </div>
+        )}
+              </>
         )}
       </section>
     </div>

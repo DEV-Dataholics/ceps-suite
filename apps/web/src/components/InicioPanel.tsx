@@ -1,4 +1,4 @@
-import { getJuarezDateStr } from '../lib/juarezDate'
+import { getJuarezDateStr, getJuarezIsoWeekAndYear } from '../lib/juarezDate'
 import { useEffect, useState } from 'react'
 import {
   AlertTriangle,
@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   Smartphone,
   TabletSmartphone,
+  Compass,
   UserPlus,
 } from 'lucide-react'
 import { apiFetch } from '../lib/api'
@@ -35,6 +36,7 @@ export function InicioPanel({ perfil, nombreUsuario, onNavigate }: Props) {
   const [alertas58, setAlertas58] = useState<number | null>(null)
   const [descargandoExcel, setDescargandoExcel] = useState(false)
   const [err, setErr] = useState('')
+  const [semanaInfo, setSemanaInfo] = useState<{ semana: number; anio: number }>(() => getJuarezIsoWeekAndYear())
 
   useEffect(() => {
     let activo = true
@@ -47,6 +49,7 @@ export function InicioPanel({ perfil, nombreUsuario, onNavigate }: Props) {
         const filas = Array.isArray(d.filas) ? d.filas : []
         const count58 = filas.filter((f: any) => Number(f.horas_semana || 0) >= 58 || Boolean(f.alerta_58h)).length
         setAlertas58(Number(res.alertas_58h ?? count58))
+        if (d.semana && d.anio) setSemanaInfo({ semana: Number(d.semana), anio: Number(d.anio) })
       })
       .catch(() => {})
     return () => { activo = false }
@@ -78,6 +81,18 @@ export function InicioPanel({ perfil, nombreUsuario, onNavigate }: Props) {
   const canSupervisor = perfil === 'SUPERVISOR' || perfil === 'ADMIN'
   const canPersonal = perfil === 'RECURSOS_HUMANOS' || perfil === 'NOMINAS_STPS' || perfil === 'SOLO_LECTURA' || perfil === 'ADMIN'
   const canConsigna = perfil === 'NOMINAS_STPS' || perfil === 'SOLO_LECTURA' || perfil === 'ADMIN'
+  const canRondines = perfil === 'SUPERVISOR' || perfil === 'ADMIN' || perfil === 'NOMINAS_STPS' || perfil === 'SOLO_LECTURA'
+
+  const formatWeekRange = (anio: number, semana: number) => {
+    const jan4 = new Date(Date.UTC(anio, 0, 4))
+    const day = jan4.getUTCDay() || 7
+    const mon1 = new Date(jan4.getTime() - (day - 1) * 86400000)
+    const start = new Date(mon1.getTime() + (semana - 1) * 7 * 86400000)
+    const end = new Date(start.getTime() + 6 * 86400000)
+    const fmt = (dt: Date) =>
+      dt.toLocaleDateString('es-MX', { timeZone: 'UTC', day: '2-digit', month: 'short', year: 'numeric' }).replace('.', '')
+    return `Semana ${semana} · ${fmt(start)} – ${fmt(end)}`
+  }
 
   return (
     <div className="space-y-6">
@@ -88,9 +103,15 @@ export function InicioPanel({ perfil, nombreUsuario, onNavigate }: Props) {
         <h1 className="text-2xl sm:text-3xl font-extrabold text-white mt-1">
           ¿Qué necesitas hacer hoy?
         </h1>
-        <p className="text-xs sm:text-sm text-slate-400 mt-1">
-          Accesos directos guiados para tu perfil operativo en la semana activa.
-        </p>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/30 bg-sky-500/15 px-3 py-1 text-xs font-bold text-sky-300">
+            <CalendarRange className="w-3.5 h-3.5" />
+            {formatWeekRange(semanaInfo.anio, semanaInfo.semana)}
+          </span>
+          <p className="text-xs sm:text-sm text-slate-400">
+            Accesos directos guiados para tu perfil operativo en la semana activa.
+          </p>
+        </div>
       </div>
 
       {err && (
@@ -182,6 +203,24 @@ export function InicioPanel({ perfil, nombreUsuario, onNavigate }: Props) {
             </div>
           </div>
         </button>
+
+        {canRondines && (
+          <button
+            type="button"
+            onClick={() => onNavigate('rondines')}
+            className="text-left rounded-2xl border border-indigo-500/30 bg-slate-900/80 hover:bg-slate-800/90 hover:border-indigo-400 p-5 transition flex flex-col justify-between gap-4 cursor-pointer"
+          >
+            <div className="w-11 h-11 rounded-xl bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center text-indigo-400">
+              <Compass className="w-6 h-6" />
+            </div>
+            <div>
+              <div className="text-base font-extrabold text-white">Rondines y Patrullaje</div>
+              <div className="text-xs text-slate-400 mt-1">
+                Inicia recorridos por códigos QR o NFC y consulta el semáforo de cumplimiento por planta.
+              </div>
+            </div>
+          </button>
+        )}
 
         {canPersonal && (
           <button

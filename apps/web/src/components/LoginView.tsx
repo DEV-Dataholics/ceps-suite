@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Lock, ShieldCheck, User, LogIn } from 'lucide-react'
+import { Eye, EyeOff, Lock, ShieldCheck, User, LogIn } from 'lucide-react'
 import { setAuthToken, type AuthUser } from '../lib/api'
 
 interface Props {
@@ -9,6 +9,7 @@ interface Props {
 export function LoginView({ onLogin }: Props) {
   const [usuario, setUsuario] = useState('')
   const [password, setPassword] = useState('')
+  const [showPass, setShowPass] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -58,34 +59,44 @@ export function LoginView({ onLogin }: Props) {
           )}
 
           <div>
-            <label className="block text-xs font-bold text-slate-300 mb-1.5">Usuario</label>
+            <label htmlFor="login-usuario" className="block text-xs font-bold text-slate-300 mb-1.5 cursor-pointer">Usuario</label>
             <div className="relative">
               <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
+                id="login-usuario"
                 type="text"
                 autoComplete="username"
                 required
                 value={usuario}
                 onChange={(e) => setUsuario(e.target.value)}
                 placeholder="Ej. admin, caseta..."
-                className="w-full rounded-xl border border-white/10 bg-slate-950/70 pl-10 pr-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-400"
+                className="w-full min-h-[44px] rounded-xl border border-white/10 bg-slate-950/70 pl-10 pr-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-400"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-300 mb-1.5">Contraseña</label>
+            <label htmlFor="login-password" className="block text-xs font-bold text-slate-300 mb-1.5 cursor-pointer">Contraseña</label>
             <div className="relative">
               <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
-                type="password"
+                id="login-password"
+                type={showPass ? 'text' : 'password'}
                 autoComplete="current-password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full rounded-xl border border-white/10 bg-slate-950/70 pl-10 pr-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-400"
+                className="w-full min-h-[44px] rounded-xl border border-white/10 bg-slate-950/70 pl-10 pr-11 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-400"
               />
+              <button
+                type="button"
+                aria-label={showPass ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                onClick={() => setShowPass((v) => !v)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-white cursor-pointer"
+              >
+                {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
             </div>
           </div>
 

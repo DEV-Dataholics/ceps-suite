@@ -82,6 +82,7 @@ export function ChecadorCasetaWizard({ plantas, empleados, registros, onRegister
 
   const [consignaPlantaId, setConsignaPlantaId] = useState<number | null>(null)
   const [plantaId, setPlantaId] = useState<string>('')
+  const [plantaFiltro, setPlantaFiltro] = useState('')
   const [busqueda, setBusqueda] = useState('')
   const [selectedEmp, setSelectedEmp] = useState<WizardEmpleado | null>(null)
   const [esApoyo, setEsApoyo] = useState(false)
@@ -486,12 +487,35 @@ export function ChecadorCasetaWizard({ plantas, empleados, registros, onRegister
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
                   Planta de Caseta
                 </label>
+                <input
+                  type="text"
+                  value={plantaFiltro}
+                  onChange={(e) => {
+                    const val = e.target.value
+                    setPlantaFiltro(val)
+                    const q = val.trim().toLowerCase()
+                    const matches = q
+                      ? plantas.filter((p) => p.codigo_planta.toLowerCase().includes(q) || p.nombre.toLowerCase().includes(q))
+                      : plantas
+                    if (matches.length > 0 && !matches.some((p) => String(p.id) === plantaId)) {
+                      setPlantaId(String(matches[0].id))
+                    }
+                  }}
+                  placeholder="Buscar planta por código o nombre, ej. 84.7, 141, BRP..."
+                  className="w-full min-h-[44px] rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-xs text-white placeholder-slate-500 mb-2"
+                />
                 <select
                   value={plantaId}
                   onChange={(e) => setPlantaId(e.target.value)}
-                  className="w-full rounded-xl bg-slate-950 border border-white/15 px-3 py-2.5 text-base font-bold text-white"
+                  className="w-full min-h-[44px] rounded-xl bg-slate-950 border border-white/15 px-3 py-2.5 text-base font-bold text-white"
                 >
-                  {plantas.map((p) => (
+                  {(plantaFiltro.trim()
+                    ? plantas.filter((p) => {
+                        const q = plantaFiltro.trim().toLowerCase()
+                        return p.codigo_planta.toLowerCase().includes(q) || p.nombre.toLowerCase().includes(q)
+                      })
+                    : plantas
+                  ).map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.codigo_planta} · {p.nombre}
                     </option>
