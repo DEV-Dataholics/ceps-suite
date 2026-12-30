@@ -26,7 +26,7 @@ interface EmpleadoRow {
   planta_base_id: number | null
   qr_token: string
   turno: 'MATUTINO' | 'NOCTURNO' | 'MIXTO'
-  estatus: 'Activo' | 'Suspendido' | 'Baja'
+  estatus: 'Activo' | 'Incapacidad' | 'Suspendido' | 'Baja'
   puesto_nombre: string | null
   codigo_sufijo: string | null
   planta_nombre: string | null
@@ -52,7 +52,14 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
   const [empleados, setEmpleados] = useState<EmpleadoRow[]>([])
   const [loading, setLoading] = useState(true)
   const [busqueda, setBusqueda] = useState('')
-  const [filtroEstatus, setFiltroEstatus] = useState<'TODOS' | 'Activo' | 'Suspendido' | 'Baja' | 'Nuevos Ingresos'>('TODOS')
+  const [filtroEstatus, setFiltroEstatus] = useState<'TODOS' | 'Activo' | 'Incapacidad' | 'Suspendido' | 'Baja' | 'Nuevos Ingresos'>('TODOS')
+  const [filtroZona, setFiltroZona] = useState('TODAS')
+  const [filtroPlantaId, setFiltroPlantaId] = useState('TODAS')
+  const [filtroPlantaQ, setFiltroPlantaQ] = useState('')
+  const [pagina, setPagina] = useState(1)
+  const [modalPlantaQ, setModalPlantaQ] = useState('')
+  const [asigPlantaQ, setAsigPlantaQ] = useState('')
+  const POR_PAGINA = 25
   const [asignarEmp, setAsignarEmp] = useState<EmpleadoRow | null>(null)
   const [asigNum, setAsigNum] = useState('')
   const [asigPlanta, setAsigPlanta] = useState('')
@@ -79,7 +86,7 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
   const [fPlanta, setFPlanta] = useState<string>('')
   const [fTurno, setFTurno] = useState<'MATUTINO' | 'NOCTURNO' | 'MIXTO'>('MATUTINO')
   const [fPuesto, setFPuesto] = useState<string>('')
-  const [fEstatus, setFEstatus] = useState<'Activo' | 'Suspendido' | 'Baja'>('Activo')
+  const [fEstatus, setFEstatus] = useState<'Activo' | 'Incapacidad' | 'Suspendido' | 'Baja'>('Activo')
   const [saving, setSaving] = useState(false)
 
   // Excel/CSV import preview
@@ -125,6 +132,28 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
     [empleados]
   )
 
+  const zonasUnicas = useMemo(() => {
+    const s = new Set<string>()
+    plantas.forEach((p) => { if (p.zona_nombre) s.add(p.zona_nombre) })
+    return Array.from(s).sort()
+  }, [plantas])
+
+  const plantasFiltro = useMemo(() => {
+    const pq = filtroPlantaQ.trim().toLowerCase()
+    return plantas.filter((p) => {
+      if (filtroZona !== 'TODAS' && p.zona_nombre !== filtroZona) return false
+      if (!pq) return true
+      const cod = String((p as any).codigo_planta || '').toLowerCase()
+      return cod.includes(pq) || p.nombre.toLowerCase().includes(pq)
+    })
+  }, [plantas, filtroZona, filtroPlantaQ])
+
+  const plantaZonaMap = useMemo(() => {
+    const m = new Map<number, string>()
+    plantas.forEach((p) => m.set(Number(p.id), p.zona_nombre))
+    return m
+  }, [plantas])
+
   const filtrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase()
     return empleados.filter((e) => {
@@ -133,13 +162,26 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
       } else if (filtroEstatus !== 'TODOS' && e.estatus !== filtroEstatus) {
         return false
       }
+      if (filtroZona !== 'TODAS') {
+        const z = e.planta_base_id ? plantaZonaMap.get(Number(e.planta_base_id)) : ''
+        if (z !== filtroZona) return false
+      }
+      if (filtroPlantaId !== 'TODAS' && String(e.planta_base_id || '') !== filtroPlantaId) {
+        return false
+      }
       if (!q) return true
       const hay = `${e.nombre_completo} ${e.numero_empleado} ${e.folio_rh || ''} ${e.planta_nombre || ''} ${e.estatus}`.toLowerCase()
       return hay.includes(q)
     })
-  }, [empleados, busqueda, filtroEstatus])
+  }, [empleados, busqueda, filtroEstatus, filtroZona, filtroPlantaId, plantaZonaMap])
+
+  const totalPaginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA))
+  const paginaActual = Math.min(pagina, totalPaginas)
+  const inicioIdx = (paginaActual - 1) * POR_PAGINA
+  const filtradosPaginados = filtrados.slice(inicioIdx, inicioIdx + POR_PAGINA)
 
   const openAsignarModal = (e: EmpleadoRow) => {
+    setAsigPlantaQ('')
     setAsignarEmp(e)
     setAsigNum('')
     setAsigPlanta(e.planta_base_id ? String(e.planta_base_id) : (plantas[0] ? String(plantas[0].id) : ''))
@@ -398,24 +440,57 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
         {err && <div className="mb-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs font-semibold text-rose-300">{err}</div>}
         {msg && <div className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs font-semibold text-emerald-300">{msg}</div>}
 
-        {/* Search & Status Filter */}
-        <div className="flex flex-col sm:flex-row gap-3 mb-4">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="Buscar por nombre, No. Empleado, Folio RH o Punto Base..."
-              className="w-full rounded-xl border border-white/10 bg-slate-950/70 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500"
-            />
+        {/* Search, Zone, Plant & Status Filters */}
+        <div className="space-y-2.5 mb-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:items-center gap-2">
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={busqueda}
+                onChange={(e) => { setBusqueda(e.target.value); setPagina(1) }}
+                placeholder="Buscar por nombre, No. Empleado, Folio RH o Punto Base..."
+                className="w-full h-9 rounded-xl border border-white/10 bg-slate-950/70 pl-9 pr-3 text-xs text-white placeholder-slate-500"
+              />
+            </div>
+            <select
+              value={filtroZona}
+              onChange={(e) => { setFiltroZona(e.target.value); setFiltroPlantaId('TODAS'); setPagina(1) }}
+              className="h-9 rounded-xl border border-white/10 bg-slate-950/70 px-3 text-xs font-semibold text-white lg:w-44 shrink-0"
+            >
+              <option value="TODAS">Todas las Zonas</option>
+              {zonasUnicas.map((z) => (
+                <option key={z} value={z}>{z}</option>
+              ))}
+            </select>
+            <div className="flex items-center gap-1.5 lg:w-72 shrink-0">
+              <input
+                type="text"
+                value={filtroPlantaQ}
+                onChange={(e) => setFiltroPlantaQ(e.target.value)}
+                placeholder="Filtrar planta..."
+                className="w-28 h-9 rounded-xl border border-white/10 bg-slate-950/70 px-2.5 text-xs text-white placeholder-slate-500 shrink-0"
+              />
+              <select
+                value={filtroPlantaId}
+                onChange={(e) => { setFiltroPlantaId(e.target.value); setPagina(1) }}
+                className="flex-1 min-w-0 h-9 rounded-xl border border-white/10 bg-slate-950/70 px-2.5 text-xs font-semibold text-white"
+              >
+                <option value="TODAS">Todas las Plantas ({plantasFiltro.length})</option>
+                {plantasFiltro.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {(p as any).codigo_planta ? `${(p as any).codigo_planta} · ` : ''}{p.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
           <div className="flex gap-1.5 flex-wrap">
-            {(['TODOS', 'Activo', 'Suspendido', 'Baja', 'Nuevos Ingresos'] as const).map((st) => (
+            {(['TODOS', 'Activo', 'Incapacidad', 'Suspendido', 'Baja', 'Nuevos Ingresos'] as const).map((st) => (
               <button
                 key={st}
                 type="button"
-                onClick={() => setFiltroEstatus(st)}
+                onClick={() => { setFiltroEstatus(st); setPagina(1) }}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition inline-flex items-center gap-1.5 ${
                   filtroEstatus === st
                     ? st === 'Nuevos Ingresos'
@@ -497,7 +572,54 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
             No hay guardias registrados que coincidan con el filtro. Use "Alta Guardia" o "Importar Padrón Excel / CSV".
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          {/* Tarjetas Móviles (<768px) */}
+          <div className="md:hidden space-y-2.5">
+            {filtradosPaginados.map((e) => (
+              <div key={e.id} className="rounded-xl border border-white/10 bg-slate-950/80 p-3.5 space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-white truncate">{e.nombre_completo}</div>
+                    <div className="text-[11px] font-mono text-sky-300">
+                      #{e.numero_empleado}{e.folio_rh ? ` · RH: ${e.folio_rh}` : ''}
+                    </div>
+                  </div>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                    e.estatus === 'Activo'
+                      ? 'bg-emerald-500/15 text-emerald-300'
+                      : e.estatus === 'Incapacidad'
+                      ? 'bg-sky-500/15 text-sky-300'
+                      : e.estatus === 'Suspendido'
+                      ? 'bg-amber-500/15 text-amber-300'
+                      : 'bg-rose-500/15 text-rose-300'
+                  }`}>
+                    {e.estatus}
+                  </span>
+                </div>
+                <div className="text-xs text-slate-300">
+                  <div>{e.planta_nombre || 'OTROS'}</div>
+                  <div className="text-[11px] text-slate-400">{e.turno} · {e.puesto_nombre || 'Oficial'} {e.codigo_sufijo ? `(${e.codigo_sufijo})` : ''}</div>
+                </div>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {!readOnly && (
+                    <button type="button" onClick={() => openEdit(e)} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-white/15 text-slate-200 hover:bg-white/10 text-xs font-bold">
+                      <Edit2 className="w-3.5 h-3.5" /> Editar
+                    </button>
+                  )}
+                  {!readOnly && esNuevoIngreso(e) && (
+                    <button type="button" onClick={() => openAsignarModal(e)} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#15803D] text-white text-xs font-bold">
+                      <UserCheck className="w-3.5 h-3.5" /> Asignar No. Empleado
+                    </button>
+                  )}
+                  <button type="button" onClick={() => setQrEmp(e)} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 text-sky-300 text-xs font-bold">
+                    <QrCode className="w-3.5 h-3.5" /> Credencial QR
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-white/10 text-slate-400">
@@ -510,7 +632,7 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
                 </tr>
               </thead>
               <tbody>
-                {filtrados.map((e) => (
+                {filtradosPaginados.map((e) => (
                   <tr key={e.id} className="border-b border-white/5 hover:bg-white/[0.02]">
                     <td className="py-2.5 px-3 font-mono font-bold text-sky-300">
                       {e.numero_empleado}
@@ -573,6 +695,33 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
               </tbody>
             </table>
           </div>
+          <div className="mt-3 pt-3 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
+            <span>
+              Mostrando <strong className="text-white">{inicioIdx + 1}–{Math.min(inicioIdx + POR_PAGINA, filtrados.length)}</strong> de <strong className="text-white">{filtrados.length}</strong> guardias
+            </span>
+            {totalPaginas > 1 && (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={paginaActual <= 1}
+                  onClick={() => setPagina((p) => Math.max(1, p - 1))}
+                  className="px-2.5 py-1 rounded-lg border border-white/10 bg-slate-950 text-slate-300 hover:text-white disabled:opacity-40 cursor-pointer"
+                >
+                  ‹ Anterior
+                </button>
+                <span className="px-2 font-mono text-white">{paginaActual} / {totalPaginas}</span>
+                <button
+                  type="button"
+                  disabled={paginaActual >= totalPaginas}
+                  onClick={() => setPagina((p) => Math.min(totalPaginas, p + 1))}
+                  className="px-2.5 py-1 rounded-lg border border-white/10 bg-slate-950 text-slate-300 hover:text-white disabled:opacity-40 cursor-pointer"
+                >
+                  Siguiente ›
+                </button>
+              </div>
+            )}
+          </div>
+          </>
         )}
       </section>
 
@@ -597,11 +746,24 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
                 <label className="block text-[11px] font-bold text-slate-400 mb-1">Nombre Completo *</label>
                 <input type="text" required value={fNombre} onChange={(e) => setFNombre(e.target.value)} className="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white" />
               </div>
-              <div className="sm:col-span-2">
-                <label className="block text-[11px] font-bold text-slate-400 mb-1">Punto Base</label>
+              <div className="sm:col-span-2 space-y-1.5">
+                <label className="block text-[11px] font-bold text-slate-400">Punto Base</label>
+                <input
+                  type="text"
+                  value={modalPlantaQ}
+                  onChange={(e) => setModalPlantaQ(e.target.value)}
+                  placeholder="Buscar planta por código o nombre (ej. 84.7, Yazaki)..."
+                  className="w-full rounded-xl border border-white/10 bg-slate-900 px-3 py-1.5 text-xs text-white placeholder-slate-500"
+                />
                 <select value={fPlanta} onChange={(e) => setFPlanta(e.target.value)} className="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white">
-                  {plantas.map((p) => (
-                    <option key={p.id} value={p.id}>{p.zona_nombre} · {p.nombre}</option>
+                  {plantas.filter((p) => {
+                    const q = modalPlantaQ.trim().toLowerCase()
+                    if (!q) return true
+                    return `${(p as any).codigo_planta || ''} ${p.nombre} ${p.zona_nombre}`.toLowerCase().includes(q)
+                  }).map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {(p as any).codigo_planta ? `${(p as any).codigo_planta} · ` : ''}{p.nombre} ({p.zona_nombre})
+                    </option>
                   ))}
                 </select>
               </div>
@@ -623,8 +785,9 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
               </div>
               <div className="sm:col-span-2">
                 <label className="block text-[11px] font-bold text-slate-400 mb-1">Estatus</label>
-                <select value={fEstatus} onChange={(e) => setFEstatus(e.target.value as 'Activo' | 'Suspendido' | 'Baja')} className="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white">
+                <select value={fEstatus} onChange={(e) => setFEstatus(e.target.value as 'Activo' | 'Incapacidad' | 'Suspendido' | 'Baja')} className="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white">
                   <option value="Activo">Activo</option>
+                  <option value="Incapacidad">Incapacidad</option>
                   <option value="Suspendido">Suspendido</option>
                   <option value="Baja">Baja</option>
                 </select>
@@ -719,16 +882,29 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
                   className="w-full rounded-xl border border-white/15 bg-slate-950 px-3 py-2 text-xs text-white font-mono"
                 />
               </div>
-              <div>
-                <label className="block text-[11px] font-bold text-slate-300 mb-1">Punto Base Definitivo *</label>
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-bold text-slate-300">Punto Base Definitivo *</label>
+                <input
+                  type="text"
+                  value={asigPlantaQ}
+                  onChange={(e) => setAsigPlantaQ(e.target.value)}
+                  placeholder="Buscar planta por código o nombre (ej. 84.7, Yazaki)..."
+                  className="w-full rounded-xl border border-white/15 bg-slate-900 px-3 py-1.5 text-xs text-white placeholder-slate-500"
+                />
                 <select
                   required
                   value={asigPlanta}
                   onChange={(e) => setAsigPlanta(e.target.value)}
                   className="w-full rounded-xl border border-white/15 bg-slate-950 px-3 py-2 text-xs text-white"
                 >
-                  {plantas.map((p) => (
-                    <option key={p.id} value={p.id}>{p.nombre}</option>
+                  {plantas.filter((p) => {
+                    const q = asigPlantaQ.trim().toLowerCase()
+                    if (!q) return true
+                    return `${(p as any).codigo_planta || ''} ${p.nombre} ${p.zona_nombre}`.toLowerCase().includes(q)
+                  }).map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {(p as any).codigo_planta ? `${(p as any).codigo_planta} · ` : ''}{p.nombre}
+                    </option>
                   ))}
                 </select>
               </div>
