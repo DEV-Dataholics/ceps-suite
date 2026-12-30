@@ -346,7 +346,7 @@ export function SabanaPanel({ zonas, plantas, puestos = [], perfil, initialFiltr
       <section className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 sm:p-6 shadow-xl">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
           <div>
-            <span className="text-[11px] font-mono uppercase tracking-widest text-sky-400">[MOD-01] Matriz Semanal por Excepción</span>
+            <span className="text-[11px] font-mono uppercase tracking-widest text-sky-400">Matriz Semanal por Excepción</span>
             <h2 className="text-lg sm:text-xl font-extrabold text-white">Sábana Semanal y Excepciones (Lunes a Domingo)</h2>
             {data && (
               <p className="text-xs text-slate-400 mt-0.5">

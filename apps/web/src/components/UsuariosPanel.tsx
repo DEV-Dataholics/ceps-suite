@@ -160,7 +160,7 @@ export function UsuariosPanel() {
         <div className="flex items-center gap-2.5 mb-4">
           <Shield className="w-5 h-5 text-sky-400" />
           <div>
-            <span className="text-[11px] font-mono uppercase tracking-widest text-sky-400">[DDL-00] Administración de Accesos</span>
+            <span className="text-[11px] font-mono uppercase tracking-widest text-sky-400">Administración de Accesos</span>
             <h2 className="text-lg font-extrabold text-white">Gestión de Usuarios y Perfiles Operativos</h2>
           </div>
         </div>
@@ -375,7 +375,7 @@ export function UsuariosPanel() {
             <Database className="w-5 h-5 text-[#D4AF37]" />
             <div>
               <span className="text-[11px] font-mono uppercase tracking-widest text-[#D4AF37]">
-                [MOD-01] Utilidad Ejecutiva · Solo Administrador
+                Utilidad Ejecutiva · Solo Administrador
               </span>
               <h3 className="text-base sm:text-lg font-extrabold text-white">
                 Datos de Demostración (Reversible)

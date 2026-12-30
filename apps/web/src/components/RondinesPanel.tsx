@@ -569,7 +569,7 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
       <section className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 sm:p-6 shadow-xl">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
           <div>
-            <span className="text-[11px] font-mono uppercase tracking-widest text-sky-400">[MOD-02] Patrullaje Secuencial</span>
+            <span className="text-[11px] font-mono uppercase tracking-widest text-sky-400">Patrullaje Secuencial</span>
             <h2 className="text-lg sm:text-xl font-extrabold text-white">Control de Rondines (30–200 Checkpoints)</h2>
           </div>
           <div className="flex flex-wrap gap-2">

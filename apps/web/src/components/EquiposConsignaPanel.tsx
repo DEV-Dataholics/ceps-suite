@@ -194,7 +194,7 @@ export function EquiposConsignaPanel({ plantas, readOnly = false }: { plantas: P
         <div className="flex items-center gap-2.5 mb-4">
           <Smartphone className="w-5 h-5 text-sky-400" />
           <div>
-            <span className="text-[11px] font-mono uppercase tracking-widest text-sky-400">[MOD-01] Inspección STPS · Cero Biometría</span>
+            <span className="text-[11px] font-mono uppercase tracking-widest text-sky-400">Inspección STPS · Cero Biometría</span>
             <h2 className="text-lg font-extrabold text-white">Equipos Móviles en Consigna ({equipos.length})</h2>
           </div>
         </div>

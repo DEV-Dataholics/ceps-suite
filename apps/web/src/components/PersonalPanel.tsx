@@ -362,7 +362,7 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
           <div className="flex items-center gap-2.5">
             <Users className="w-5 h-5 text-sky-400" />
             <div>
-              <span className="text-[11px] font-mono uppercase tracking-widest text-sky-400">[DDL-00] Recursos Humanos y Operación</span>
+              <span className="text-[11px] font-mono uppercase tracking-widest text-sky-400">Recursos Humanos y Operación</span>
               <h2 className="text-lg sm:text-xl font-extrabold text-white">Padrón de Personal ({empleados.length})</h2>
             </div>
           </div>

@@ -446,7 +446,7 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
             </div>
             <div>
               <span className="text-[11px] font-mono uppercase tracking-widest text-[#D4AF37]">
-                [MOD-01] CEPS Paso del Norte · LFT / STPS
+                CEPS Paso del Norte · LFT / STPS
               </span>
               <h2 className="text-base sm:text-lg font-extrabold text-white">Reportes STPS y Cumplimiento LFT</h2>
               <p className="text-xs text-slate-400">

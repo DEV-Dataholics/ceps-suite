@@ -480,7 +480,7 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
       <section className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 sm:p-6 shadow-xl">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
           <div>
-            <span className="text-[11px] font-mono uppercase tracking-widest text-sky-400">[MOD-01] Checador en Campo</span>
+            <span className="text-[11px] font-mono uppercase tracking-widest text-sky-400">Checador en Campo</span>
             <h2 className="text-lg sm:text-xl font-extrabold text-white">Registro de Asistencia QR / GPS / Consigna</h2>
           </div>
           <div className="flex flex-wrap gap-2">
