@@ -97,6 +97,11 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
   const [zonaId, setZonaId] = useState<string>('')
   const [plantaId, setPlantaId] = useState<string>('')
   const [plantaSearch, setPlantaSearch] = useState<string>('')
+  const [r1Search, setR1Search] = useState('')
+  const [r1Pagina, setR1Pagina] = useState(1)
+  const [anexoBSearch, setAnexoBSearch] = useState('')
+  const [anexoBPagina, setAnexoBPagina] = useState(1)
+  const STPS_POR_PAGINA = 25
   const [cargando, setCargando] = useState(false)
   const [error, setError] = useState('')
 
@@ -483,8 +488,8 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-6 gap-2.5 items-end bg-slate-950/60 p-3 rounded-xl border border-white/10">
-          <div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:items-end gap-2 bg-slate-950/60 p-3 rounded-xl border border-white/10">
+          <div className="lg:w-20 shrink-0">
             <label className="block text-[11px] font-semibold text-slate-300 mb-1">Año</label>
             <select
               value={anio}
@@ -494,19 +499,19 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
                 const maxW = getIsoWeeksInYear(ny)
                 if (semana > maxW) setSemana(maxW)
               }}
-              className="w-full rounded-lg border border-white/15 px-2.5 py-1.5 text-xs bg-slate-900 text-white focus:outline-none focus:border-sky-400"
+              className="w-full h-9 rounded-lg border border-white/15 px-2 text-xs bg-slate-900 text-white focus:outline-none focus:border-sky-400"
             >
               {[2025, 2026, 2027].map((y) => (
                 <option key={y} value={y}>{y}</option>
               ))}
             </select>
           </div>
-          <div>
+          <div className="lg:w-32 shrink-0">
             <label className="block text-[11px] font-semibold text-slate-300 mb-1">Semana Operativa</label>
             <select
               value={semana}
               onChange={(e) => setSemana(Number(e.target.value))}
-              className="w-full rounded-lg border border-white/15 px-2.5 py-1.5 text-xs bg-slate-900 text-white focus:outline-none focus:border-sky-400"
+              className="w-full h-9 rounded-lg border border-white/15 px-2 text-xs bg-slate-900 text-white focus:outline-none focus:border-sky-400"
             >
               {Array.from({ length: getIsoWeeksInYear(anio) }, (_, i) => i + 1).map((w) => (
                 <option key={w} value={w}>
@@ -515,25 +520,25 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
               ))}
             </select>
           </div>
-          <div>
+          <div className="lg:w-36 shrink-0">
             <label className="block text-[11px] font-semibold text-slate-300 mb-1">Fecha Inicio</label>
             <input
               type="date"
               value={fechaInicio}
               onChange={(e) => setFechaInicio(e.target.value)}
-              className="w-full rounded-lg border border-white/15 px-2.5 py-1.5 text-xs bg-slate-900 text-white focus:outline-none focus:border-sky-400"
+              className="w-full h-9 rounded-lg border border-white/15 px-2 text-xs bg-slate-900 text-white focus:outline-none focus:border-sky-400"
             />
           </div>
-          <div>
+          <div className="lg:w-36 shrink-0">
             <label className="block text-[11px] font-semibold text-slate-300 mb-1">Fecha Fin</label>
             <input
               type="date"
               value={fechaFin}
               onChange={(e) => setFechaFin(e.target.value)}
-              className="w-full rounded-lg border border-white/15 px-2.5 py-1.5 text-xs bg-slate-900 text-white focus:outline-none focus:border-sky-400"
+              className="w-full h-9 rounded-lg border border-white/15 px-2 text-xs bg-slate-900 text-white focus:outline-none focus:border-sky-400"
             />
           </div>
-          <div>
+          <div className="lg:w-40 shrink-0">
             <label className="block text-[11px] font-semibold text-slate-300 mb-1">Zona</label>
             <select
               value={zonaId}
@@ -545,7 +550,7 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
                   if (match && String(match.zona_id || '') !== nz) setPlantaId('')
                 }
               }}
-              className="w-full rounded-lg border border-white/15 px-2.5 py-1.5 text-xs bg-slate-900 text-white focus:outline-none focus:border-sky-400"
+              className="w-full h-9 rounded-lg border border-white/15 px-2 text-xs bg-slate-900 text-white focus:outline-none focus:border-sky-400"
             >
               <option value="">Todas las Zonas</option>
               {zonas.map((z) => (
@@ -555,32 +560,31 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
               ))}
             </select>
           </div>
-          <div>
+          <div className="lg:flex-1 min-w-0">
             <label className="block text-[11px] font-semibold text-slate-300 mb-1">Planta</label>
             <input
               type="text"
+              list="stps-plantas-datalist"
               value={plantaSearch}
-              onChange={(e) => setPlantaSearch(e.target.value)}
-              placeholder="Buscar planta o código..."
-              className="w-full rounded-lg border border-white/15 px-2.5 py-1 text-[11px] bg-slate-950 text-white placeholder-slate-500 mb-1 focus:outline-none focus:border-sky-400"
+              onChange={(e) => {
+                const val = e.target.value
+                setPlantaSearch(val)
+                const match = plantasFiltradas.find((pl) => `${pl.codigo_planta} - ${pl.nombre}` === val)
+                setPlantaId(match ? String(match.id) : '')
+              }}
+              placeholder={`Todas las Plantas (${plantasFiltradas.length}) — escribir para buscar...`}
+              className="w-full h-9 rounded-lg border border-white/15 px-2.5 text-xs bg-slate-900 text-white placeholder-slate-400 focus:outline-none focus:border-sky-400"
             />
-            <select
-              value={plantaId}
-              onChange={(e) => setPlantaId(e.target.value)}
-              className="w-full rounded-lg border border-white/15 px-2.5 py-1.5 text-xs bg-slate-900 text-white focus:outline-none focus:border-sky-400"
-            >
-              <option value="">Todas las Plantas ({plantasFiltradas.length})</option>
+            <datalist id="stps-plantas-datalist">
               {plantasFiltradas.map((pl) => (
-                <option key={pl.id} value={pl.id}>
-                  {pl.codigo_planta} - {pl.nombre}
-                </option>
+                <option key={pl.id} value={`${pl.codigo_planta} - ${pl.nombre}`} />
               ))}
-            </select>
+            </datalist>
           </div>
           <button
             type="button"
-            onClick={() => void cargarDatos()}
-            className="flex items-center justify-center gap-1.5 bg-sky-600 hover:bg-sky-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer shadow"
+            onClick={() => { setR1Pagina(1); setAnexoBPagina(1); void cargarDatos() }}
+            className="h-9 flex items-center justify-center gap-1.5 bg-sky-600 hover:bg-sky-500 text-white px-4 rounded-lg text-xs font-semibold cursor-pointer shadow whitespace-nowrap shrink-0"
           >
             <Filter className="w-3.5 h-3.5" />
             {cargando ? 'Cargando...' : 'Consultar'}
@@ -620,56 +624,112 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
               </div>
             </div>
 
-            <div className="overflow-x-auto rounded-xl border border-white/10">
-              <table className="w-full text-xs border-collapse">
-                <thead>
-                  <tr className="bg-[#0A162B] text-slate-200 text-left border-b border-[#D4AF37]/40">
-                    <th className="p-2.5">Folio RH</th>
-                    <th className="p-2.5">Nombre Completo</th>
-                    <th className="p-2.5">Punto Base</th>
-                    <th className="p-2.5">Fecha</th>
-                    <th className="p-2.5">Planta</th>
-                    <th className="p-2.5">Turno</th>
-                    <th className="p-2.5">Entrada</th>
-                    <th className="p-2.5">Comida 30m</th>
-                    <th className="p-2.5">Permisos</th>
-                    <th className="p-2.5">Salida</th>
-                    <th className="p-2.5">Ord Sem</th>
-                    <th className="p-2.5">Festivo LFT</th>
-                    <th className="p-2.5">Adicionales</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {r1Data.empleados.length === 0 ? (
-                    <tr>
-                      <td colSpan={13} className="p-4 text-center text-slate-400">
-                        No se encontraron asistencias en el periodo seleccionado.
-                      </td>
-                    </tr>
-                  ) : (
-                    r1Data.empleados.flatMap((emp) =>
-                      emp.jornadas.map((j, idx) => (
-                        <tr key={`${emp.empleado_id}-${idx}`} className="border-b border-white/5 hover:bg-white/5">
-                          <td className="p-2 font-mono text-sky-300">{emp.folio_rh}</td>
-                          <td className="p-2 font-medium text-white">{emp.nombre_completo}</td>
-                          <td className="p-2 text-slate-400">{emp.punto_base}</td>
-                          <td className="p-2 font-mono text-slate-200">{j.fecha}</td>
-                          <td className="p-2 text-slate-300">{j.planta}</td>
-                          <td className="p-2 text-slate-300">{j.turno}</td>
-                          <td className="p-2 font-mono text-emerald-300">{j.entrada || '--'}</td>
-                          <td className="p-2 text-slate-300">{j.comida_30_min}</td>
-                          <td className="p-2 text-slate-300">{j.permisos_min} min</td>
-                          <td className="p-2 font-mono text-sky-300">{j.salida || '--'}</td>
-                          <td className="p-2 font-semibold text-white">{emp.horas_ordinarias}</td>
-                          <td className="p-2 font-semibold text-amber-300">{emp.horas_festivo_lft}</td>
-                          <td className="p-2 font-semibold text-sky-300">{emp.horas_adicionales}</td>
+            {(() => {
+              const qR1 = r1Search.trim().toLowerCase()
+              const empsFiltrados = r1Data.empleados.filter((emp) => {
+                if (!qR1) return true
+                return `${emp.nombre_completo} ${emp.folio_rh} ${emp.punto_base}`.toLowerCase().includes(qR1)
+              })
+              const flatRows = empsFiltrados.flatMap((emp) =>
+                emp.jornadas.map((j, idx) => ({ emp, j, idx }))
+              )
+              const totalR1 = flatRows.length
+              const totalPagsR1 = Math.max(1, Math.ceil(totalR1 / STPS_POR_PAGINA))
+              const pagActR1 = Math.min(r1Pagina, totalPagsR1)
+              const iniR1 = (pagActR1 - 1) * STPS_POR_PAGINA
+              const pageRowsR1 = flatRows.slice(iniR1, iniR1 + STPS_POR_PAGINA)
+              const seenEmpOnPage = new Set<number>()
+
+              return (
+                <>
+                  <div className="mb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <input
+                      type="text"
+                      value={r1Search}
+                      onChange={(e) => { setR1Search(e.target.value); setR1Pagina(1) }}
+                      placeholder="Buscar trabajador o Folio RH..."
+                      className="w-full sm:w-80 h-9 rounded-lg border border-white/15 bg-slate-950 px-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-400"
+                    />
+                    <span className="text-xs text-slate-400">
+                      Mostrando <strong className="text-white">{totalR1 === 0 ? 0 : iniR1 + 1}–{Math.min(iniR1 + STPS_POR_PAGINA, totalR1)}</strong> de <strong className="text-white">{totalR1}</strong> registros
+                    </span>
+                  </div>
+                  <div className="overflow-x-auto rounded-xl border border-white/10">
+                    <table className="w-full text-xs border-collapse">
+                      <thead>
+                        <tr className="bg-[#0A162B] text-slate-200 text-left border-b border-[#D4AF37]/40">
+                          <th className="p-2.5">Folio RH</th>
+                          <th className="p-2.5">Nombre Completo</th>
+                          <th className="p-2.5">Punto Base</th>
+                          <th className="p-2.5">Fecha</th>
+                          <th className="p-2.5">Planta</th>
+                          <th className="p-2.5">Turno</th>
+                          <th className="p-2.5">Entrada</th>
+                          <th className="p-2.5">Comida 30m</th>
+                          <th className="p-2.5">Permisos</th>
+                          <th className="p-2.5">Salida</th>
+                          <th className="p-2.5">Ord. Sem.</th>
+                          <th className="p-2.5">Festivo Sem.</th>
+                          <th className="p-2.5">Adic. Sem.</th>
                         </tr>
-                      ))
-                    )
+                      </thead>
+                      <tbody>
+                        {pageRowsR1.length === 0 ? (
+                          <tr>
+                            <td colSpan={13} className="p-4 text-center text-slate-400">
+                              No se encontraron asistencias en el periodo o búsqueda seleccionada.
+                            </td>
+                          </tr>
+                        ) : (
+                          pageRowsR1.map(({ emp, j, idx }) => {
+                            const esPrimeraVisible = !seenEmpOnPage.has(emp.empleado_id)
+                            seenEmpOnPage.add(emp.empleado_id)
+                            return (
+                              <tr key={`${emp.empleado_id}-${idx}`} className="border-b border-white/5 hover:bg-white/5">
+                                <td className="p-2 font-mono text-sky-300">{emp.folio_rh}</td>
+                                <td className="p-2 font-medium text-white">{emp.nombre_completo}</td>
+                                <td className="p-2 text-slate-400">{emp.punto_base}</td>
+                                <td className="p-2 font-mono text-slate-200">{j.fecha}</td>
+                                <td className="p-2 text-slate-300">{j.planta}</td>
+                                <td className="p-2 text-slate-300">{j.turno}</td>
+                                <td className="p-2 font-mono text-emerald-300">{j.entrada || '--'}</td>
+                                <td className="p-2 text-slate-300">{j.comida_30_min}</td>
+                                <td className="p-2 text-slate-300">{j.permisos_min} min</td>
+                                <td className="p-2 font-mono text-sky-300">{j.salida || '--'}</td>
+                                <td className="p-2 font-semibold text-white">{esPrimeraVisible ? emp.horas_ordinarias : '—'}</td>
+                                <td className="p-2 font-semibold text-amber-300">{esPrimeraVisible ? emp.horas_festivo_lft : '—'}</td>
+                                <td className="p-2 font-semibold text-sky-300">{esPrimeraVisible ? emp.horas_adicionales : '—'}</td>
+                              </tr>
+                            )
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                  {totalPagsR1 > 1 && (
+                    <div className="mt-3 flex items-center justify-end gap-1.5 text-xs">
+                      <button
+                        type="button"
+                        disabled={pagActR1 <= 1}
+                        onClick={() => setR1Pagina((p) => Math.max(1, p - 1))}
+                        className="px-2.5 py-1 rounded-lg border border-white/10 bg-slate-950 text-slate-300 hover:text-white disabled:opacity-40 cursor-pointer"
+                      >
+                        ‹ Anterior
+                      </button>
+                      <span className="px-2 font-mono text-white">{pagActR1} / {totalPagsR1}</span>
+                      <button
+                        type="button"
+                        disabled={pagActR1 >= totalPagsR1}
+                        onClick={() => setR1Pagina((p) => Math.min(totalPagsR1, p + 1))}
+                        className="px-2.5 py-1 rounded-lg border border-white/10 bg-slate-950 text-slate-300 hover:text-white disabled:opacity-40 cursor-pointer"
+                      >
+                        Siguiente ›
+                      </button>
+                    </div>
                   )}
-                </tbody>
-              </table>
-            </div>
+                </>
+              )
+            })()}
           </div>
 
           {/* Anexo A */}
@@ -705,41 +765,93 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
 
           {/* Anexo B */}
           <div className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 shadow-xl">
-            <h3 className="text-sm font-bold text-white mb-2.5">
-              Anexo B — Relación de Manifiestos Legales LFT Firmados ({r1Data.anexo_b.length})
-            </h3>
-            <div className="overflow-x-auto rounded-xl border border-white/10">
-              <table className="w-full text-xs border-collapse">
-                <thead>
-                  <tr className="bg-[#0A162B] text-slate-200 text-left border-b border-[#D4AF37]/40">
-                    <th className="p-2.5">Folio RH</th>
-                    <th className="p-2.5">Trabajador</th>
-                    <th className="p-2.5">Fecha y Hora de Firma</th>
-                    <th className="p-2.5">Equipo en Consigna</th>
-                    <th className="p-2.5">Código Único de Verificación</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {r1Data.anexo_b.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="p-3 text-center text-slate-400">
-                        Sin manifiestos legales firmados registrados en este corte.
-                      </td>
-                    </tr>
-                  ) : (
-                    r1Data.anexo_b.map((b) => (
-                      <tr key={b.id} className="border-b border-white/5 hover:bg-white/5">
-                        <td className="p-2 font-mono text-sky-300">{b.folio_rh}</td>
-                        <td className="p-2 font-medium text-white">{b.trabajador}</td>
-                        <td className="p-2 font-mono text-slate-300">{b.firmado_at}</td>
-                        <td className="p-2 text-slate-300">{b.equipo_consigna}</td>
-                        <td className="p-2 font-mono text-[11px] text-slate-400">{b.codigo_verificacion}</td>
-                      </tr>
-                    ))
+            {(() => {
+              const qB = anexoBSearch.trim().toLowerCase()
+              const filtradosB = r1Data.anexo_b.filter((b) => {
+                if (!qB) return true
+                return `${b.trabajador} ${b.folio_rh} ${b.equipo_consigna}`.toLowerCase().includes(qB)
+              })
+              const totalB = filtradosB.length
+              const totalPagsB = Math.max(1, Math.ceil(totalB / STPS_POR_PAGINA))
+              const pagActB = Math.min(anexoBPagina, totalPagsB)
+              const iniB = (pagActB - 1) * STPS_POR_PAGINA
+              const pageRowsB = filtradosB.slice(iniB, iniB + STPS_POR_PAGINA)
+
+              return (
+                <>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                    <h3 className="text-sm font-bold text-white">
+                      Anexo B — Relación de Manifiestos Legales LFT Firmados ({totalB})
+                    </h3>
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="text"
+                        value={anexoBSearch}
+                        onChange={(e) => { setAnexoBSearch(e.target.value); setAnexoBPagina(1) }}
+                        placeholder="Buscar trabajador o Folio RH..."
+                        className="w-full sm:w-64 h-8 rounded-lg border border-white/15 bg-slate-950 px-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-400"
+                      />
+                      <span className="text-xs text-slate-400 whitespace-nowrap">
+                        {totalB === 0 ? '0' : `${iniB + 1}–${Math.min(iniB + STPS_POR_PAGINA, totalB)}`} de {totalB}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="overflow-x-auto rounded-xl border border-white/10">
+                    <table className="w-full text-xs border-collapse">
+                      <thead>
+                        <tr className="bg-[#0A162B] text-slate-200 text-left border-b border-[#D4AF37]/40">
+                          <th className="p-2.5">Folio RH</th>
+                          <th className="p-2.5">Trabajador</th>
+                          <th className="p-2.5">Fecha y Hora de Firma</th>
+                          <th className="p-2.5">Equipo en Consigna</th>
+                          <th className="p-2.5">Código Único de Verificación</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {pageRowsB.length === 0 ? (
+                          <tr>
+                            <td colSpan={5} className="p-3 text-center text-slate-400">
+                              Sin manifiestos legales firmados registrados en este corte.
+                            </td>
+                          </tr>
+                        ) : (
+                          pageRowsB.map((b) => (
+                            <tr key={b.id} className="border-b border-white/5 hover:bg-white/5">
+                              <td className="p-2 font-mono text-sky-300">{b.folio_rh}</td>
+                              <td className="p-2 font-medium text-white">{b.trabajador}</td>
+                              <td className="p-2 font-mono text-slate-300">{b.firmado_at}</td>
+                              <td className="p-2 text-slate-300">{b.equipo_consigna}</td>
+                              <td className="p-2 font-mono text-[11px] text-slate-400">{b.codigo_verificacion}</td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                  {totalPagsB > 1 && (
+                    <div className="mt-3 flex items-center justify-end gap-1.5 text-xs">
+                      <button
+                        type="button"
+                        disabled={pagActB <= 1}
+                        onClick={() => setAnexoBPagina((p) => Math.max(1, p - 1))}
+                        className="px-2.5 py-1 rounded-lg border border-white/10 bg-slate-950 text-slate-300 hover:text-white disabled:opacity-40 cursor-pointer"
+                      >
+                        ‹ Anterior
+                      </button>
+                      <span className="px-2 font-mono text-white">{pagActB} / {totalPagsB}</span>
+                      <button
+                        type="button"
+                        disabled={pagActB >= totalPagsB}
+                        onClick={() => setAnexoBPagina((p) => Math.min(totalPagsB, p + 1))}
+                        className="px-2.5 py-1 rounded-lg border border-white/10 bg-slate-950 text-slate-300 hover:text-white disabled:opacity-40 cursor-pointer"
+                      >
+                        Siguiente ›
+                      </button>
+                    </div>
                   )}
-                </tbody>
-              </table>
-            </div>
+                </>
+              )
+            })()}
           </div>
         </div>
       )}
