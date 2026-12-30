@@ -83,6 +83,8 @@ export function SabanaPanel({ zonas, plantas, puestos = [], perfil, initialFiltr
   const [plantaId, setPlantaId] = useState('0')
   const [busqueda, setBusqueda] = useState('')
   const [soloVacios, setSoloVacios] = useState(false)
+  const [pagina, setPagina] = useState(1)
+  const POR_PAGINA = 25
   const [filtroCard, setFiltroCard] = useState<'TODOS' | 'VACIOS' | 'PREVENTIVO' | 'MEDIA' | 'CRITICA'>(initialFiltro)
   useEffect(() => {
     setFiltroCard(initialFiltro)
@@ -340,29 +342,38 @@ export function SabanaPanel({ zonas, plantas, puestos = [], perfil, initialFiltr
 
   const excInfo = EXCEPCIONES.find((e) => e.codigo === excCodigo)
 
+  const totalPaginas = Math.max(1, Math.ceil(filasFiltradas.length / POR_PAGINA))
+  const paginaActual = Math.min(pagina, totalPaginas)
+  const inicioIdx = (paginaActual - 1) * POR_PAGINA
+  const filasPaginadas = filasFiltradas.slice(inicioIdx, inicioIdx + POR_PAGINA)
+
   return (
     <div className="space-y-5">
       {/* Header & Filters */}
       <section className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 sm:p-6 shadow-xl">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
-          <div>
-            <span className="text-[11px] font-mono uppercase tracking-widest text-sky-400">Matriz Semanal por Excepción</span>
-            <h2 className="text-lg sm:text-xl font-extrabold text-white">Sábana Semanal y Excepciones (Lunes a Domingo)</h2>
-            {data && (
-              <p className="text-xs text-slate-400 mt-0.5">
-                Semana {data.semana} · <span className="text-sky-300 font-semibold">{data.lunes}</span> al <span className="text-sky-300 font-semibold">{data.domingo}</span>
-              </p>
-            )}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 mb-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h2 className="text-base sm:text-lg font-extrabold text-white whitespace-nowrap">Sábana Semanal y Excepciones</h2>
+              {data && (
+                <span className="inline-flex items-center rounded-lg border border-sky-400/30 bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-mono text-sky-300 whitespace-nowrap">
+                  Sem {data.semana} · {data.lunes} – {data.domingo}
+                </span>
+              )}
+            </div>
+            <p className="text-[11px] text-slate-400 mt-0.5">
+              Matriz operativa Lunes a Domingo por excepción · Clic en cualquier celda para registrar asistencia o incidencia
+            </p>
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex items-center gap-2 flex-wrap lg:flex-nowrap shrink-0">
             <button
               type="button"
               onClick={() => void descargarExcelSabana()}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 text-xs font-extrabold transition"
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 text-xs font-extrabold whitespace-nowrap transition cursor-pointer"
             >
-              <FileSpreadsheet className="w-4 h-4" />
-              Excel Nómina (B–U)
+              <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
+              <span>Excel Nómina</span>
             </button>
             {!isReadOnly && (
               <>
@@ -370,30 +381,30 @@ export function SabanaPanel({ zonas, plantas, puestos = [], perfil, initialFiltr
                   type="button"
                   disabled={vaciosVisibles.length === 0 || guardando}
                   onClick={iniciarRevisionVacios}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-xs font-extrabold transition disabled:opacity-40 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-xs font-extrabold whitespace-nowrap transition disabled:opacity-40 cursor-pointer"
                 >
-                  Revisar vacíos uno por uno ({vaciosVisibles.length})
+                  <span>Revisar vacíos ({vaciosVisibles.length})</span>
                 </button>
                 <button
                   type="button"
                   disabled={vaciosVisibles.length === 0 || guardando}
                   onClick={() => setConfirmDescansos(true)}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 text-xs font-extrabold transition disabled:opacity-40"
+                  className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 text-xs font-extrabold whitespace-nowrap transition disabled:opacity-40 cursor-pointer"
                 >
-                  <Sparkles className="w-4 h-4" />
-                  Asignar Descanso (D) a vacíos visibles ({vaciosVisibles.length})
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                  <span>Descanso masivo (D)</span>
                 </button>
               </>
             )}
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 mb-4">
-          <div className="flex items-center gap-2 bg-slate-950/70 border border-white/10 rounded-xl px-3 py-2">
-            <CalendarDays className="w-4 h-4 text-sky-400 shrink-0" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:items-center gap-2 mb-3">
+          <div className="flex items-center gap-1.5 h-9 bg-slate-950/70 border border-white/10 rounded-xl px-2.5 lg:w-44 shrink-0">
+            <CalendarDays className="w-3.5 h-3.5 text-sky-400 shrink-0" />
             <select
               value={semana}
-              onChange={(e) => setSemana(Number(e.target.value))}
+              onChange={(e) => { setSemana(Number(e.target.value)); setPagina(1) }}
               className="w-full bg-transparent text-xs font-bold text-white focus:outline-none"
             >
               {Array.from({ length: getIsoWeeksInYear(anio) }, (_, i) => i + 1).map((w) => (
@@ -403,15 +414,15 @@ export function SabanaPanel({ zonas, plantas, puestos = [], perfil, initialFiltr
             <input
               type="number"
               value={anio}
-              onChange={(e) => setAnio(Number(e.target.value))}
-              className="w-16 bg-slate-900 rounded px-1.5 py-0.5 text-xs text-white text-center"
+              onChange={(e) => { setAnio(Number(e.target.value)); setPagina(1) }}
+              className="w-14 bg-slate-900 rounded px-1 py-0.5 text-xs text-white text-center"
             />
           </div>
 
           <select
             value={zona}
-            onChange={(e) => setZona(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-slate-950/70 border border-white/10 text-xs font-semibold text-white"
+            onChange={(e) => { setZona(e.target.value); setPagina(1) }}
+            className="h-9 px-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-xs font-semibold text-white lg:w-40 shrink-0"
           >
             <option value="TODAS">Todas las Zonas</option>
             {zonas.map((z) => (
@@ -421,8 +432,8 @@ export function SabanaPanel({ zonas, plantas, puestos = [], perfil, initialFiltr
 
           <select
             value={plantaId}
-            onChange={(e) => setPlantaId(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-slate-950/70 border border-white/10 text-xs font-semibold text-white"
+            onChange={(e) => { setPlantaId(e.target.value); setPagina(1) }}
+            className="h-9 px-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-xs font-semibold text-white lg:w-44 shrink-0"
           >
             <option value="0">Todas las Plantas</option>
             {plantas.map((p) => (
@@ -430,44 +441,50 @@ export function SabanaPanel({ zonas, plantas, puestos = [], perfil, initialFiltr
             ))}
           </select>
 
-          <div className="relative">
+          <div className="relative flex-1 min-w-0">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
             <input
               value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
+              onChange={(e) => { setBusqueda(e.target.value); setPagina(1) }}
               placeholder="Buscar guardia o No. emp..."
-              className="w-full pl-8 pr-3 py-2 rounded-xl bg-slate-950/70 border border-white/10 text-xs text-white placeholder:text-slate-500"
+              className="w-full h-9 pl-8 pr-3 rounded-xl bg-slate-950/70 border border-white/10 text-xs text-white placeholder:text-slate-500"
             />
           </div>
 
-          <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950/70 border border-white/10 text-xs font-semibold text-slate-300 cursor-pointer">
-            <input type="checkbox" checked={soloVacios} onChange={(e) => setSoloVacios(e.target.checked)} className="rounded" />
-            Solo con días vacíos pendientes
+          <label className="inline-flex items-center gap-2 h-9 px-3 rounded-xl bg-slate-950/70 border border-white/10 text-xs font-semibold text-slate-300 whitespace-nowrap shrink-0 cursor-pointer">
+            <input type="checkbox" checked={soloVacios} onChange={(e) => { setSoloVacios(e.target.checked); setPagina(1) }} className="rounded" />
+            <span>Solo con vacíos</span>
           </label>
         </div>
 
-        {/* 4 Interactive KPI Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {/* 4 Interactive Compact KPI Cards */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
           {[
-            { key: 'VACIOS' as const, label: 'Días Vacíos Pendientes', val: data?.resumen.dias_vacios_pendientes ?? 0, color: 'sky' },
-            { key: 'PREVENTIVO' as const, label: 'Preventivo (48h a 53.9h)', val: data?.resumen.preventivo_48_53 ?? 0, color: 'amber' },
-            { key: 'MEDIA' as const, label: 'Alerta Media (54h a 57.9h)', val: data?.resumen.alerta_media_54_57 ?? 0, color: 'orange' },
-            { key: 'CRITICA' as const, label: 'Alerta Crítica (>=58h — Relevar)', val: data?.resumen.alerta_critica_58 ?? 0, color: 'rose' },
+            { key: 'VACIOS' as const, label: 'Días Vacíos Pendientes', sub: 'por clasificar', val: data?.resumen.dias_vacios_pendientes ?? 0, dot: 'bg-amber-400' },
+            { key: 'PREVENTIVO' as const, label: 'Preventivo (48h – 53.9h)', sub: 'jornada regular', val: data?.resumen.preventivo_48_53 ?? 0, dot: 'bg-sky-400' },
+            { key: 'MEDIA' as const, label: 'Alerta Media (54h – 57.9h)', sub: 'vigilar límite', val: data?.resumen.alerta_media_54_57 ?? 0, dot: 'bg-orange-400' },
+            { key: 'CRITICA' as const, label: 'Alerta Crítica (≥ 58h)', sub: 'programar relevo', val: data?.resumen.alerta_critica_58 ?? 0, dot: 'bg-rose-400' },
           ].map((card) => {
             const active = filtroCard === card.key
             return (
               <button
                 key={card.key}
                 type="button"
-                onClick={() => setFiltroCard((prev) => (prev === card.key ? 'TODOS' : card.key))}
-                className={`text-left p-3.5 rounded-xl border transition ${
+                onClick={() => { setFiltroCard((prev) => (prev === card.key ? 'TODOS' : card.key)); setPagina(1) }}
+                className={`text-left px-3.5 py-2.5 rounded-xl border transition cursor-pointer ${
                   active
                     ? 'bg-sky-500/20 border-sky-400 ring-2 ring-sky-400/30'
                     : 'bg-slate-950/60 border-white/10 hover:border-white/25'
                 }`}
               >
-                <div className="text-[11px] font-bold text-slate-400">{card.label}</div>
-                <div className="text-2xl font-black text-white mt-1 tabular-nums">{card.val}</div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold text-slate-400 truncate">{card.label}</span>
+                  <span className={`w-2 h-2 rounded-full shrink-0 ${card.dot}`} />
+                </div>
+                <div className="flex items-baseline gap-2 mt-0.5">
+                  <span className="text-xl font-black text-white tabular-nums">{card.val}</span>
+                  <span className="text-[10px] text-slate-500">{card.sub}</span>
+                </div>
               </button>
             )
           })}
@@ -501,7 +518,7 @@ export function SabanaPanel({ zonas, plantas, puestos = [], perfil, initialFiltr
           <>
           {/* Mobile Vertical Cards (<768px) */}
           <div className="md:hidden space-y-3">
-            {filasFiltradas.map((f) => (
+            {filasPaginadas.map((f) => (
               <div key={f.empleado_id} className="rounded-xl border border-white/10 bg-slate-950/85 p-3.5 space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -551,35 +568,50 @@ export function SabanaPanel({ zonas, plantas, puestos = [], perfil, initialFiltr
 
           {/* iPad & Desktop Table (>=768px) */}
           <div className="hidden md:block overflow-x-auto">
-          <table className="w-full text-left text-xs min-w-[980px]">
+          <table className="w-full text-left text-xs min-w-[980px] border-collapse">
             <thead>
               <tr className="border-b border-white/10 text-slate-400 text-[11px] uppercase">
-                <th className="py-2.5 px-2">No. Emp / RH</th>
-                <th className="py-2.5 px-2 sticky left-0 z-10 bg-slate-900">Nombre de Empleado</th>
-                <th className="py-2.5 px-2">Punto Base</th>
-                <th className="py-2.5 px-2">Turno</th>
-                <th className="py-2.5 px-2">Puesto</th>
+                <th className="py-2.5 px-3 sticky left-0 z-20 bg-[#0B1120] min-w-[210px]">Guardia (Fijo)</th>
+                <th className="py-2.5 px-3 min-w-[160px]">Asignación</th>
                 {(data?.dias || []).map((f, idx) => (
-                  <th key={f} className="py-2.5 px-1.5 text-center">
+                  <th key={f} className="py-2.5 px-1.5 text-center w-[76px]">
                     <div>{DIAS_CORTO[idx]}</div>
                     <div className="text-[10px] font-mono text-sky-400">{f.slice(8, 10)}</div>
                   </th>
                 ))}
-                <th className="py-2.5 px-2 text-right">Horas Sem.</th>
-                <th className="py-2.5 px-2 text-center">T. Extra / Estado</th>
+                <th className="py-2.5 px-2.5 text-right w-[72px]">Horas</th>
+                <th className="py-2.5 px-2.5 text-center w-[110px]">Estado</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
-              {filasFiltradas.map((f) => (
+              {filasPaginadas.map((f) => {
+                const esProv = Boolean(f.folio_rh) || String(f.numero_empleado || '').toUpperCase().includes('RH') || String(f.numero_empleado || '').toUpperCase().includes('PROV')
+                const provLabel = (f.folio_rh || f.numero_empleado || '').replace(/^RH-/i, '')
+                const plantaCorta = (f.planta_base || '').toLowerCase().includes('nuevo ingreso') ? 'Otros · Nuevo Ingreso' : (f.planta_base || '—')
+                const turnoTag = (f.turno || '').toLowerCase().includes('noct') ? 'NOC' : (f.turno || '').toLowerCase().includes('mat') ? 'MAT' : (f.turno || '').slice(0, 3).toUpperCase()
+                return (
                 <tr key={f.empleado_id} className="hover:bg-white/[0.02]">
-                  <td className="py-2 px-2 font-mono text-[11px] text-slate-300">
-                    <div>{f.numero_empleado}</div>
-                    {f.folio_rh && <div className="text-[10px] text-slate-500">{f.folio_rh}</div>}
+                  <td className="py-2 px-3 sticky left-0 z-10 bg-[#0B1120] border-r border-white/5">
+                    <div className="font-bold text-white whitespace-nowrap">{f.nombre_completo}</div>
+                    {esProv ? (
+                      <span className="mt-0.5 inline-block px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono text-[10px] font-bold">
+                        PROV · {provLabel}
+                      </span>
+                    ) : (
+                      <div className="text-[11px] font-mono text-slate-400">#{f.numero_empleado}</div>
+                    )}
                   </td>
-                  <td className="py-2 px-2 font-semibold text-white sticky left-0 z-10 bg-slate-900/95">{f.nombre_completo}</td>
-                  <td className="py-2 px-2 text-slate-300">{f.planta_base}</td>
-                  <td className="py-2 px-2 text-slate-400">{f.turno}</td>
-                  <td className="py-2 px-2 text-slate-400">{f.puesto}</td>
+                  <td className="py-2 px-3">
+                    <div className="text-slate-200 font-medium truncate max-w-[180px]" title={f.planta_base}>{plantaCorta}</div>
+                    <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-400">
+                      <span className="truncate max-w-[125px]" title={f.puesto}>{f.puesto}</span>
+                      {turnoTag && (
+                        <span className="px-1.5 py-0.2 rounded bg-sky-500/15 border border-sky-400/25 text-sky-300 font-mono text-[9.5px] font-bold">
+                          {turnoTag}
+                        </span>
+                      )}
+                    </div>
+                  </td>
                   {(data?.dias || []).map((fecha) => {
                     const cel = f.celdas[fecha] || { tipo: 'VACIO', valor: '' }
                     if (cel.tipo === 'CHECADA') {
@@ -652,9 +684,56 @@ export function SabanaPanel({ zonas, plantas, puestos = [], perfil, initialFiltr
                     )}
                   </td>
                 </tr>
-              ))}
+                )
+              })}
             </tbody>
           </table>
+          </div>
+
+          {/* Pagination Footer */}
+          <div className="mt-3 pt-3 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
+            <div>
+              Mostrando <strong className="text-white">{filasFiltradas.length === 0 ? 0 : inicioIdx + 1}–{Math.min(inicioIdx + POR_PAGINA, filasFiltradas.length)}</strong> de <strong className="text-white">{filasFiltradas.length}</strong> guardias activos · Columna GUARDIA fija · VPA = Ajuste puesto · VDA = Doblete
+            </div>
+            {totalPaginas > 1 && (
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={paginaActual <= 1}
+                  onClick={() => setPagina((p) => Math.max(1, p - 1))}
+                  className="px-2.5 py-1 rounded-lg border border-white/10 bg-slate-950 text-slate-300 hover:text-white disabled:opacity-40 cursor-pointer"
+                >
+                  ‹ Ant.
+                </button>
+                {Array.from({ length: Math.min(5, totalPaginas) }, (_, i) => {
+                  const startPage = Math.max(1, Math.min(paginaActual - 2, totalPaginas - 4))
+                  const pNum = startPage + i
+                  if (pNum > totalPaginas) return null
+                  return (
+                    <button
+                      key={pNum}
+                      type="button"
+                      onClick={() => setPagina(pNum)}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                        pNum === paginaActual
+                          ? 'bg-sky-500 text-white'
+                          : 'border border-white/10 bg-slate-950 text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      {pNum}
+                    </button>
+                  )
+                })}
+                <button
+                  type="button"
+                  disabled={paginaActual >= totalPaginas}
+                  onClick={() => setPagina((p) => Math.min(totalPaginas, p + 1))}
+                  className="px-2.5 py-1 rounded-lg border border-white/10 bg-slate-950 text-slate-300 hover:text-white disabled:opacity-40 cursor-pointer"
+                >
+                  Sig. ›
+                </button>
+              </div>
+            )}
           </div>
           </>
         )}
