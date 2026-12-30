@@ -46,6 +46,50 @@ class BootstrapController
             $pdo->exec("ALTER TABLE ceps_checadas MODIFY COLUMN tipo_evento ENUM('ENTRADA','SALIDA','SALIDA_PERMISO','ENTRADA_PERMISO','COMIDA_30') NOT NULL");
         } catch (\Throwable $e) {
         }
+
+        try {
+            $pdo->exec("ALTER TABLE ceps_empleados MODIFY COLUMN estatus ENUM('Activo','Incapacidad','Suspendido','Baja') NOT NULL DEFAULT 'Activo'");
+        } catch (\Throwable $e) {
+        }
+
+        // Homologacion oficial de catalogo de plantas y grupos de apoyo (Ticket #1080)
+        try {
+            $pdo->exec("UPDATE ceps_plantas SET zona_id = 1, codigo_planta = '32', nombre = 'DSV (SCHENKER)', codigo_matutino = '32', codigo_nocturno = '32.1', activa = 1 WHERE nombre LIKE '%SCHENKER%'");
+            $chkDsv = $pdo->query("SELECT id FROM ceps_plantas WHERE nombre LIKE '%SCHENKER%' OR codigo_planta = '32' LIMIT 1")->fetchColumn();
+            if (!$chkDsv) {
+                $pdo->exec("INSERT IGNORE INTO ceps_plantas (zona_id, codigo_planta, nombre, codigo_matutino, codigo_nocturno, cruza_medianoche, activa) VALUES (1, '32', 'DSV (SCHENKER)', '32', '32.1', 0, 1)");
+            }
+
+            $chkAir = $pdo->query("SELECT id FROM ceps_plantas WHERE codigo_planta = '162.2' OR nombre = 'AIR DIST 2' LIMIT 1")->fetchColumn();
+            if ($chkAir) {
+                $pdo->prepare("UPDATE ceps_plantas SET zona_id = 3, codigo_planta = '162.2', nombre = 'AIR DIST 2', codigo_matutino = '162.2', codigo_nocturno = '162.3', activa = 1 WHERE id = ?")->execute([$chkAir]);
+            } else {
+                $pdo->exec("INSERT IGNORE INTO ceps_plantas (zona_id, codigo_planta, nombre, codigo_matutino, codigo_nocturno, cruza_medianoche, activa) VALUES (3, '162.2', 'AIR DIST 2', '162.2', '162.3', 0, 1)");
+            }
+
+            $catalogRows = [
+                [1, '01', 'CEPS PASO DEL NORTE', '01', '01'],
+                [1, '4', 'GPO APOYO ZONA 1', '4', '4.1'],
+                [2, '4.2', 'GPO APOYO ZONA 2', '4.2', '4.3'],
+                [3, '4.4', 'GPO APOYO ZONA 3', '4.4', '4.5'],
+                [4, '4.6', 'GPO APOYO BRP', '4.6', '4.7'],
+            ];
+            foreach ($catalogRows as [$zId, $cod, $nom, $mat, $noc]) {
+                $st = $pdo->prepare("SELECT id FROM ceps_plantas WHERE codigo_planta = ? OR nombre = ? LIMIT 1");
+                $st->execute([$cod, $nom]);
+                $eid = $st->fetchColumn();
+                if ($eid) {
+                    $pdo->prepare("UPDATE ceps_plantas SET zona_id = ?, codigo_planta = ?, nombre = ?, codigo_matutino = ?, codigo_nocturno = ?, activa = 1 WHERE id = ?")->execute([$zId, $cod, $nom, $mat, $noc, $eid]);
+                } else {
+                    $pdo->prepare("INSERT IGNORE INTO ceps_plantas (zona_id, codigo_planta, nombre, codigo_matutino, codigo_nocturno, cruza_medianoche, activa) VALUES (?, ?, ?, ?, ?, 0, 1)")->execute([$zId, $cod, $nom, $mat, $noc]);
+                }
+            }
+
+            $pdo->exec("UPDATE ceps_plantas SET codigo_matutino = COALESCE(NULLIF(codigo_matutino,''), '149.4'), codigo_nocturno = '149.4', activa = 1 WHERE codigo_planta = '149.4' OR nombre LIKE '%ODM COMARCA%'");
+            $pdo->exec("UPDATE ceps_plantas SET codigo_matutino = COALESCE(NULLIF(codigo_matutino,''), '149.5'), codigo_nocturno = '149.5', activa = 1 WHERE codigo_planta = '149.5' OR nombre LIKE '%ODM CENTRO%'");
+        } catch (\Throwable $e) {
+        }
+
     }
 
     public static function health(): array

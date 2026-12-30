@@ -51,14 +51,14 @@ class SabanaController
 
         [$lunes, $domingo, $dias] = self::weekBounds($anio, $semana);
 
-        $sqlEmp = "SELECT e.id, e.numero_empleado, e.folio_rh, e.nombre_completo, e.planta_base_id,
+        $sqlEmp = "SELECT e.id, e.numero_empleado, e.folio_rh, e.nombre_completo, e.planta_base_id, e.estatus,
                           p.codigo_sufijo, p.codigo_sufijo AS puesto_base_sufijo, p.nombre AS puesto_nombre,
                           pl.codigo_planta, pl.nombre AS planta_nombre, z.nombre AS zona_nombre
                    FROM ceps_empleados e
                    LEFT JOIN ceps_puestos p ON p.id = e.puesto_id
                    LEFT JOIN ceps_plantas pl ON pl.id = e.planta_base_id
                    LEFT JOIN ceps_zonas z ON z.id = pl.zona_id
-                   WHERE e.activo = 1";
+                   WHERE (e.activo = 1 OR e.estatus = 'Incapacidad')";
         $params = [];
         if ($zona !== '' && $zona !== 'TODAS') {
             $sqlEmp .= ' AND z.nombre = ?';
@@ -162,6 +162,15 @@ class SabanaController
                         'descuento_nomina'   => (bool) $ex['descuento_nomina'],
                         'aplica_facturacion' => (bool) $ex['aplica_facturacion'],
                         'registrado_por'     => $ex['registrado_por'],
+                    ];
+                } elseif (($emp['estatus'] ?? 'Activo') === 'Incapacidad') {
+                    $celdas[$fecha] = [
+                        'tipo'               => 'EXCEPCION',
+                        'valor'              => 'I',
+                        'observaciones'      => 'Incapacidad activa (automática)',
+                        'descuento_nomina'   => true,
+                        'aplica_facturacion' => false,
+                        'registrado_por'     => 'Sistema (Padrón)',
                     ];
                 } else {
                     $vaciosEmp++;

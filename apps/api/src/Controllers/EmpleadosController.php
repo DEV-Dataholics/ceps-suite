@@ -21,8 +21,12 @@ class EmpleadosController
         if (!in_array('turno', $cols, true)) {
             $pdo->exec("ALTER TABLE ceps_empleados ADD COLUMN turno ENUM('MATUTINO','NOCTURNO','MIXTO') NOT NULL DEFAULT 'MATUTINO' AFTER qr_token");
         }
+        try {
+            $pdo->exec("ALTER TABLE ceps_empleados MODIFY COLUMN estatus ENUM('Activo','Incapacidad','Suspendido','Baja') NOT NULL DEFAULT 'Activo'");
+        } catch (\Throwable $e) {
+        }
         if (!in_array('estatus', $cols, true)) {
-            $pdo->exec("ALTER TABLE ceps_empleados ADD COLUMN estatus ENUM('Activo','Suspendido','Baja') NOT NULL DEFAULT 'Activo' AFTER rol");
+            $pdo->exec("ALTER TABLE ceps_empleados ADD COLUMN estatus ENUM('Activo','Incapacidad','Suspendido','Baja') NOT NULL DEFAULT 'Activo' AFTER rol");
         }
         // Retirar los 4 empleados ficticios iniciales
         $pdo->exec("DELETE FROM ceps_empleados WHERE numero_empleado IN ('EMP-1001','EMP-1002','EMP-1003','EMP-1004')");
@@ -79,7 +83,7 @@ class EmpleadosController
             $turno = 'MATUTINO';
         }
         $estatus = trim((string) ($raw['estatus'] ?? 'Activo'));
-        if (!in_array($estatus, ['Activo', 'Suspendido', 'Baja'], true)) {
+        if (!in_array($estatus, ['Activo', 'Incapacidad', 'Suspendido', 'Baja'], true)) {
             $estatus = 'Activo';
         }
         $activo = $estatus === 'Activo' ? 1 : 0;
@@ -145,7 +149,7 @@ class EmpleadosController
             $turno = $cur['turno'];
         }
         $estatus = isset($raw['estatus']) ? trim((string) $raw['estatus']) : $cur['estatus'];
-        if (!in_array($estatus, ['Activo', 'Suspendido', 'Baja'], true)) {
+        if (!in_array($estatus, ['Activo', 'Incapacidad', 'Suspendido', 'Baja'], true)) {
             $estatus = $cur['estatus'];
         }
         $activo = $estatus === 'Activo' ? 1 : 0;
@@ -181,14 +185,26 @@ class EmpleadosController
 
         $pdo = Database::conn();
         $plantasMap = [];
+        $addCodeKeys = static function (array &$map, string $rawCode, int $id): void {
+            $k = self::normText($rawCode);
+            if ($k !== '') {
+                $map[$k] = $id;
+                $stripped = ltrim($k, '0');
+                if ($stripped === '' || str_starts_with($stripped, '.')) {
+                    $stripped = '0' . $stripped;
+                }
+                $map[$stripped] = $id;
+            }
+        };
         foreach ($pdo->query("SELECT id, codigo_planta, nombre, codigo_matutino, codigo_nocturno FROM ceps_plantas")->fetchAll() as $p) {
-            $plantasMap[self::normText((string) $p['nombre'])] = (int) $p['id'];
-            $plantasMap[self::normText((string) $p['codigo_planta'])] = (int) $p['id'];
+            $pid = (int) $p['id'];
+            $plantasMap[self::normText((string) $p['nombre'])] = $pid;
+            $addCodeKeys($plantasMap, (string) $p['codigo_planta'], $pid);
             if (!empty($p['codigo_matutino'])) {
-                $plantasMap[self::normText((string) $p['codigo_matutino'])] = (int) $p['id'];
+                $addCodeKeys($plantasMap, (string) $p['codigo_matutino'], $pid);
             }
             if (!empty($p['codigo_nocturno'])) {
-                $plantasMap[self::normText((string) $p['codigo_nocturno'])] = (int) $p['id'];
+                $addCodeKeys($plantasMap, (string) $p['codigo_nocturno'], $pid);
             }
         }
 
@@ -208,15 +224,17 @@ class EmpleadosController
         try {
             $inserted = 0;
             $updated = 0;
+            $importedNums = [];
+            $markMissingBaja = !empty($raw['mark_missing_baja']);
 
             $findStmt = $pdo->prepare("SELECT id, qr_token FROM ceps_empleados WHERE numero_empleado = ? LIMIT 1");
             $insStmt = $pdo->prepare("
                 INSERT INTO ceps_empleados (numero_empleado, folio_rh, nombre_completo, puesto_id, planta_base_id, qr_token, turno, rol, estatus, activo)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 'GUARDIA', 'Activo', 1)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'GUARDIA', ?, ?)
             ");
             $updStmt = $pdo->prepare("
                 UPDATE ceps_empleados
-                SET folio_rh = COALESCE(?, folio_rh), nombre_completo = ?, puesto_id = ?, planta_base_id = ?, turno = ?, estatus = 'Activo', activo = 1
+                SET folio_rh = COALESCE(?, folio_rh), nombre_completo = ?, puesto_id = ?, planta_base_id = ?, turno = ?, estatus = ?, activo = ?
                 WHERE id = ?
             ");
 
@@ -240,6 +258,19 @@ class EmpleadosController
                 $turnoRaw = self::normText((string) ($r['turno'] ?? 'MATUTINO'));
                 $turno = str_contains($turnoRaw, 'NOC') ? 'NOCTURNO' : (str_contains($turnoRaw, 'MIX') ? 'MIXTO' : 'MATUTINO');
 
+                $estRaw = self::normText((string) ($r['estatus'] ?? 'ACTIVO'));
+                if (str_contains($estRaw, 'INCAP')) {
+                    $estatus = 'Incapacidad';
+                } elseif (str_contains($estRaw, 'BAJA')) {
+                    $estatus = 'Baja';
+                } elseif (str_contains($estRaw, 'SUSP')) {
+                    $estatus = 'Suspendido';
+                } else {
+                    $estatus = 'Activo';
+                }
+                $activo = $estatus === 'Activo' ? 1 : 0;
+                $importedNums[] = $numEmp;
+
                 $findStmt->execute([$numEmp]);
                 $existing = $findStmt->fetch(PDO::FETCH_ASSOC);
                 if ($existing) {
@@ -249,6 +280,8 @@ class EmpleadosController
                         $puestoId,
                         $plantaId,
                         $turno,
+                        $estatus,
+                        $activo,
                         (int) $existing['id'],
                     ]);
                     $updated++;
@@ -262,13 +295,23 @@ class EmpleadosController
                         $plantaId,
                         $qrToken,
                         $turno,
+                        $estatus,
+                        $activo,
                     ]);
                     $inserted++;
                 }
             }
 
+            $bajasMarcadas = 0;
+            if ($markMissingBaja && count($importedNums) > 0) {
+                $placeholders = implode(',', array_fill(0, count($importedNums), '?'));
+                $bajaStmt = $pdo->prepare("UPDATE ceps_empleados SET estatus = 'Baja', activo = 0 WHERE estatus = 'Activo' AND numero_empleado NOT IN ({$placeholders})");
+                $bajaStmt->execute($importedNums);
+                $bajasMarcadas = $bajaStmt->rowCount();
+            }
+
             $pdo->commit();
-            return ['status' => 'ok', 'inserted' => $inserted, 'updated' => $updated];
+            return ['status' => 'ok', 'inserted' => $inserted, 'updated' => $updated, 'bajas_marcadas' => $bajasMarcadas];
         } catch (\Throwable $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();

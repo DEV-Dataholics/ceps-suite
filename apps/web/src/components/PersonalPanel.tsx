@@ -39,6 +39,9 @@ interface ImportPreviewRow {
   punto_base: string
   turno: string
   puesto: string
+  estatus: 'Activo' | 'Incapacidad' | 'Suspendido' | 'Baja'
+  planta_label?: string
+  unrecognized?: boolean
 }
 
 interface Props {
@@ -92,6 +95,7 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
   // Excel/CSV import preview
   const fileRef = useRef<HTMLInputElement | null>(null)
   const [importRows, setImportRows] = useState<ImportPreviewRow[]>([])
+  const [markMissingBaja, setMarkMissingBaja] = useState(false)
   const [importing, setImporting] = useState(false)
 
   // QR credential modal
@@ -290,41 +294,115 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
       const buf = await file.arrayBuffer()
       const wb = XLSX.read(buf, { type: 'array' })
       const sheet = wb.Sheets[wb.SheetNames[0]]
-      const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: '' })
+      const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { raw: false, defval: '' })
+
+      const norm = (s: string) =>
+        s.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim()
+
+      const stripZeros = (c: string) => {
+        const up = norm(c)
+        if (!up) return ''
+        if (up === '01' || up === '1') return '01'
+        const s = up.replace(/^0+/, '')
+        return s.startsWith('.') ? `0${s}` : (s || '0')
+      }
+
+      const plantaLookup = new Map<string, PlantaOption>()
+      plantas.forEach((pl) => {
+        plantaLookup.set(norm(pl.nombre), pl)
+        plantaLookup.set(norm(pl.codigo_planta), pl)
+        plantaLookup.set(stripZeros(pl.codigo_planta), pl)
+      })
 
       const pick = (row: Record<string, unknown>, keys: string[]): string => {
         for (const k of Object.keys(row)) {
           const nk = k.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim()
           if (keys.some((target) => nk === target || nk.includes(target))) {
-            const v = String(row[k] ?? '').trim()
+            const v = String(row[k] ?? '').replace(/\s+/g, ' ').trim()
             if (v !== '') return v
           }
         }
         return ''
       }
 
+      const mapPuestoNomina = (rawPuesto: string): string => {
+        const pNorm = norm(rawPuesto)
+        if (!pNorm) return 'Oficial'
+        if (pNorm.includes('JEFE DE GRUPO')) return 'Jefe de Grupo'
+        if (pNorm.includes('MONITORISTA')) return 'Monitorista'
+        if (pNorm.includes('SUPERVISOR')) return 'Supervisor'
+        if (pNorm.includes('K-9') || pNorm === 'K9' || pNorm.includes('UNIDAD K-9')) return 'K9'
+        if (pNorm.includes('ASISTENTE')) return 'Asistente'
+        return 'Oficial'
+      }
+
+      const mapEstatusNomina = (rawEst: string): 'Activo' | 'Incapacidad' | 'Suspendido' | 'Baja' => {
+        const eNorm = norm(rawEst)
+        if (eNorm.includes('INCAP')) return 'Incapacidad'
+        if (eNorm.includes('BAJA')) return 'Baja'
+        if (eNorm.includes('SUSP')) return 'Suspendido'
+        return 'Activo'
+      }
+
       const parsed: ImportPreviewRow[] = []
       for (const r of rawRows) {
-        const nombre = pick(r, ['nombre de empleado', 'nombre_completo', 'nombre'])
-        const num = pick(r, ['no. empleado', 'numero_empleado', 'no.', 'num'])
-        const folio = pick(r, ['folio rh', 'folio_rh', 'folio'])
-        const pb = pick(r, ['punto base', 'planta', 'punto'])
-        const turno = pick(r, ['turno']) || 'MATUTINO'
-        const puesto = pick(r, ['puesto', 'cargo']) || 'Oficial'
+        const nombre = pick(r, ['nombre completo', 'nombre de empleado', 'nombre_completo', 'nombre'])
+        const clave = pick(r, ['clave'])
+        const numLegacy = pick(r, ['no. empleado', 'numero_empleado', 'no.', 'num'])
+        const num = clave || numLegacy
+        const folio = pick(r, ['folio rh', 'folio_rh', 'folio']) || clave
+        const depto = pick(r, ['departamento'])
+        const pbLegacy = pick(r, ['punto base', 'planta', 'punto'])
+
+        let pbCode = pbLegacy || 'OTROS'
+        let turno = pick(r, ['turno']) || 'MATUTINO'
+        let matchedPlanta: PlantaOption | undefined
+        let unrecognized = false
+
+        if (depto) {
+          const dNorm = norm(depto)
+          const tokens = dNorm.split(' ')
+          const rawCode = tokens[0] || ''
+          const codeKey = stripZeros(rawCode)
+          pbCode = codeKey === '01' ? 'CEPS PASO DEL NORTE' : codeKey
+
+          const shiftMatch = dNorm.match(/^\S+(?:\s+[A-Z]+\d*)?\s+(01|02)\b/)
+          if (shiftMatch) {
+            turno = shiftMatch[1] === '02' ? 'NOCTURNO' : 'MATUTINO'
+          }
+
+          matchedPlanta = plantaLookup.get(codeKey) || plantaLookup.get(norm(rawCode)) || (codeKey === '01' ? plantaLookup.get('CEPS PASO DEL NORTE') : undefined)
+          if (!matchedPlanta && !dNorm.includes('ADMINISTRACION')) {
+            unrecognized = true
+          }
+        } else if (pbLegacy) {
+          matchedPlanta = plantaLookup.get(norm(pbLegacy)) || plantaLookup.get(stripZeros(pbLegacy))
+          if (!matchedPlanta && norm(pbLegacy) !== 'OTROS') {
+            unrecognized = true
+          }
+        }
+
+        const puesto = mapPuestoNomina(pick(r, ['puesto', 'cargo']))
+        const estatus = mapEstatusNomina(pick(r, ['estatus']))
+
         if (nombre && (num || folio)) {
           parsed.push({
             numero_empleado: num,
             folio_rh: folio,
             nombre_completo: nombre,
-            punto_base: pb || 'OTROS',
-            turno,
+            punto_base: matchedPlanta ? matchedPlanta.codigo_planta : pbCode,
+            turno: norm(turno).includes('NOC') ? 'NOCTURNO' : (norm(turno).includes('MIX') ? 'MIXTO' : 'MATUTINO'),
             puesto,
+            estatus,
+            planta_label: matchedPlanta ? `${matchedPlanta.codigo_planta} · ${matchedPlanta.nombre}` : pbCode,
+            unrecognized,
           })
         }
       }
       if (parsed.length === 0) {
-        throw new Error('No se detectaron filas válidas. Verifique las columnas No. Empleado, Nombre de Empleado, Punto Base, Turno y Puesto.')
+        throw new Error('No se detectaron filas válidas. Verifique las columnas Clave/No. Empleado, Nombre completo, Departamento/Punto Base, Puesto y Estatus.')
       }
+      setMarkMissingBaja(false)
       setImportRows(parsed)
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Error leyendo archivo Excel/CSV')
@@ -342,12 +420,14 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
       const r = await apiFetch('/api/v1/empleados/importar', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rows: importRows }),
+        body: JSON.stringify({ rows: importRows, mark_missing_baja: markMissingBaja }),
       })
       const d = await r.json()
       if (!r.ok || d.status !== 'ok') throw new Error(d.message || 'Error importando padrón')
-      setMsg(`Importación completada: ${d.inserted} nuevos y ${d.updated} actualizados sin duplicados.`)
+      const bajasTxt = d.bajas_marcadas ? ` y ${d.bajas_marcadas} marcados como Baja` : ''
+      setMsg(`Importación completada: ${d.inserted} nuevos, ${d.updated} actualizados${bajasTxt} sin duplicados.`)
       setImportRows([])
+      setMarkMissingBaja(false)
       await cargar()
       onCatalogRefresh()
     } catch (e) {
@@ -513,16 +593,34 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
         </div>
 
         {/* Excel Import Preview Box */}
-        {importRows.length > 0 && (
+        {importRows.length > 0 && (() => {
+          const totalActivos = importRows.filter((r) => r.estatus === 'Activo').length
+          const totalIncap = importRows.filter((r) => r.estatus === 'Incapacidad').length
+          const plantasSet = new Set(importRows.filter((r) => !r.unrecognized).map((r) => r.punto_base))
+          const unknownCodes = Array.from(new Set(importRows.filter((r) => r.unrecognized).map((r) => r.punto_base)))
+          return (
           <div className="mb-5 rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="text-xs font-bold text-emerald-300">
-                Vista previa lista para importar: {importRows.length} guardias detectados
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-1">
+                <div className="text-xs font-bold text-emerald-300">
+                  Vista previa lista para importar: {importRows.length} registros detectados
+                </div>
+                <div className="flex flex-wrap gap-2 text-[11px] text-slate-300">
+                  <span className="px-2 py-0.5 rounded bg-white/5">Total filas: <strong className="text-white">{importRows.length}</strong></span>
+                  <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300">Activos: <strong>{totalActivos}</strong></span>
+                  <span className="px-2 py-0.5 rounded bg-sky-500/15 text-sky-300">Incapacidad: <strong>{totalIncap}</strong></span>
+                  <span className="px-2 py-0.5 rounded bg-white/5">Plantas identificadas: <strong className="text-white">{plantasSet.size}</strong></span>
+                  {unknownCodes.length > 0 && (
+                    <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">
+                      Códigos no reconocidos: <strong>{unknownCodes.join(', ')}</strong>
+                    </span>
+                  )}
+                </div>
               </div>
               <div className="flex gap-2">
                 <button
                   type="button"
-                  onClick={() => setImportRows([])}
+                  onClick={() => { setImportRows([]); setMarkMissingBaja(false) }}
                   className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold"
                 >
                   Cancelar
@@ -538,15 +636,25 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
                 </button>
               </div>
             </div>
+            <label className="flex items-center gap-2 text-xs text-amber-200 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={markMissingBaja}
+                onChange={(e) => setMarkMissingBaja(e.target.checked)}
+                className="rounded border-white/20"
+              />
+              <span>Marcar como Baja a empleados activos previos que no aparezcan en este archivo</span>
+            </label>
             <div className="max-h-48 overflow-y-auto text-[11px]">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-white/10 text-slate-400">
-                    <th className="py-1.5 px-2">No. / Folio</th>
+                    <th className="py-1.5 px-2">Clave / No.</th>
                     <th className="py-1.5 px-2">Nombre</th>
                     <th className="py-1.5 px-2">Punto Base</th>
                     <th className="py-1.5 px-2">Turno</th>
                     <th className="py-1.5 px-2">Puesto</th>
+                    <th className="py-1.5 px-2">Estatus</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -554,16 +662,18 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
                     <tr key={i} className="border-b border-white/5 text-slate-200">
                       <td className="py-1 px-2 font-mono">{r.numero_empleado || r.folio_rh}</td>
                       <td className="py-1 px-2">{r.nombre_completo}</td>
-                      <td className="py-1 px-2">{r.punto_base}</td>
+                      <td className="py-1 px-2">{r.planta_label || r.punto_base}</td>
                       <td className="py-1 px-2">{r.turno}</td>
                       <td className="py-1 px-2">{r.puesto}</td>
+                      <td className="py-1 px-2">{r.estatus}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           </div>
-        )}
+          )
+        })()}
 
         {loading ? (
           <div className="py-8 text-center text-xs text-slate-400">Cargando padrón de personal...</div>
