@@ -227,7 +227,7 @@ export default function App() {
 
   if (checkingAuth) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#070B14] text-slate-400 text-sm">
+      <div className="min-h-screen flex items-center justify-center bg-[#111315] text-zinc-400 text-sm">
         Verificando sesión...
       </div>
     )
@@ -299,23 +299,18 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#070B14] text-slate-100 pb-24 md:pb-10">
+    <div className="min-h-screen flex flex-col bg-[#111315] text-zinc-100 pb-24 md:pb-10">
       {/* Glassmorphic Top Header (Doble Franja en Escritorio) */}
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0B1120]/90 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#181A1F]/90 backdrop-blur-md">
         {/* Franja Superior 1: Identidad, Reloj y Sesión Activa */}
         <div className="max-w-screen-2xl mx-auto px-3 lg:px-5 py-2.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#0A162B] border border-[#D4AF37]/40 flex items-center justify-center shadow-lg shadow-sky-950/40 p-1 shrink-0">
-              <img src="/ceps-logo.png" alt="CEPS Paso del Norte" className="w-full h-full object-contain" />
-            </div>
+          <div className="flex items-center gap-3 min-w-0">
+            <img src="/ceps-logo.png" alt="CEPS Seguridad Privada" className="h-9 sm:h-10 w-auto object-contain shrink-0" />
             <div className="flex items-center gap-2.5 flex-wrap">
-              <div className="font-extrabold tracking-tight text-sm sm:text-base text-white leading-tight whitespace-nowrap">
-                CEPS <span className="text-[#D4AF37]">PASO DEL NORTE</span>
-              </div>
-              <span className="hidden min-[1360px]:inline text-xs text-slate-400 border-l border-white/10 pl-2.5 whitespace-nowrap">
-                Seguridad Privada y Custodia · Control LFT / STPS
+              <span className="hidden min-[1360px]:inline text-xs text-zinc-400 border-l border-[#D4AF37]/30 pl-2.5 whitespace-nowrap">
+                Paso del Norte · Control LFT / STPS
               </span>
-              <span className="hidden lg:inline min-[1360px]:hidden text-xs text-slate-400 border-l border-white/10 pl-2.5 whitespace-nowrap">
+              <span className="hidden lg:inline min-[1360px]:hidden text-xs text-zinc-400 border-l border-[#D4AF37]/30 pl-2.5 whitespace-nowrap">
                 Control LFT / STPS
               </span>
               {serverTime && (
@@ -333,7 +328,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => { setModoCaseta(true); setTab('checador') }}
-                className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-sky-400/30 bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 text-xs font-bold whitespace-nowrap shrink-0 transition cursor-pointer"
+                className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#D4AF37]/30 bg-[#D4AF37]/10 hover:bg-[#D4AF37]/20 text-[#E5C158] text-xs font-bold whitespace-nowrap shrink-0 transition cursor-pointer"
               >
                 <Smartphone className="w-3.5 h-3.5" />
                 <span>Modo Caseta</span>
@@ -346,8 +341,8 @@ export default function App() {
                   onClick={() => setTab(tab === 'rondines' ? 'checador' : 'rondines')}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer ${
                     tab === 'rondines'
-                      ? 'border-sky-400 bg-sky-500 text-white'
-                      : 'border-white/15 bg-slate-900 text-slate-300 hover:text-white'
+                      ? 'border-[#D4AF37] bg-[#D4AF37] text-[#111315] text-white'
+                      : 'border-white/15 bg-zinc-900 text-zinc-300 hover:text-white'
                   }`}
                 >
                   <Route className="w-3.5 h-3.5" />
@@ -368,7 +363,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => void handleInstallApp()}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-sky-400/50 bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 text-[11px] font-extrabold whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-[#D4AF37]/50 bg-[#D4AF37]/15 hover:bg-[#D4AF37]/25 text-[#E5C158] text-[11px] font-extrabold whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Instalar App</span>
@@ -394,12 +389,12 @@ export default function App() {
                 )}
               </div>
             )}
-            <div className="hidden sm:flex items-center gap-2 rounded-xl border border-white/10 bg-slate-900/80 px-2.5 py-1 shrink-0">
-              <span className="w-6 h-6 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300 flex items-center justify-center text-[10px] font-extrabold shrink-0">
+            <div className="hidden sm:flex items-center gap-2 rounded-xl border border-white/10 bg-zinc-900/80 px-2.5 py-1 shrink-0">
+              <span className="w-6 h-6 rounded-full bg-[#D4AF37]/20 border border-[#D4AF37]/40 text-[#E5C158] flex items-center justify-center text-[10px] font-extrabold shrink-0">
                 {(user.nombre_completo || 'U').split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase()}
               </span>
               <span className="text-xs font-bold text-white whitespace-nowrap">{user.nombre_completo}</span>
-              <span className="rounded-md bg-sky-500/15 border border-sky-400/30 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300 whitespace-nowrap">
+              <span className="rounded-md bg-[#D4AF37]/15 border border-[#D4AF37]/30 px-1.5 py-0.5 text-[10px] font-semibold text-[#E5C158] whitespace-nowrap">
                 {user.perfil}
               </span>
             </div>
@@ -416,7 +411,7 @@ export default function App() {
 
         {/* Franja Superior 2: Barra Horizontal Exclusiva de Módulos (Escritorio >=1024px) */}
         {!isKioskOnly && (
-          <div className="hidden lg:block border-t border-white/5 bg-[#080D19]/85">
+          <div className="hidden lg:block border-t border-white/5 bg-[#14161A]/85">
             <nav className="max-w-screen-2xl mx-auto px-3 lg:px-5 py-1.5 flex items-center gap-1.5 overflow-x-auto">
               {tabs.map((t) => {
                 const Icon = t.icon
@@ -427,8 +422,8 @@ export default function App() {
                     onClick={() => setTab(t.id)}
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer ${
                       active
-                        ? 'bg-sky-500 text-white shadow-md shadow-sky-500/25'
-                        : 'text-slate-400 hover:text-white hover:bg-white/5'
+                        ? 'bg-[#D4AF37] text-[#111315] text-white shadow-md shadow-[#D4AF37]/20'
+                        : 'text-zinc-400 hover:text-white hover:bg-white/5'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -442,9 +437,9 @@ export default function App() {
 
         {showIosTip && !isStandalone && (
           <div className="max-w-screen-2xl mx-auto px-3 lg:px-5 pb-2.5">
-            <div className="rounded-xl border border-sky-500/40 bg-sky-950/80 px-3 py-2 text-xs text-sky-100 flex items-center justify-between gap-2">
+            <div className="rounded-xl border border-[#D4AF37]/40 bg-sky-950/80 px-3 py-2 text-xs text-sky-100 flex items-center justify-between gap-2">
               <span>Para instalar <strong>CEPS Checador</strong> en iPhone/iPad: toca el ícono <strong>Compartir</strong> en Safari y elige <strong>Agregar a pantalla de inicio</strong>.</span>
-              <button type="button" onClick={() => setShowIosTip(false)} className="text-sky-300 font-bold">Cerrar</button>
+              <button type="button" onClick={() => setShowIosTip(false)} className="text-[#E5C158] font-bold">Cerrar</button>
             </div>
           </div>
         )}
@@ -455,8 +450,8 @@ export default function App() {
         <Suspense
           fallback={
             <div className="space-y-4 animate-pulse">
-              <div className="h-44 rounded-2xl bg-slate-900/70 border border-white/10" />
-              <div className="h-64 rounded-2xl bg-slate-900/70 border border-white/10" />
+              <div className="h-44 rounded-2xl bg-zinc-900/70 border border-white/10" />
+              <div className="h-64 rounded-2xl bg-zinc-900/70 border border-white/10" />
             </div>
           }
         >
@@ -500,10 +495,10 @@ export default function App() {
         <>
           {masOpen && (
             <div className="lg:hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end" onClick={() => setMasOpen(false)}>
-              <div className="w-full rounded-t-3xl border-t border-white/15 bg-[#0B1120] p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
+              <div className="w-full rounded-t-3xl border-t border-white/15 bg-[#181A1F] p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-extrabold text-white">Más opciones</span>
-                  <button type="button" onClick={() => setMasOpen(false)} className="p-1.5 rounded-lg bg-slate-800 text-slate-300">
+                  <button type="button" onClick={() => setMasOpen(false)} className="p-1.5 rounded-lg bg-zinc-800 text-zinc-300">
                     <X className="w-4 h-4" />
                   </button>
                 </div>
@@ -515,9 +510,9 @@ export default function App() {
                         key={t.id}
                         type="button"
                         onClick={() => { setTab(t.id); setMasOpen(false) }}
-                        className="flex items-center gap-2.5 p-3.5 rounded-xl border border-white/10 bg-slate-900 text-left text-xs font-bold text-white"
+                        className="flex items-center gap-2.5 p-3.5 rounded-xl border border-white/10 bg-zinc-900 text-left text-xs font-bold text-white"
                       >
-                        <Icon className="w-4 h-4 text-sky-400 shrink-0" />
+                        <Icon className="w-4 h-4 text-[#D4AF37] shrink-0" />
                         <span>{t.desktopLabel}</span>
                       </button>
                     )
@@ -535,7 +530,7 @@ export default function App() {
             </div>
           )}
 
-          <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-white/10 bg-[#0B1120]/95 backdrop-blur-lg px-2 py-2 flex items-center justify-around">
+          <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-white/10 bg-[#181A1F]/95 backdrop-blur-lg px-2 py-2 flex items-center justify-around">
             {primaryMobileTabs.map((t) => {
               const Icon = t.icon
               const active = tab === t.id
@@ -544,7 +539,7 @@ export default function App() {
                   key={t.id}
                   onClick={() => { setTab(t.id); setMasOpen(false) }}
                   className={`flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl transition-all shrink-0 ${
-                    active ? 'text-sky-400 bg-sky-500/10' : 'text-slate-400'
+                    active ? 'text-[#D4AF37] bg-[#D4AF37]/10' : 'text-zinc-400'
                   }`}
                 >
                   <Icon className="w-5 h-5" />
@@ -556,7 +551,7 @@ export default function App() {
               type="button"
               onClick={() => setMasOpen((v) => !v)}
               className={`flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl transition-all shrink-0 ${
-                masOpen ? 'text-sky-400 bg-sky-500/10' : 'text-slate-400'
+                masOpen ? 'text-[#D4AF37] bg-[#D4AF37]/10' : 'text-zinc-400'
               }`}
             >
               <MoreHorizontal className="w-5 h-5" />

@@ -477,7 +477,7 @@ export function ChecadorCasetaWizard({ user, plantas, empleados, registros, onRe
   const esCasetaGuardia = user?.perfil === 'Caseta / Guardia'
   if (esCasetaGuardia && consignaChecking) {
     return (
-      <div className="min-h-[50dvh] flex items-center justify-center text-sm text-slate-300">
+      <div className="min-h-[50dvh] flex items-center justify-center text-sm text-zinc-300">
         Verificando autorización del dispositivo de caseta...
       </div>
     )
@@ -500,10 +500,10 @@ export function ChecadorCasetaWizard({ user, plantas, empleados, registros, onRe
     <div className="min-h-[calc(100dvh-110px)] flex flex-col justify-between pb-[env(safe-area-inset-bottom)]">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 items-stretch">
         {/* Columna Izquierda (Fija en iPad Horizontal 1024+, compacta arriba en móvil/iPad vertical) */}
-        <aside className="lg:col-span-4 rounded-2xl border border-white/10 bg-slate-900/80 p-4 sm:p-5 flex flex-col justify-between gap-3">
+        <aside className="lg:col-span-4 rounded-2xl border border-white/10 bg-zinc-900/80 p-4 sm:p-5 flex flex-col justify-between gap-3">
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-mono uppercase tracking-widest text-sky-400">Terminal Caseta</span>
+              <span className="text-[11px] font-mono uppercase tracking-widest text-[#D4AF37]">Terminal Caseta</span>
               {consignaPlantaId && (
                 <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
                   Equipo Autorizado
@@ -513,12 +513,12 @@ export function ChecadorCasetaWizard({ user, plantas, empleados, registros, onRe
 
             {consignaPlantaId && plantaActiva ? (
               <div>
-                <div className="text-xs text-slate-400 font-semibold">{plantaActiva.codigo_planta}</div>
+                <div className="text-xs text-zinc-400 font-semibold">{plantaActiva.codigo_planta}</div>
                 <div className="text-xl sm:text-2xl font-extrabold text-white leading-tight">{plantaActiva.nombre}</div>
               </div>
             ) : (
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1">
                   Planta de Caseta
                 </label>
                 <input
@@ -536,12 +536,12 @@ export function ChecadorCasetaWizard({ user, plantas, empleados, registros, onRe
                     }
                   }}
                   placeholder="Buscar planta por código o nombre, ej. 84.7, 141, BRP..."
-                  className="w-full min-h-[44px] rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-xs text-white placeholder-slate-500 mb-2"
+                  className="w-full min-h-[44px] rounded-xl bg-zinc-950 border border-white/15 px-3 py-2 text-xs text-white placeholder-slate-500 mb-2"
                 />
                 <select
                   value={plantaId}
                   onChange={(e) => setPlantaId(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl bg-slate-950 border border-white/15 px-3 py-2.5 text-base font-bold text-white"
+                  className="w-full min-h-[44px] rounded-xl bg-zinc-950 border border-white/15 px-3 py-2.5 text-base font-bold text-white"
                 >
                   {(plantaFiltro.trim()
                     ? plantas.filter((p) => {
@@ -559,24 +559,24 @@ export function ChecadorCasetaWizard({ user, plantas, empleados, registros, onRe
             )}
           </div>
 
-          <div className="rounded-xl bg-slate-950/90 border border-white/10 p-3.5 space-y-2">
-            <div className="flex items-center gap-2 text-sky-400 text-xs font-semibold">
+          <div className="rounded-xl bg-zinc-950/90 border border-white/10 p-3.5 space-y-2">
+            <div className="flex items-center gap-2 text-[#D4AF37] text-xs font-semibold">
               <Clock className="w-4 h-4" />
               <span>Hora Oficial Ciudad Juárez</span>
             </div>
             <div className="font-mono text-xl sm:text-2xl font-extrabold text-white tracking-tight">
               {juarez.timeStr}
             </div>
-            <div className="text-xs text-slate-400">{juarez.dateStr}</div>
+            <div className="text-xs text-zinc-400">{juarez.dateStr}</div>
 
             <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-slate-200">
-                Turno: <span className="text-sky-400">{turno === 'MATUTINO' ? 'Matutino' : 'Nocturno (12h)'}</span>
+              <span className="text-xs font-bold text-zinc-200">
+                Turno: <span className="text-[#D4AF37]">{turno === 'MATUTINO' ? 'Matutino' : 'Nocturno (12h)'}</span>
               </span>
               <button
                 type="button"
                 onClick={() => setShowTurnoEdit((v) => !v)}
-                className="text-[11px] font-semibold text-slate-400 underline hover:text-white cursor-pointer"
+                className="text-[11px] font-semibold text-zinc-400 underline hover:text-white cursor-pointer"
               >
                 Cambiar turno
               </button>
@@ -586,14 +586,14 @@ export function ChecadorCasetaWizard({ user, plantas, empleados, registros, onRe
                 <button
                   type="button"
                   onClick={() => { setTurno('MATUTINO'); setTurnoManual(true); setShowTurnoEdit(false) }}
-                  className={`py-2 rounded-lg text-xs font-bold border ${turno === 'MATUTINO' ? 'bg-sky-500 text-white border-sky-400' : 'bg-slate-900 text-slate-300 border-white/10'}`}
+                  className={`py-2 rounded-lg text-xs font-bold border ${turno === 'MATUTINO' ? 'bg-[#D4AF37] text-[#111315] text-white border-[#D4AF37]' : 'bg-zinc-900 text-zinc-300 border-white/10'}`}
                 >
                   Matutino
                 </button>
                 <button
                   type="button"
                   onClick={() => { setTurno('NOCTURNO'); setTurnoManual(true); setShowTurnoEdit(false) }}
-                  className={`py-2 rounded-lg text-xs font-bold border ${turno === 'NOCTURNO' ? 'bg-indigo-500 text-white border-indigo-400' : 'bg-slate-900 text-slate-300 border-white/10'}`}
+                  className={`py-2 rounded-lg text-xs font-bold border ${turno === 'NOCTURNO' ? 'bg-indigo-500 text-white border-indigo-400' : 'bg-zinc-900 text-zinc-300 border-white/10'}`}
                 >
                   Nocturno (12h)
                 </button>
@@ -603,7 +603,7 @@ export function ChecadorCasetaWizard({ user, plantas, empleados, registros, onRe
         </aside>
 
         {/* Columna Derecha: 1 sola pregunta grande por pantalla */}
-        <section className="lg:col-span-8 rounded-2xl border border-white/10 bg-slate-900/75 p-5 sm:p-7 flex flex-col justify-between">
+        <section className="lg:col-span-8 rounded-2xl border border-white/10 bg-zinc-900/75 p-5 sm:p-7 flex flex-col justify-between">
           {err && (
             <div className="mb-4 rounded-xl border border-rose-500/40 bg-rose-500/15 px-4 py-3 text-sm font-semibold text-rose-200">
               {err}
@@ -613,7 +613,7 @@ export function ChecadorCasetaWizard({ user, plantas, empleados, registros, onRe
           {step === 'IDENTIFY' && (
             <div className="flex-1 flex flex-col justify-between gap-5">
               <div>
-                <div className="text-xs font-mono uppercase tracking-widest text-sky-400">Paso 1 de 2</div>
+                <div className="text-xs font-mono uppercase tracking-widest text-[#D4AF37]">Paso 1 de 2</div>
                 <h1 className="text-2xl sm:text-3xl font-extrabold text-white mt-1">¿Quién eres?</h1>
               </div>
 
@@ -622,7 +622,7 @@ export function ChecadorCasetaWizard({ user, plantas, empleados, registros, onRe
                   <button
                     type="button"
                     onClick={() => { setErr(''); setSubMode('QR') }}
-                    className="w-full py-5 px-5 rounded-2xl bg-sky-500 hover:bg-sky-400 text-white font-extrabold text-lg sm:text-xl flex items-center justify-center gap-3 shadow-lg shadow-sky-500/25 cursor-pointer"
+                    className="w-full py-5 px-5 rounded-2xl bg-[#D4AF37] text-[#111315] hover:bg-[#E5C158] text-white font-extrabold text-lg sm:text-xl flex items-center justify-center gap-3 shadow-lg shadow-[#D4AF37]/20 cursor-pointer"
                   >
                     <QrCode className="w-7 h-7" />
                     <span>Escanear mi gafete (QR)</span>
@@ -632,15 +632,15 @@ export function ChecadorCasetaWizard({ user, plantas, empleados, registros, onRe
                       <button
                         type="button"
                         onClick={() => { setErr(''); setBusqueda(''); setSubMode('BUSCAR') }}
-                        className="w-full py-5 px-5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-white font-extrabold text-lg sm:text-xl flex items-center justify-center gap-3 cursor-pointer"
+                        className="w-full py-5 px-5 rounded-2xl bg-zinc-800 hover:bg-slate-700 border border-white/15 text-white font-extrabold text-lg sm:text-xl flex items-center justify-center gap-3 cursor-pointer"
                       >
-                        <Search className="w-7 h-7 text-sky-400" />
+                        <Search className="w-7 h-7 text-[#D4AF37]" />
                         <span>Buscar mi nombre</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => { setErr(''); setBusqueda(''); setSubMode('APOYO') }}
-                        className="w-full py-4 px-5 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-white/10 text-slate-200 font-bold text-base sm:text-lg flex items-center justify-center gap-3 cursor-pointer"
+                        className="w-full py-4 px-5 rounded-2xl bg-zinc-950 hover:bg-zinc-800 border border-white/10 text-zinc-200 font-bold text-base sm:text-lg flex items-center justify-center gap-3 cursor-pointer"
                       >
                         <Users className="w-6 h-6 text-amber-400" />
                         <span>Soy apoyo / Otro punto</span>
@@ -653,13 +653,13 @@ export function ChecadorCasetaWizard({ user, plantas, empleados, registros, onRe
               {subMode === 'QR' && (
                 <div className="space-y-3">
                   {camLoading && (
-                    <div className="text-center text-xs font-bold text-sky-300 py-2">
+                    <div className="text-center text-xs font-bold text-[#E5C158] py-2">
                       Activando cámara...
                     </div>
                   )}
-                  <div id="ceps-caseta-qr-reader" className="w-full max-w-sm mx-auto overflow-hidden rounded-2xl border border-sky-500/40 bg-slate-950 min-h-[180px]" />
+                  <div id="ceps-caseta-qr-reader" className="w-full max-w-sm mx-auto overflow-hidden rounded-2xl border border-[#D4AF37]/40 bg-zinc-950 min-h-[180px]" />
                   <div className="flex flex-col sm:flex-row gap-2">
-                    <label className="flex-1 py-3 px-4 rounded-xl border border-sky-500/40 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer">
+                    <label className="flex-1 py-3 px-4 rounded-xl border border-[#D4AF37]/40 bg-[#D4AF37]/15 hover:bg-[#D4AF37]/25 text-sky-200 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer">
                       <Camera className="w-4 h-4" /> Subir foto de gafete QR
                       <input type="file" accept="image/*" className="hidden" onChange={(e) => void handleQrImageCaseta(e.target.files?.[0])} />
                     </label>
@@ -675,7 +675,7 @@ export function ChecadorCasetaWizard({ user, plantas, empleados, registros, onRe
                         }
                       }}
                       placeholder="Lector USB / Token QR + Enter"
-                      className="flex-1 px-3 py-3 rounded-xl border border-white/15 bg-slate-950 text-xs text-white font-mono"
+                      className="flex-1 px-3 py-3 rounded-xl border border-white/15 bg-zinc-950 text-xs text-white font-mono"
                     />
                   </div>
                   <div id="ceps-caseta-qr-file-tmp" className="hidden" />
@@ -687,7 +687,7 @@ export function ChecadorCasetaWizard({ user, plantas, empleados, registros, onRe
                       setErr('')
                       setSubMode('MENU')
                     }}
-                    className="w-full py-3.5 rounded-xl border border-white/15 bg-slate-800 hover:bg-slate-700 text-white font-bold flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full py-3.5 rounded-xl border border-white/15 bg-zinc-800 hover:bg-slate-700 text-white font-bold flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <ArrowLeft className="w-4 h-4" /> Regresar
                   </button>
@@ -700,7 +700,7 @@ export function ChecadorCasetaWizard({ user, plantas, empleados, registros, onRe
                     <button
                       type="button"
                       onClick={() => setSubMode('MENU')}
-                      className="px-3.5 py-3 rounded-xl border border-white/15 bg-slate-800 text-white font-bold cursor-pointer"
+                      className="px-3.5 py-3 rounded-xl border border-white/15 bg-zinc-800 text-white font-bold cursor-pointer"
                     >
                       <ArrowLeft className="w-5 h-5" />
                     </button>
@@ -709,7 +709,7 @@ export function ChecadorCasetaWizard({ user, plantas, empleados, registros, onRe
                       value={busqueda}
                       onChange={(e) => setBusqueda(e.target.value)}
                       placeholder="Nombre o No. de empleado..."
-                      className="flex-1 min-w-0 rounded-xl bg-slate-950 border border-white/20 px-3.5 py-3 text-base text-white placeholder:text-slate-400"
+                      className="flex-1 min-w-0 rounded-xl bg-zinc-950 border border-white/20 px-3.5 py-3 text-base text-white placeholder:text-zinc-400"
                     />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[46vh] overflow-y-auto pr-1">
@@ -724,10 +724,10 @@ export function ChecadorCasetaWizard({ user, plantas, empleados, registros, onRe
                           setStep('ACTION')
                           setErr('')
                         }}
-                        className="text-left p-4 rounded-xl border border-white/10 bg-slate-950/90 hover:border-sky-400 hover:bg-slate-800 transition cursor-pointer"
+                        className="text-left p-4 rounded-xl border border-white/10 bg-zinc-950/90 hover:border-[#D4AF37] hover:bg-zinc-800 transition cursor-pointer"
                       >
                         <div className="text-base font-bold text-white">{emp.nombre_completo}</div>
-                        <div className="text-xs font-mono text-sky-400 mt-0.5">#{emp.numero_empleado}</div>
+                        <div className="text-xs font-mono text-[#D4AF37] mt-0.5">#{emp.numero_empleado}</div>
                       </button>
                     ))}
 
@@ -762,7 +762,7 @@ export function ChecadorCasetaWizard({ user, plantas, empleados, registros, onRe
 
                     {guardiasFiltrados.length === 0 && guardiasRespaldo.length === 0 && (
                       <div className="col-span-full text-center py-6 px-3 space-y-3">
-                        <p className="text-sm text-slate-300">
+                        <p className="text-sm text-zinc-300">
                           {subMode === 'BUSCAR' && busqueda.trim() === ''
                             ? 'Esta planta aún no tiene guardias base asignados. Escribe tu nombre o número arriba para buscarte en todo el padrón, o pulsa el botón inferior.'
                             : 'Sin guardias encontrados con ese criterio.'}
@@ -788,16 +788,16 @@ export function ChecadorCasetaWizard({ user, plantas, empleados, registros, onRe
             <div className="flex-1 flex flex-col justify-between gap-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="text-xs font-mono uppercase tracking-widest text-sky-400">Paso 2 de 2 · ¿Qué vas a registrar?</div>
+                  <div className="text-xs font-mono uppercase tracking-widest text-[#D4AF37]">Paso 2 de 2 · ¿Qué vas a registrar?</div>
                   <h2 className="text-2xl sm:text-3xl font-extrabold text-white mt-1">
                     Hola, {selectedEmp.nombre_completo}
                   </h2>
-                  <div className="text-sm font-mono text-slate-400 mt-0.5">Empleado #{selectedEmp.numero_empleado}</div>
+                  <div className="text-sm font-mono text-zinc-400 mt-0.5">Empleado #{selectedEmp.numero_empleado}</div>
                 </div>
                 <button
                   type="button"
                   onClick={resetWizard}
-                  className="px-3 py-1.5 rounded-lg border border-white/15 text-xs font-semibold text-slate-300 hover:text-white cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg border border-white/15 text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer"
                 >
                   No soy yo
                 </button>
@@ -811,11 +811,11 @@ export function ChecadorCasetaWizard({ user, plantas, empleados, registros, onRe
               )}
 
               {necesitaFotoStep ? (
-                <div className="rounded-2xl border border-sky-500/40 bg-slate-950 p-5 text-center space-y-4">
+                <div className="rounded-2xl border border-[#D4AF37]/40 bg-zinc-950 p-5 text-center space-y-4">
                   <div className="text-base font-bold text-white">
                     Fotografía de evidencia del punto requerida en esta planta
                   </div>
-                  <label className="inline-flex items-center justify-center gap-2 px-6 py-4 rounded-2xl bg-sky-500 hover:bg-sky-400 text-white font-extrabold text-lg cursor-pointer">
+                  <label className="inline-flex items-center justify-center gap-2 px-6 py-4 rounded-2xl bg-[#D4AF37] text-[#111315] hover:bg-[#E5C158] text-white font-extrabold text-lg cursor-pointer">
                     <Camera className="w-6 h-6" />
                     <span>Tomar foto del punto</span>
                     <input
@@ -863,7 +863,7 @@ export function ChecadorCasetaWizard({ user, plantas, empleados, registros, onRe
                         type="button"
                         disabled={guardando}
                         onClick={() => void ejecutarRegistro('SALIDA')}
-                        className="w-full py-5 px-5 rounded-2xl bg-sky-500 hover:bg-sky-400 text-white font-extrabold text-xl cursor-pointer disabled:opacity-50"
+                        className="w-full py-5 px-5 rounded-2xl bg-[#D4AF37] text-[#111315] hover:bg-[#E5C158] text-white font-extrabold text-xl cursor-pointer disabled:opacity-50"
                       >
                         {guardando ? 'Guardando...' : 'Salida de Turno'}
                       </button>
@@ -872,7 +872,7 @@ export function ChecadorCasetaWizard({ user, plantas, empleados, registros, onRe
                           type="button"
                           disabled={guardando}
                           onClick={() => void ejecutarRegistro('SALIDA_PERMISO')}
-                          className="w-full py-3.5 px-5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-slate-200 font-bold text-base cursor-pointer disabled:opacity-50"
+                          className="w-full py-3.5 px-5 rounded-xl bg-zinc-800 hover:bg-slate-700 border border-white/15 text-zinc-200 font-bold text-base cursor-pointer disabled:opacity-50"
                         >
                           Salir con permiso
                         </button>
@@ -892,11 +892,11 @@ export function ChecadorCasetaWizard({ user, plantas, empleados, registros, onRe
                 </div>
                 <div className="text-xs font-mono uppercase tracking-widest text-emerald-400">Comprobante Registrado</div>
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-white">{receipt.eventoLabel}</h2>
-                <div className="rounded-2xl bg-slate-950 border border-emerald-500/30 p-4 text-left space-y-1.5 max-w-md mx-auto text-sm">
-                  <div><span className="text-slate-400">Guardia:</span> <strong className="text-white">{receipt.guardia} (#{receipt.numEmpleado})</strong></div>
-                  <div><span className="text-slate-400">Planta:</span> <strong className="text-white">{receipt.planta}</strong></div>
-                  <div><span className="text-slate-400">Clave desglose:</span> <strong className="font-mono text-sky-400">{receipt.codigoDesglose}</strong></div>
-                  <div><span className="text-slate-400">Hora Juárez:</span> <strong className="font-mono text-white">{receipt.horaJuarez}</strong></div>
+                <div className="rounded-2xl bg-zinc-950 border border-emerald-500/30 p-4 text-left space-y-1.5 max-w-md mx-auto text-sm">
+                  <div><span className="text-zinc-400">Guardia:</span> <strong className="text-white">{receipt.guardia} (#{receipt.numEmpleado})</strong></div>
+                  <div><span className="text-zinc-400">Planta:</span> <strong className="text-white">{receipt.planta}</strong></div>
+                  <div><span className="text-zinc-400">Clave desglose:</span> <strong className="font-mono text-[#D4AF37]">{receipt.codigoDesglose}</strong></div>
+                  <div><span className="text-zinc-400">Hora Juárez:</span> <strong className="font-mono text-white">{receipt.horaJuarez}</strong></div>
                   {receipt.retornoComida && (
                     <div className="text-amber-300 font-bold">Retorno sugerido (+30 min): {receipt.retornoComida}</div>
                   )}
@@ -907,7 +907,7 @@ export function ChecadorCasetaWizard({ user, plantas, empleados, registros, onRe
               </div>
 
               <div className="space-y-3">
-                <div className="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                <div className="w-full bg-zinc-800 rounded-full h-2 overflow-hidden">
                   <div
                     style={{ width: `${(countdown / 4) * 100}%` }}
                     className="h-full bg-emerald-400 transition-all duration-1000"

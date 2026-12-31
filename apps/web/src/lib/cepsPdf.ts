@@ -57,7 +57,7 @@ export function drawCepsLetterhead(
   const headerH = 25
 
   // Navy #0A162B header bar
-  doc.setFillColor(10, 22, 43)
+  doc.setFillColor(24, 24, 27)
   doc.rect(0, 0, pageW, headerH, 'F')
 
   // Gold #D4AF37 bottom accent line
@@ -67,13 +67,13 @@ export function drawCepsLetterhead(
   // Logo on left inside #0A162B frame
   if (logoDataUrl) {
     try {
-      doc.addImage(logoDataUrl, 'PNG', 8, 3, 19, 19)
+      doc.addImage(logoDataUrl, 'PNG', 8, 5.5, 48.5, 14)
     } catch {
       // Ignore image decode errors in constrained environments
     }
   }
 
-  const textX = logoDataUrl ? 31 : 10
+  const textX = logoDataUrl ? 60 : 10
   doc.setTextColor(255, 255, 255)
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(10.5)
@@ -196,7 +196,7 @@ export function drawAlignedTable(
   let y = startY
 
   const drawTableHeader = () => {
-    doc.setFillColor(10, 22, 43)
+    doc.setFillColor(24, 24, 27)
     doc.rect(margin, y, totalW, headerH, 'F')
     doc.setTextColor(255, 255, 255)
     doc.setFont('helvetica', 'bold')

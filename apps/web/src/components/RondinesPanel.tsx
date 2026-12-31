@@ -574,10 +574,10 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
 
   return (
     <div className="space-y-5">
-      <section className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 sm:p-6 shadow-xl">
+      <section className="rounded-2xl border border-white/10 bg-zinc-900/70 backdrop-blur-md p-4 sm:p-6 shadow-xl">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
           <div>
-            <span className="text-[11px] font-mono uppercase tracking-widest text-sky-400">Patrullaje Secuencial</span>
+            <span className="text-[11px] font-mono uppercase tracking-widest text-[#D4AF37]">Patrullaje Secuencial</span>
             <h2 className="text-lg sm:text-xl font-extrabold text-white">Control de Rondines (30–200 Checkpoints)</h2>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -614,7 +614,7 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
                     cargarCircuitoEnEditor(circuitos[0])
                   }
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-300 text-xs font-bold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#D4AF37]/20 hover:bg-[#D4AF37] text-[#111315]/30 border border-[#D4AF37]/40 text-[#E5C158] text-xs font-bold cursor-pointer"
               >
                 <Settings className="w-4 h-4" /> {vista === 'campo' ? 'Configurar Circuitos y Etiquetas QR' : 'Volver a Patrullaje'}
               </button>
@@ -632,7 +632,7 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
                     type="button"
                     onClick={() => cargarCircuitoEnEditor(c)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
-                      editCircId === c.id ? 'bg-sky-500 text-white border-sky-400' : 'bg-slate-950/60 text-slate-300 border-white/10'
+                      editCircId === c.id ? 'bg-[#D4AF37] text-[#111315] text-white border-[#D4AF37]' : 'bg-zinc-950/60 text-zinc-300 border-white/10'
                     }`}
                   >
                     {c.planta_nombre} · {c.nombre} ({c.total_checkpoints})
@@ -648,22 +648,22 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
               </button>
             </div>
 
-            <form onSubmit={(e) => void guardarCircuito(e)} className="space-y-4 rounded-xl border border-white/10 bg-slate-950/60 p-4">
+            <form onSubmit={(e) => void guardarCircuito(e)} className="space-y-4 rounded-xl border border-white/10 bg-zinc-950/60 p-4">
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
                 <div>
-                  <label className="block font-bold text-slate-300 mb-1">Planta Real *</label>
-                  <select value={cfgPlantaId} onChange={(e) => setCfgPlantaId(e.target.value)} className="w-full rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-white">
+                  <label className="block font-bold text-zinc-300 mb-1">Planta Real *</label>
+                  <select value={cfgPlantaId} onChange={(e) => setCfgPlantaId(e.target.value)} className="w-full rounded-xl border border-white/10 bg-zinc-900 px-3 py-2 text-white">
                     {plantas.map((p) => (
                       <option key={p.id} value={p.id}>{p.nombre}</option>
                     ))}
                   </select>
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block font-bold text-slate-300 mb-1">Nombre del Circuito *</label>
-                  <input type="text" required value={cfgNombre} onChange={(e) => setCfgNombre(e.target.value)} placeholder="Ej. Circuito Perimetral Turno Nocturno" className="w-full rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-white" />
+                  <label className="block font-bold text-zinc-300 mb-1">Nombre del Circuito *</label>
+                  <input type="text" required value={cfgNombre} onChange={(e) => setCfgNombre(e.target.value)} placeholder="Ej. Circuito Perimetral Turno Nocturno" className="w-full rounded-xl border border-white/10 bg-zinc-900 px-3 py-2 text-white" />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-300 mb-1">Puntos (30 a 200) *</label>
+                  <label className="block font-bold text-zinc-300 mb-1">Puntos (30 a 200) *</label>
                   <div className="flex gap-1.5">
                     <input
                       type="number"
@@ -673,7 +673,7 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
                         setCfgTotal(val)
                         if (val >= 1 && val <= 250) generarPuntosBase(val, editCircId)
                       }}
-                      className="w-full rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-white font-mono"
+                      className="w-full rounded-xl border border-white/10 bg-zinc-900 px-3 py-2 text-white font-mono"
                     />
                   </div>
                 </div>
@@ -681,17 +681,17 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
 
               <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-end text-xs">
                 <div className="flex-1">
-                  <label className="block font-bold text-slate-400 mb-1">Carga rápida CSV (Nombre, Código QR, Tolerancia min — una línea por punto)</label>
-                  <textarea rows={2} value={bulkCsv} onChange={(e) => setBulkCsv(e.target.value)} placeholder="Caseta Principal, CEPS-CHK-01, 10&#10;Bodega Norte, CEPS-CHK-02, 15" className="w-full rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-white font-mono" />
+                  <label className="block font-bold text-zinc-400 mb-1">Carga rápida CSV (Nombre, Código QR, Tolerancia min — una línea por punto)</label>
+                  <textarea rows={2} value={bulkCsv} onChange={(e) => setBulkCsv(e.target.value)} placeholder="Caseta Principal, CEPS-CHK-01, 10&#10;Bodega Norte, CEPS-CHK-02, 15" className="w-full rounded-xl border border-white/10 bg-zinc-900 px-3 py-2 text-white font-mono" />
                 </div>
-                <button type="button" onClick={aplicarListaCsv} className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold cursor-pointer">
+                <button type="button" onClick={aplicarListaCsv} className="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-slate-700 text-zinc-200 font-bold cursor-pointer">
                   Aplicar Lista ({cfgPoints.length} pts)
                 </button>
               </div>
 
               <div className="max-h-72 overflow-y-auto rounded-xl border border-white/10">
                 <table className="w-full text-left text-xs border-collapse">
-                  <thead className="bg-slate-900 text-slate-400 sticky top-0">
+                  <thead className="bg-zinc-900 text-zinc-400 sticky top-0">
                     <tr>
                       <th className="py-2 px-2">Orden</th>
                       <th className="py-2 px-2">Nombre del Punto / Apostamiento</th>
@@ -702,7 +702,7 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
                   <tbody>
                     {cfgPoints.map((pt, i) => (
                       <tr key={i} className="border-t border-white/5">
-                        <td className="py-1.5 px-2 font-mono text-sky-400">{pt.orden}</td>
+                        <td className="py-1.5 px-2 font-mono text-[#D4AF37]">{pt.orden}</td>
                         <td className="py-1.5 px-2">
                           <input
                             type="text"
@@ -712,7 +712,7 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
                               copy[i] = { ...copy[i], nombre_punto: e.target.value }
                               setCfgPoints(copy)
                             }}
-                            className="w-full rounded-lg border border-white/10 bg-slate-900 px-2 py-1 text-white"
+                            className="w-full rounded-lg border border-white/10 bg-zinc-900 px-2 py-1 text-white"
                           />
                         </td>
                         <td className="py-1.5 px-2">
@@ -724,7 +724,7 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
                               copy[i] = { ...copy[i], codigo_qr_nfc: e.target.value }
                               setCfgPoints(copy)
                             }}
-                            className="w-full rounded-lg border border-white/10 bg-slate-900 px-2 py-1 text-white font-mono"
+                            className="w-full rounded-lg border border-white/10 bg-zinc-900 px-2 py-1 text-white font-mono"
                           />
                         </td>
                         <td className="py-1.5 px-2 w-24">
@@ -737,7 +737,7 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
                               copy[i] = { ...copy[i], tolerancia_min: Math.max(1, Number(e.target.value) || 15) }
                               setCfgPoints(copy)
                             }}
-                            className="w-full rounded-lg border border-white/10 bg-slate-900 px-2 py-1 text-white font-mono"
+                            className="w-full rounded-lg border border-white/10 bg-zinc-900 px-2 py-1 text-white font-mono"
                           />
                         </td>
                       </tr>
@@ -747,7 +747,7 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <label className="inline-flex items-center gap-2 text-xs text-slate-300 font-bold cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-xs text-zinc-300 font-bold cursor-pointer">
                   <input type="checkbox" checked={cfgActivo} onChange={(e) => setCfgActivo(e.target.checked)} className="h-4 w-4" />
                   <span>Circuito Activo</span>
                 </label>
@@ -762,7 +762,7 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
                       <Printer className="w-4 h-4" /> Imprimir Etiquetas QR ({cfgPoints.length})
                     </button>
                   )}
-                  <button type="submit" disabled={guardando} className="px-5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-extrabold cursor-pointer">
+                  <button type="submit" disabled={guardando} className="px-5 py-2 rounded-xl bg-[#D4AF37] text-[#111315] hover:bg-[#E5C158] text-white text-xs font-extrabold cursor-pointer">
                     {guardando ? 'Guardando...' : 'Guardar Circuito'}
                   </button>
                 </div>
@@ -772,11 +772,11 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
         ) : (<>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-400 mb-1.5">Circuito de Planta</label>
+            <label className="block text-xs font-semibold text-zinc-400 mb-1.5">Circuito de Planta</label>
             <select
               value={circuitoId}
               onChange={(e) => setCircuitoId(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500/50"
+              className="w-full px-3 py-2.5 rounded-xl bg-zinc-950/70 border border-white/10 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500/50"
             >
               {circuitos.map((c) => (
                 <option key={c.id} value={c.id}>{`${c.nombre} (${c.total_checkpoints} pts)`}</option>
@@ -784,11 +784,11 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-400 mb-1.5">Patrullero / Responsable</label>
+            <label className="block text-xs font-semibold text-zinc-400 mb-1.5">Patrullero / Responsable</label>
             <select
               value={supervisor}
               onChange={(e) => setSupervisor(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500/50"
+              className="w-full px-3 py-2.5 rounded-xl bg-zinc-950/70 border border-white/10 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500/50"
             >
               {userName && <option value={userName}>{userName} (Sesión actual)</option>}
               {empleados.map((em) => (
@@ -801,7 +801,7 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
             <button
               disabled={guardando}
               onClick={() => void iniciar()}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-white text-sm font-extrabold shadow-lg shadow-sky-500/25 transition"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#D4AF37] text-[#111315] hover:bg-[#E5C158] disabled:opacity-50 text-white text-sm font-extrabold shadow-lg shadow-[#D4AF37]/20 transition"
             >
               <Play className="w-4 h-4" /> {guardando ? 'Guardando...' : 'Iniciar Recorrido'}
             </button>
@@ -814,19 +814,19 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
           const circAct = circuitos.find((c) => String(c.id) === circuitoId)
           const nextPt = circAct?.checkpoints?.find((p) => Number(p.orden) === nextOrden) || circAct?.checkpoints?.[0]
           return (
-          <div className="p-4 rounded-xl bg-slate-950/80 border border-sky-500/30 space-y-3 mb-3">
+          <div className="p-4 rounded-xl bg-zinc-950/80 border border-[#D4AF37]/30 space-y-3 mb-3">
             <div className="flex items-center justify-between text-xs font-bold">
-              <span className="text-sky-400">Recorrido Activo #{recorridoActivo.id}</span>
+              <span className="text-[#D4AF37]">Recorrido Activo #{recorridoActivo.id}</span>
               <span className="font-mono text-white">{recorridoActivo.completados} / {recorridoActivo.totales} ({pct}%)</span>
             </div>
-            <div className="h-2.5 rounded-full bg-slate-800 overflow-hidden">
+            <div className="h-2.5 rounded-full bg-zinc-800 overflow-hidden">
               <div className="h-full bg-emerald-400 transition-all duration-300" style={{ width: `${pct}%` }} />
             </div>
             {nextPt && (
               <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs">
                 <span className="text-emerald-300 font-bold">Siguiente Punto Esperado: </span>
                 <span className="text-white font-extrabold">#{nextPt.orden} — {nextPt.nombre_punto}</span>
-                <span className="text-slate-400 ml-2">(Tolerancia: {nextPt.tolerancia_min || 15} min)</span>
+                <span className="text-zinc-400 ml-2">(Tolerancia: {nextPt.tolerancia_min || 15} min)</span>
               </div>
             )}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -834,7 +834,7 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
                 type="button"
                 disabled={guardando}
                 onClick={() => void toggleCamaraRondin()}
-                className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#D4AF37] text-[#111315] hover:bg-[#E5C158] disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer"
               >
                 <Camera className="w-4 h-4" /> {scanCamOpen ? 'Detener Cámara' : 'Escanear QR con Cámara'}
               </button>
@@ -855,9 +855,9 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
                 {guardando ? 'Guardando...' : 'Finalizar Recorrido'}
               </button>
             </div>
-            {scanCamOpen && <div id="ceps-rondin-qr-cam" className="max-w-xs mx-auto rounded-xl overflow-hidden border border-sky-400/40" />}
+            {scanCamOpen && <div id="ceps-rondin-qr-cam" className="max-w-xs mx-auto rounded-xl overflow-hidden border border-[#D4AF37]/40" />}
             <div>
-              <button type="button" onClick={() => setManualOpen((v) => !v)} className="text-[11px] font-bold text-slate-400 hover:text-white underline cursor-pointer">
+              <button type="button" onClick={() => setManualOpen((v) => !v)} className="text-[11px] font-bold text-zinc-400 hover:text-white underline cursor-pointer">
                 {manualOpen ? 'Ocultar captura manual de excepción' : 'Captura manual de excepción (requiere motivo)'}
               </button>
               {manualOpen && (
@@ -866,13 +866,13 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
                     value={codigoScan}
                     onChange={(e) => setCodigoScan(e.target.value)}
                     placeholder="Código QR/NFC"
-                    className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-white/10 text-xs text-white"
+                    className="flex-1 px-3 py-2 rounded-xl bg-zinc-900 border border-white/10 text-xs text-white"
                   />
                   <input
                     value={motivoManual}
                     onChange={(e) => setMotivoManual(e.target.value)}
                     placeholder="Motivo obligatorio (ej. etiqueta dañada)"
-                    className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-white/10 text-xs text-white"
+                    className="flex-1 px-3 py-2 rounded-xl bg-zinc-900 border border-white/10 text-xs text-white"
                   />
                   <button
                     type="button"
@@ -896,39 +896,39 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
         {err && <div className="mt-2 px-3 py-2 rounded-xl bg-red-500/15 border border-red-500/30 text-red-300 text-xs font-bold">{err}</div>}
       </section>
 
-      <section className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 sm:p-6">
+      <section className="rounded-2xl border border-white/10 bg-zinc-900/70 backdrop-blur-md p-4 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
           <h3 className="text-sm font-extrabold text-white">Semaforización de Recorridos ({recorridosFiltrados.length})</h3>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-5 gap-2 mb-4 text-xs">
-          <select value={fltPlantaId} onChange={(e) => { setFltPlantaId(e.target.value); setRecPagina(1) }} className="rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white">
+          <select value={fltPlantaId} onChange={(e) => { setFltPlantaId(e.target.value); setRecPagina(1) }} className="rounded-xl border border-white/10 bg-zinc-950 px-3 py-2 text-white">
             <option value="TODAS">Todas las plantas</option>
             {plantas.map((p) => (<option key={p.id} value={p.id}>{p.nombre}</option>))}
           </select>
-          <select value={fltTurno} onChange={(e) => { setFltTurno(e.target.value); setRecPagina(1) }} className="rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white">
+          <select value={fltTurno} onChange={(e) => { setFltTurno(e.target.value); setRecPagina(1) }} className="rounded-xl border border-white/10 bg-zinc-950 px-3 py-2 text-white">
             <option value="TODOS">Todos los turnos</option>
             <option value="MATUTINO">MATUTINO</option>
             <option value="NOCTURNO">NOCTURNO</option>
           </select>
-          <select value={fltSemaforo} onChange={(e) => { setFltSemaforo(e.target.value); setRecPagina(1) }} className="rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white">
+          <select value={fltSemaforo} onChange={(e) => { setFltSemaforo(e.target.value); setRecPagina(1) }} className="rounded-xl border border-white/10 bg-zinc-950 px-3 py-2 text-white">
             <option value="TODOS">Todos los semáforos</option>
             <option value="VERDE">VERDE</option>
             <option value="AMARILLO">AMARILLO</option>
             <option value="ROJO">ROJO</option>
           </select>
-          <input type="date" value={fltFechaIni} onChange={(e) => { setFltFechaIni(e.target.value); setRecPagina(1) }} className="rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white" />
-          <input type="date" value={fltFechaFin} onChange={(e) => { setFltFechaFin(e.target.value); setRecPagina(1) }} className="rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white" />
+          <input type="date" value={fltFechaIni} onChange={(e) => { setFltFechaIni(e.target.value); setRecPagina(1) }} className="rounded-xl border border-white/10 bg-zinc-950 px-3 py-2 text-white" />
+          <input type="date" value={fltFechaFin} onChange={(e) => { setFltFechaFin(e.target.value); setRecPagina(1) }} className="rounded-xl border border-white/10 bg-zinc-950 px-3 py-2 text-white" />
         </div>
         <div className="grid grid-cols-1 gap-2.5 md:hidden">
           {recorridosPaginados.map((r) => (
-            <div key={r.id} className="p-3.5 rounded-xl bg-slate-950/70 border border-white/10 space-y-1">
+            <div key={r.id} className="p-3.5 rounded-xl bg-zinc-950/70 border border-white/10 space-y-1">
               <div className="flex justify-between items-center">
                 <span className="font-bold text-sm text-white">{r.circuito_nombre}</span>
-                <span className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold ${r.semaforo === 'VERDE' ? 'bg-emerald-500/15 text-emerald-400' : r.semaforo === 'AMARILLO' ? 'bg-amber-500/20 text-amber-300' : r.semaforo === 'ROJO' ? 'bg-red-500/15 text-red-400' : 'bg-sky-500/15 text-sky-300'}`}>
+                <span className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold ${r.semaforo === 'VERDE' ? 'bg-emerald-500/15 text-emerald-400' : r.semaforo === 'AMARILLO' ? 'bg-amber-500/20 text-amber-300' : r.semaforo === 'ROJO' ? 'bg-red-500/15 text-red-400' : 'bg-[#D4AF37]/15 text-[#E5C158]'}`}>
                   {r.semaforo}
                 </span>
               </div>
-              <div className="flex items-center justify-between text-xs text-slate-400"><span>{r.supervisor_nombre} · {r.puntos_completados}/{r.puntos_totales} pts · {r.duracion_minutos} min</span><button type="button" onClick={() => setDetalleRec(r)} className="text-sky-400 font-bold inline-flex items-center gap-1"><Eye className="w-3.5 h-3.5" /> Detalle</button></div>
+              <div className="flex items-center justify-between text-xs text-zinc-400"><span>{r.supervisor_nombre} · {r.puntos_completados}/{r.puntos_totales} pts · {r.duracion_minutos} min</span><button type="button" onClick={() => setDetalleRec(r)} className="text-[#D4AF37] font-bold inline-flex items-center gap-1"><Eye className="w-3.5 h-3.5" /> Detalle</button></div>
             </div>
           ))}
         </div>
@@ -936,7 +936,7 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-white/10 text-slate-400">
+              <tr className="border-b border-white/10 text-zinc-400">
                 <th className="py-2.5 px-3">Inicio</th>
                 <th className="py-2.5 px-3">Circuito</th>
                 <th className="py-2.5 px-3">Responsable</th>
@@ -949,13 +949,13 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
             <tbody className="divide-y divide-white/5">
               {recorridosPaginados.map((r) => (
                 <tr key={r.id} className="hover:bg-white/[0.02]">
-                  <td className="py-2.5 px-3 font-mono text-slate-300">{r.fecha_inicio}</td>
+                  <td className="py-2.5 px-3 font-mono text-zinc-300">{r.fecha_inicio}</td>
                   <td className="py-2.5 px-3 font-semibold text-white">{r.circuito_nombre}</td>
-                  <td className="py-2.5 px-3 text-slate-300">{r.supervisor_nombre}</td>
+                  <td className="py-2.5 px-3 text-zinc-300">{r.supervisor_nombre}</td>
                   <td className="py-2.5 px-3 font-mono">{r.puntos_completados} / {r.puntos_totales}</td>
                   <td className="py-2.5 px-3">{r.duracion_minutos} min</td>
                   <td className="py-2.5 px-3">
-                    <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-extrabold ${r.semaforo === 'VERDE' ? 'bg-emerald-500/15 text-emerald-400' : r.semaforo === 'AMARILLO' ? 'bg-amber-500/20 text-amber-300' : r.semaforo === 'ROJO' ? 'bg-red-500/15 text-red-400' : 'bg-sky-500/15 text-sky-300'}`}>
+                    <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-extrabold ${r.semaforo === 'VERDE' ? 'bg-emerald-500/15 text-emerald-400' : r.semaforo === 'AMARILLO' ? 'bg-amber-500/20 text-amber-300' : r.semaforo === 'ROJO' ? 'bg-red-500/15 text-red-400' : 'bg-[#D4AF37]/15 text-[#E5C158]'}`}>
                       {r.semaforo === 'VERDE' && <CheckCircle2 className="w-3.5 h-3.5" />}
                       {r.semaforo === 'ROJO' && <AlertTriangle className="w-3.5 h-3.5" />}
                       {r.semaforo}
@@ -965,7 +965,7 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
                     <button
                       type="button"
                       onClick={() => setDetalleRec(r)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-sky-400/30 bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 font-bold text-xs cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#D4AF37]/30 bg-[#D4AF37]/10 hover:bg-[#D4AF37]/20 text-[#E5C158] font-bold text-xs cursor-pointer"
                     >
                       <Eye className="w-3.5 h-3.5" /> Ver Detalle
                     </button>
@@ -975,7 +975,7 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
             </tbody>
           </table>
         </div>
-        <div className="mt-3 pt-3 border-t border-white/10 flex items-center justify-between text-xs text-slate-400">
+        <div className="mt-3 pt-3 border-t border-white/10 flex items-center justify-between text-xs text-zinc-400">
           <span>
             Mostrando <strong className="text-white">{recorridosFiltrados.length === 0 ? 0 : recInicio + 1}–{Math.min(recInicio + REC_POR_PAGINA, recorridosFiltrados.length)}</strong> de <strong className="text-white">{recorridosFiltrados.length}</strong> recorridos
           </span>
@@ -985,7 +985,7 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
                 type="button"
                 disabled={recPaginaActual <= 1}
                 onClick={() => setRecPagina((p) => Math.max(1, p - 1))}
-                className="px-2.5 py-1 rounded-lg border border-white/10 bg-slate-950 text-slate-300 hover:text-white disabled:opacity-40 cursor-pointer"
+                className="px-2.5 py-1 rounded-lg border border-white/10 bg-zinc-950 text-zinc-300 hover:text-white disabled:opacity-40 cursor-pointer"
               >
                 ‹ Anterior
               </button>
@@ -994,7 +994,7 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
                 type="button"
                 disabled={recPaginaActual >= recTotalPaginas}
                 onClick={() => setRecPagina((p) => Math.min(recTotalPaginas, p + 1))}
-                className="px-2.5 py-1 rounded-lg border border-white/10 bg-slate-950 text-slate-300 hover:text-white disabled:opacity-40 cursor-pointer"
+                className="px-2.5 py-1 rounded-lg border border-white/10 bg-zinc-950 text-zinc-300 hover:text-white disabled:opacity-40 cursor-pointer"
               >
                 Siguiente ›
               </button>
@@ -1005,24 +1005,24 @@ export function RondinesPanel({ readOnly = false, plantas = [], perfil = 'SUPERV
 
       {detalleRec && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-2xl border border-white/15 bg-[#0B1120] p-6 space-y-4">
+          <div className="w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-2xl border border-white/15 bg-[#181A1F] p-6 space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-xs font-mono text-sky-400">Recorrido #{detalleRec.id} · {detalleRec.semaforo}</div>
+                <div className="text-xs font-mono text-[#D4AF37]">Recorrido #{detalleRec.id} · {detalleRec.semaforo}</div>
                 <h3 className="text-base font-extrabold text-white">{detalleRec.circuito_nombre}</h3>
               </div>
-              <button type="button" onClick={() => setDetalleRec(null)} className="text-slate-400 hover:text-white"><X className="w-5 h-5" /></button>
+              <button type="button" onClick={() => setDetalleRec(null)} className="text-zinc-400 hover:text-white"><X className="w-5 h-5" /></button>
             </div>
-            <div className="text-xs text-slate-300">
+            <div className="text-xs text-zinc-300">
               Escaneados: <strong>{detalleRec.lecturas?.length ?? detalleRec.puntos_completados}</strong> · Omitidos: <strong>{detalleRec.puntos_omitidos?.length ?? 0}</strong>
             </div>
             {detalleRec.lecturas && detalleRec.lecturas.length > 0 && (
               <div className="space-y-1.5">
                 <div className="text-xs font-bold text-emerald-300">Puntos Escaneados y Tiempos por Tramo</div>
                 {detalleRec.lecturas.map((l) => (
-                  <div key={l.id} className="rounded-lg border border-white/10 bg-slate-900/80 px-3 py-2 text-xs flex justify-between gap-2">
-                    <span className="text-white">#{l.orden} {l.nombre_punto} <span className="text-sky-400 font-mono">({l.metodo})</span>{l.fuera_secuencia ? ' [Fuera de secuencia]' : ''}</span>
-                    <span className="text-slate-400 font-mono">{l.tramo_minutos} min · {l.leido_en.slice(11, 16)}</span>
+                  <div key={l.id} className="rounded-lg border border-white/10 bg-zinc-900/80 px-3 py-2 text-xs flex justify-between gap-2">
+                    <span className="text-white">#{l.orden} {l.nombre_punto} <span className="text-[#D4AF37] font-mono">({l.metodo})</span>{l.fuera_secuencia ? ' [Fuera de secuencia]' : ''}</span>
+                    <span className="text-zinc-400 font-mono">{l.tramo_minutos} min · {l.leido_en.slice(11, 16)}</span>
                   </div>
                 ))}
               </div>

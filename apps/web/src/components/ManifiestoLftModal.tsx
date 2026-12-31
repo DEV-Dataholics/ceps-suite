@@ -107,21 +107,21 @@ export function ManifiestoLftModal({ empleadoId, guardiaNombre, plantaId, planta
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-lg rounded-2xl border border-sky-500/30 bg-[#0B1120] p-5 sm:p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div className="w-full max-w-lg rounded-2xl border border-[#D4AF37]/30 bg-[#181A1F] p-5 sm:p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <ShieldCheck className="w-6 h-6 text-sky-400 shrink-0" />
+            <ShieldCheck className="w-6 h-6 text-[#D4AF37] shrink-0" />
             <div>
-              <span className="text-[10px] font-mono uppercase tracking-widest text-sky-400">Primer Registro · Cumplimiento STPS</span>
+              <span className="text-[10px] font-mono uppercase tracking-widest text-[#D4AF37]">Primer Registro · Cumplimiento STPS</span>
               <h3 className="text-base font-extrabold text-white">Manifiesto de Uso de Equipo en Consigna y Registro de Jornada (LFT Arts. 60 y 62)</h3>
             </div>
           </div>
-          <button type="button" onClick={onClose} className="text-slate-400 hover:text-white"><X className="w-5 h-5" /></button>
+          <button type="button" onClick={onClose} className="text-zinc-400 hover:text-white"><X className="w-5 h-5" /></button>
         </div>
 
-        <div className="rounded-xl bg-slate-950/80 border border-white/10 p-3.5 text-xs text-slate-300 leading-relaxed space-y-2">
+        <div className="rounded-xl bg-zinc-950/80 border border-white/10 p-3.5 text-xs text-zinc-300 leading-relaxed space-y-2">
           <p>
-            Yo, <strong className="text-white">{guardiaNombre}</strong>, asignado a la planta <strong className="text-sky-300">{plantaNombre}</strong>, manifiesto que el registro de mis entradas, salidas, descansos y permisos laborales conforme a los Artículos 60 y 62 de la Ley Federal del Trabajo se realiza exclusivamente mediante credencial con código QR/barras en equipo móvil propiedad de CEPS entregado en consigna.
+            Yo, <strong className="text-white">{guardiaNombre}</strong>, asignado a la planta <strong className="text-[#E5C158]">{plantaNombre}</strong>, manifiesto que el registro de mis entradas, salidas, descansos y permisos laborales conforme a los Artículos 60 y 62 de la Ley Federal del Trabajo se realiza exclusivamente mediante credencial con código QR/barras en equipo móvil propiedad de CEPS entregado en consigna.
           </p>
           <p className="text-emerald-300 font-semibold">
             Declaración de Cero Biometría Facial: Este sistema opera únicamente mediante código QR/barras en equipo en consigna y NO realiza reconocimiento facial ni captura datos biométricos faciales.
@@ -130,8 +130,8 @@ export function ManifiestoLftModal({ empleadoId, guardiaNombre, plantaId, planta
 
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <label className="text-xs font-bold text-slate-300">Firma Autógrafa (trace con el dedo o mouse)</label>
-            <button type="button" onClick={limpiarFirma} className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-400 hover:text-white">
+            <label className="text-xs font-bold text-zinc-300">Firma Autógrafa (trace con el dedo o mouse)</label>
+            <button type="button" onClick={limpiarFirma} className="inline-flex items-center gap-1 text-[11px] font-bold text-zinc-400 hover:text-white">
               <RotateCcw className="w-3 h-3" /> Limpiar
             </button>
           </div>
@@ -143,11 +143,11 @@ export function ManifiestoLftModal({ empleadoId, guardiaNombre, plantaId, planta
             onPointerMove={moveDraw}
             onPointerUp={endDraw}
             onPointerCancel={endDraw}
-            className="w-full h-36 rounded-xl bg-white border-2 border-dashed border-sky-400/60 touch-none cursor-crosshair"
+            className="w-full h-36 rounded-xl bg-white border-2 border-dashed border-[#D4AF37]/60 touch-none cursor-crosshair"
           />
         </div>
 
-        <label className="flex items-start gap-2.5 text-xs text-slate-200 cursor-pointer">
+        <label className="flex items-start gap-2.5 text-xs text-zinc-200 cursor-pointer">
           <input
             type="checkbox"
             checked={acepto}
@@ -160,12 +160,12 @@ export function ManifiestoLftModal({ empleadoId, guardiaNombre, plantaId, planta
         {err && <div className="rounded-xl bg-rose-500/15 border border-rose-500/30 px-3 py-2 text-xs font-bold text-rose-300">{err}</div>}
 
         <div className="flex justify-end gap-2 pt-1">
-          <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">Cancelar</button>
+          <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-bold">Cancelar</button>
           <button
             type="button"
             disabled={saving}
             onClick={() => void firmar()}
-            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-extrabold disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#D4AF37] text-[#111315] hover:bg-[#E5C158] text-white text-xs font-extrabold disabled:opacity-50"
           >
             <FileCheck2 className="w-4 h-4" />
             {saving ? 'Registrando firma...' : 'Acepto y Firmo'}

@@ -285,30 +285,30 @@ export function EquiposConsignaPanel({ plantas, readOnly = false }: { plantas: P
 
   return (
     <div className="space-y-5">
-      <section className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 sm:p-6 shadow-xl">
+      <section className="rounded-2xl border border-white/10 bg-zinc-900/70 backdrop-blur-md p-4 sm:p-6 shadow-xl">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-4">
           <div className="flex items-center gap-2.5">
-            <Smartphone className="w-5 h-5 text-sky-400" />
+            <Smartphone className="w-5 h-5 text-[#D4AF37]" />
             <div>
-              <span className="text-[11px] font-mono uppercase tracking-widest text-sky-400">Inspección STPS · Cero Biometría</span>
+              <span className="text-[11px] font-mono uppercase tracking-widest text-[#D4AF37]">Inspección STPS · Cero Biometría</span>
               <h2 className="text-lg font-extrabold text-white">Equipos Móviles en Consigna ({equiposFiltrados.length})</h2>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={equipoPlantaSearch}
                 onChange={(e) => setEquipoPlantaSearch(e.target.value)}
                 placeholder="Filtrar planta (Ej. 84.7, BRP, 141...)"
-                className="rounded-xl border border-white/10 bg-slate-950 pl-8 pr-3 py-1.5 text-xs text-white w-56"
+                className="rounded-xl border border-white/10 bg-zinc-950 pl-8 pr-3 py-1.5 text-xs text-white w-56"
               />
             </div>
             <select
               value={equipoPlantaFiltro}
               onChange={(e) => setEquipoPlantaFiltro(e.target.value)}
-              className="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white max-w-[220px]"
+              className="rounded-xl border border-white/10 bg-zinc-950 px-3 py-1.5 text-xs text-white max-w-[220px]"
             >
               <option value="TODAS">Todas las plantas</option>
               {plantasFiltroTabla.map((p) => (
@@ -324,27 +324,27 @@ export function EquiposConsignaPanel({ plantas, readOnly = false }: { plantas: P
         {msg && <div className="mb-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-300">{msg}</div>}
 
         {!readOnly && (
-        <form onSubmit={(e) => void crearEquipo(e)} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5 mb-5 p-4 rounded-xl bg-slate-950/60 border border-white/10">
-          <input type="text" required placeholder="Serie / IMEI *" value={serie} onChange={(e) => setSerie(e.target.value)} className="rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-xs text-white" />
-          <input type="text" required placeholder="Marca y Modelo *" value={marca} onChange={(e) => setMarca(e.target.value)} className="rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-xs text-white" />
-          <input type="text" placeholder="No. Línea" value={linea} onChange={(e) => setLinea(e.target.value)} className="rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-xs text-white" />
+        <form onSubmit={(e) => void crearEquipo(e)} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5 mb-5 p-4 rounded-xl bg-zinc-950/60 border border-white/10">
+          <input type="text" required placeholder="Serie / IMEI *" value={serie} onChange={(e) => setSerie(e.target.value)} className="rounded-xl border border-white/10 bg-zinc-900 px-3 py-2 text-xs text-white" />
+          <input type="text" required placeholder="Marca y Modelo *" value={marca} onChange={(e) => setMarca(e.target.value)} className="rounded-xl border border-white/10 bg-zinc-900 px-3 py-2 text-xs text-white" />
+          <input type="text" placeholder="No. Línea" value={linea} onChange={(e) => setLinea(e.target.value)} className="rounded-xl border border-white/10 bg-zinc-900 px-3 py-2 text-xs text-white" />
           <input
             type="text"
             placeholder="Buscar planta (Ej. 84.7, BRP...)"
             value={plantaQuery}
             onChange={(e) => setPlantaQuery(e.target.value)}
-            className="rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-xs text-white"
+            className="rounded-xl border border-white/10 bg-zinc-900 px-3 py-2 text-xs text-white"
           />
-          <select value={plantaId} onChange={(e) => setPlantaId(e.target.value)} className="rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-xs text-white">
+          <select value={plantaId} onChange={(e) => setPlantaId(e.target.value)} className="rounded-xl border border-white/10 bg-zinc-900 px-3 py-2 text-xs text-white">
             {plantasFormFiltradas.map((p) => (
               <option key={p.id} value={p.id}>{p.codigo_planta} · {p.nombre}</option>
             ))}
           </select>
-          <input type="text" placeholder="Ref. Factura" value={factura} onChange={(e) => setFactura(e.target.value)} className="rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-xs text-white" />
-          <button type="submit" className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 px-3 py-2 text-xs font-bold text-white">
+          <input type="text" placeholder="Ref. Factura" value={factura} onChange={(e) => setFactura(e.target.value)} className="rounded-xl border border-white/10 bg-zinc-900 px-3 py-2 text-xs text-white" />
+          <button type="submit" className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#D4AF37] text-[#111315] hover:bg-[#E5C158] px-3 py-2 text-xs font-bold text-white">
             <Plus className="w-4 h-4" /> Registrar Equipo
           </button>
-          <label className="sm:col-span-2 lg:col-span-7 flex items-center gap-2 text-xs text-slate-300 cursor-pointer pt-1">
+          <label className="sm:col-span-2 lg:col-span-7 flex items-center gap-2 text-xs text-zinc-300 cursor-pointer pt-1">
             <input
               type="checkbox"
               checked={soloQr}
@@ -361,19 +361,19 @@ export function EquiposConsignaPanel({ plantas, readOnly = false }: { plantas: P
           {equiposFiltrados.map((eq) => {
             const isThis = authorizedToken === eq.device_token
             return (
-              <div key={eq.id} className="rounded-xl border border-white/10 bg-slate-950/60 p-3.5 space-y-2">
+              <div key={eq.id} className="rounded-xl border border-white/10 bg-zinc-950/60 p-3.5 space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="font-mono font-bold text-xs text-sky-300">{eq.serie_imei}</div>
+                    <div className="font-mono font-bold text-xs text-[#E5C158]">{eq.serie_imei}</div>
                     <div className="text-sm font-bold text-white">{eq.marca_modelo}</div>
                   </div>
                   {readOnly ? (
-                    <span className="px-2 py-1 rounded-lg bg-white/5 text-slate-300 text-[11px] font-semibold">{eq.estatus}</span>
+                    <span className="px-2 py-1 rounded-lg bg-white/5 text-zinc-300 text-[11px] font-semibold">{eq.estatus}</span>
                   ) : (
                     <select
                       value={eq.estatus}
                       onChange={(e) => void actualizarEstatus(eq.id, e.target.value as 'Activo' | 'Mantenimiento' | 'Baja')}
-                      className="rounded-lg border border-white/10 bg-slate-950 px-2 py-1 text-xs text-white"
+                      className="rounded-lg border border-white/10 bg-zinc-950 px-2 py-1 text-xs text-white"
                     >
                       <option value="Activo">Activo</option>
                       <option value="Mantenimiento">Mantenimiento</option>
@@ -381,10 +381,10 @@ export function EquiposConsignaPanel({ plantas, readOnly = false }: { plantas: P
                     </select>
                   )}
                 </div>
-                <div className="text-xs text-slate-300">Planta: <span className="text-white font-semibold">{eq.planta_nombre || '—'}</span></div>
-                <div className="text-[11px] text-slate-400">Línea / Factura: {eq.numero_linea || '—'} · {eq.referencia_factura || '—'}</div>
+                <div className="text-xs text-zinc-300">Planta: <span className="text-white font-semibold">{eq.planta_nombre || '—'}</span></div>
+                <div className="text-[11px] text-zinc-400">Línea / Factura: {eq.numero_linea || '—'} · {eq.referencia_factura || '—'}</div>
                 {!readOnly && (
-                  <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                  <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={Number(eq.solo_qr) === 1}
@@ -396,12 +396,12 @@ export function EquiposConsignaPanel({ plantas, readOnly = false }: { plantas: P
                 )}
                 {!readOnly && (
                   <div className="pt-1">
-                    <div className="text-[10px] uppercase tracking-wider text-slate-400 mb-1">Dispositivo de Caseta</div>
+                    <div className="text-[10px] uppercase tracking-wider text-zinc-400 mb-1">Dispositivo de Caseta</div>
                     <button
                       type="button"
                       onClick={() => autorizarNavegador(eq.device_token)}
                       className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold border ${
-                        isThis ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300' : 'border-sky-500/30 text-sky-300 hover:bg-sky-500/15'
+                        isThis ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300' : 'border-[#D4AF37]/30 text-[#E5C158] hover:bg-[#D4AF37]/15'
                       }`}
                     >
                       <CheckCircle2 className="w-4 h-4" />
@@ -413,7 +413,7 @@ export function EquiposConsignaPanel({ plantas, readOnly = false }: { plantas: P
             )
           })}
           {equiposFiltrados.length === 0 && (
-            <div className="text-center py-6 text-xs text-slate-400">No hay equipos registrados para este filtro.</div>
+            <div className="text-center py-6 text-xs text-zinc-400">No hay equipos registrados para este filtro.</div>
           )}
         </div>
 
@@ -421,7 +421,7 @@ export function EquiposConsignaPanel({ plantas, readOnly = false }: { plantas: P
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="border-b border-white/10 text-slate-400">
+              <tr className="border-b border-white/10 text-zinc-400">
                 <th className="py-2 px-3">Serie / IMEI</th>
                 <th className="py-2 px-3">Marca y Modelo</th>
                 <th className="py-2 px-3">Planta</th>
@@ -436,18 +436,18 @@ export function EquiposConsignaPanel({ plantas, readOnly = false }: { plantas: P
                 const isThis = authorizedToken === eq.device_token
                 return (
                   <tr key={eq.id} className="border-b border-white/5">
-                    <td className="py-2 px-3 font-mono font-bold text-sky-300">{eq.serie_imei}</td>
+                    <td className="py-2 px-3 font-mono font-bold text-[#E5C158]">{eq.serie_imei}</td>
                     <td className="py-2 px-3 text-white">{eq.marca_modelo}</td>
-                    <td className="py-2 px-3 text-slate-300">{eq.planta_nombre || '—'}</td>
-                    <td className="py-2 px-3 text-slate-400">{eq.numero_linea || '—'} · {eq.referencia_factura || '—'}</td>
+                    <td className="py-2 px-3 text-zinc-300">{eq.planta_nombre || '—'}</td>
+                    <td className="py-2 px-3 text-zinc-400">{eq.numero_linea || '—'} · {eq.referencia_factura || '—'}</td>
                     <td className="py-2 px-3">
                       {readOnly ? (
-                        <span className="px-2 py-1 rounded-lg bg-white/5 text-slate-300 font-semibold">{eq.estatus}</span>
+                        <span className="px-2 py-1 rounded-lg bg-white/5 text-zinc-300 font-semibold">{eq.estatus}</span>
                       ) : (
                         <select
                           value={eq.estatus}
                           onChange={(e) => void actualizarEstatus(eq.id, e.target.value as 'Activo' | 'Mantenimiento' | 'Baja')}
-                          className="rounded-lg border border-white/10 bg-slate-950 px-2 py-1 text-xs text-white"
+                          className="rounded-lg border border-white/10 bg-zinc-950 px-2 py-1 text-xs text-white"
                         >
                           <option value="Activo">Activo</option>
                           <option value="Mantenimiento">Mantenimiento</option>
@@ -457,9 +457,9 @@ export function EquiposConsignaPanel({ plantas, readOnly = false }: { plantas: P
                     </td>
                     <td className="py-2 px-3">
                       {readOnly ? (
-                        <span className="text-slate-300 font-semibold">{Number(eq.solo_qr) === 1 ? 'Solo QR' : 'Completo'}</span>
+                        <span className="text-zinc-300 font-semibold">{Number(eq.solo_qr) === 1 ? 'Solo QR' : 'Completo'}</span>
                       ) : (
-                        <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-200 cursor-pointer">
+                        <label className="inline-flex items-center gap-1.5 text-[11px] text-zinc-200 cursor-pointer">
                           <input
                             type="checkbox"
                             checked={Number(eq.solo_qr) === 1}
@@ -476,7 +476,7 @@ export function EquiposConsignaPanel({ plantas, readOnly = false }: { plantas: P
                         type="button"
                         onClick={() => autorizarNavegador(eq.device_token)}
                         className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
-                          isThis ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300' : 'border-sky-500/30 text-sky-300 hover:bg-sky-500/15'
+                          isThis ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300' : 'border-[#D4AF37]/30 text-[#E5C158] hover:bg-[#D4AF37]/15'
                         }`}
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
@@ -492,7 +492,7 @@ export function EquiposConsignaPanel({ plantas, readOnly = false }: { plantas: P
         </div>
       </section>
 
-      <section className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 sm:p-6 shadow-xl">
+      <section className="rounded-2xl border border-white/10 bg-zinc-900/70 backdrop-blur-md p-4 sm:p-6 shadow-xl">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-4">
           <div className="flex items-center gap-2.5">
             <ShieldCheck className="w-5 h-5 text-emerald-400" />
@@ -500,19 +500,19 @@ export function EquiposConsignaPanel({ plantas, readOnly = false }: { plantas: P
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative flex-1 sm:flex-initial">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={manifSearch}
                 onChange={(e) => setManifSearch(e.target.value)}
                 placeholder="Buscar por guardia, No. empleado, planta o serie..."
-                className="w-full sm:w-72 rounded-xl border border-white/10 bg-slate-950 pl-8 pr-3 py-1.5 text-xs text-white"
+                className="w-full sm:w-72 rounded-xl border border-white/10 bg-zinc-950 pl-8 pr-3 py-1.5 text-xs text-white"
               />
             </div>
             <select
               value={manifPlantaFiltro}
               onChange={(e) => setManifPlantaFiltro(e.target.value)}
-              className="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white max-w-[220px]"
+              className="rounded-xl border border-white/10 bg-zinc-950 px-3 py-1.5 text-xs text-white max-w-[220px]"
             >
               <option value="TODAS">Todas las plantas</option>
               {plantasManifiestos.map((pl) => (
@@ -525,16 +525,16 @@ export function EquiposConsignaPanel({ plantas, readOnly = false }: { plantas: P
         {/* Mobile Cards (< 768px) */}
         <div className="md:hidden space-y-2.5">
           {manifPaginados.map((m) => (
-            <div key={m.id} className="rounded-xl border border-white/10 bg-slate-950/60 p-3.5 space-y-2">
+            <div key={m.id} className="rounded-xl border border-white/10 bg-zinc-950/60 p-3.5 space-y-2">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="text-sm font-bold text-white">{m.guardia_nombre}</div>
-                  <div className="text-[11px] font-mono text-sky-300">No. {m.numero_empleado}</div>
+                  <div className="text-[11px] font-mono text-[#E5C158]">No. {m.numero_empleado}</div>
                 </div>
-                <span className="text-[10px] font-mono text-slate-400">{m.firmado_at}</span>
+                <span className="text-[10px] font-mono text-zinc-400">{m.firmado_at}</span>
               </div>
-              <div className="text-xs text-slate-300">Planta: <span className="text-white font-semibold">{m.planta_nombre || '—'}</span></div>
-              <div className="text-[11px] font-mono text-slate-400">Serie: {m.equipo_serie || '—'} · SHA: {m.hash_integridad.slice(0, 14)}…</div>
+              <div className="text-xs text-zinc-300">Planta: <span className="text-white font-semibold">{m.planta_nombre || '—'}</span></div>
+              <div className="text-[11px] font-mono text-zinc-400">Serie: {m.equipo_serie || '—'} · SHA: {m.hash_integridad.slice(0, 14)}…</div>
               <button
                 type="button"
                 onClick={() => void descargarAcusePdf(m)}
@@ -545,7 +545,7 @@ export function EquiposConsignaPanel({ plantas, readOnly = false }: { plantas: P
             </div>
           ))}
           {manifPaginados.length === 0 && (
-            <div className="text-center py-6 text-xs text-slate-400">Sin manifiestos que coincidan con el filtro.</div>
+            <div className="text-center py-6 text-xs text-zinc-400">Sin manifiestos que coincidan con el filtro.</div>
           )}
         </div>
 
@@ -553,7 +553,7 @@ export function EquiposConsignaPanel({ plantas, readOnly = false }: { plantas: P
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="border-b border-white/10 text-slate-400">
+              <tr className="border-b border-white/10 text-zinc-400">
                 <th className="py-2 px-3">Guardia</th>
                 <th className="py-2 px-3">Planta</th>
                 <th className="py-2 px-3">Equipo Serie</th>
@@ -566,10 +566,10 @@ export function EquiposConsignaPanel({ plantas, readOnly = false }: { plantas: P
               {manifPaginados.map((m) => (
                 <tr key={m.id} className="border-b border-white/5">
                   <td className="py-2 px-3 font-semibold text-white">{m.guardia_nombre} ({m.numero_empleado})</td>
-                  <td className="py-2 px-3 text-slate-300">{m.planta_nombre || '—'}</td>
-                  <td className="py-2 px-3 font-mono text-sky-300">{m.equipo_serie || '—'}</td>
-                  <td className="py-2 px-3 font-mono text-slate-300">{m.firmado_at}</td>
-                  <td className="py-2 px-3 font-mono text-[10px] text-slate-400">{m.hash_integridad.slice(0, 16)}…</td>
+                  <td className="py-2 px-3 text-zinc-300">{m.planta_nombre || '—'}</td>
+                  <td className="py-2 px-3 font-mono text-[#E5C158]">{m.equipo_serie || '—'}</td>
+                  <td className="py-2 px-3 font-mono text-zinc-300">{m.firmado_at}</td>
+                  <td className="py-2 px-3 font-mono text-[10px] text-zinc-400">{m.hash_integridad.slice(0, 16)}…</td>
                   <td className="py-2 px-3">
                     <button
                       type="button"
@@ -586,7 +586,7 @@ export function EquiposConsignaPanel({ plantas, readOnly = false }: { plantas: P
         </div>
 
         {/* Pagination */}
-        <div className="mt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-slate-400">
+        <div className="mt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-zinc-400">
           <div>
             {manifiestosFiltrados.length === 0
               ? 'Mostrando 0–0 de 0 manifiestos'
@@ -597,16 +597,16 @@ export function EquiposConsignaPanel({ plantas, readOnly = false }: { plantas: P
               type="button"
               disabled={safeManifPage <= 1}
               onClick={() => setManifPage((p) => Math.max(1, p - 1))}
-              className="px-3 py-1.5 rounded-lg border border-white/10 bg-slate-950 text-white disabled:opacity-40"
+              className="px-3 py-1.5 rounded-lg border border-white/10 bg-zinc-950 text-white disabled:opacity-40"
             >
               Anterior
             </button>
-            <span className="font-mono text-slate-300">Página {safeManifPage} / {totalManifPages}</span>
+            <span className="font-mono text-zinc-300">Página {safeManifPage} / {totalManifPages}</span>
             <button
               type="button"
               disabled={safeManifPage >= totalManifPages}
               onClick={() => setManifPage((p) => Math.min(totalManifPages, p + 1))}
-              className="px-3 py-1.5 rounded-lg border border-white/10 bg-slate-950 text-white disabled:opacity-40"
+              className="px-3 py-1.5 rounded-lg border border-white/10 bg-zinc-950 text-white disabled:opacity-40"
             >
               Siguiente
             </button>

@@ -37,16 +37,14 @@ export function LoginView({ onLogin }: Props) {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#070B14] text-slate-100 px-4 py-10">
-      <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0B1120]/90 backdrop-blur-xl p-6 sm:p-8 shadow-2xl shadow-sky-950/30">
+    <div className="min-h-screen flex items-center justify-center bg-[#111315] text-zinc-100 px-4 py-10">
+      <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#181A1F]/90 backdrop-blur-xl p-6 sm:p-8 shadow-2xl shadow-black/50">
         <div className="flex flex-col items-center text-center mb-7">
-          <div className="w-20 h-20 rounded-2xl bg-[#0A162B] border border-[#D4AF37]/40 flex items-center justify-center shadow-lg shadow-sky-950/50 p-2 mb-3">
-            <img src="/ceps-logo.png" alt="CEPS Paso del Norte" className="w-full h-full object-contain" />
-          </div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-white">
-            CEPS <span className="text-[#D4AF37]">PASO DEL NORTE</span>
+          <img src="/ceps-logo.png" alt="CEPS Seguridad Privada" className="h-14 w-auto object-contain mb-3" />
+          <h1 className="text-lg font-extrabold tracking-wider uppercase text-white">
+            Paso del Norte
           </h1>
-          <p className="text-[11px] font-semibold uppercase tracking-widest text-sky-300 mt-1">
+          <p className="text-[11px] font-semibold uppercase tracking-widest text-[#E5C158] mt-1">
             Seguridad Privada y Custodia · LFT / STPS
           </p>
         </div>
@@ -59,9 +57,9 @@ export function LoginView({ onLogin }: Props) {
           )}
 
           <div>
-            <label htmlFor="login-usuario" className="block text-xs font-bold text-slate-300 mb-1.5 cursor-pointer">Usuario</label>
+            <label htmlFor="login-usuario" className="block text-xs font-bold text-zinc-300 mb-1.5 cursor-pointer">Usuario</label>
             <div className="relative">
-              <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <User className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 id="login-usuario"
                 type="text"
@@ -70,15 +68,15 @@ export function LoginView({ onLogin }: Props) {
                 value={usuario}
                 onChange={(e) => setUsuario(e.target.value)}
                 placeholder="Ej. admin, caseta..."
-                className="w-full min-h-[44px] rounded-xl border border-white/10 bg-slate-950/70 pl-10 pr-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-400"
+                className="w-full min-h-[44px] rounded-xl border border-white/10 bg-zinc-950/70 pl-10 pr-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#D4AF37]"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="login-password" className="block text-xs font-bold text-slate-300 mb-1.5 cursor-pointer">Contraseña</label>
+            <label htmlFor="login-password" className="block text-xs font-bold text-zinc-300 mb-1.5 cursor-pointer">Contraseña</label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Lock className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 id="login-password"
                 type={showPass ? 'text' : 'password'}
@@ -87,13 +85,13 @@ export function LoginView({ onLogin }: Props) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full min-h-[44px] rounded-xl border border-white/10 bg-slate-950/70 pl-10 pr-11 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-400"
+                className="w-full min-h-[44px] rounded-xl border border-white/10 bg-zinc-950/70 pl-10 pr-11 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#D4AF37]"
               />
               <button
                 type="button"
                 aria-label={showPass ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                 onClick={() => setShowPass((v) => !v)}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-white cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-zinc-400 hover:text-white cursor-pointer"
               >
                 {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
@@ -103,7 +101,7 @@ export function LoginView({ onLogin }: Props) {
           <button
             type="submit"
             disabled={loading}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 px-4 py-3 text-sm font-extrabold text-white shadow-lg shadow-sky-500/25 transition"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#D4AF37] text-[#111315] hover:bg-[#E5C158] disabled:opacity-50 px-4 py-3 text-sm font-extrabold text-white shadow-lg shadow-[#D4AF37]/20 transition"
           >
             <LogIn className="w-4 h-4" />
             {loading ? 'Verificando acceso...' : 'Iniciar Sesión'}

@@ -96,19 +96,19 @@ export function InicioPanel({ perfil, nombreUsuario, onNavigate }: Props) {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-white/10 bg-slate-900/75 p-5 sm:p-7">
-        <div className="text-xs font-mono uppercase tracking-widest text-sky-400">
+      <div className="rounded-2xl border border-white/10 bg-zinc-900/75 p-5 sm:p-7">
+        <div className="text-xs font-mono uppercase tracking-widest text-[#D4AF37]">
           Bienvenido, {nombreUsuario}
         </div>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-white mt-1">
           ¿Qué necesitas hacer hoy?
         </h1>
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/30 bg-sky-500/15 px-3 py-1 text-xs font-bold text-sky-300">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D4AF37]/30 bg-[#D4AF37]/15 px-3 py-1 text-xs font-bold text-[#E5C158]">
             <CalendarRange className="w-3.5 h-3.5" />
             {formatWeekRange(semanaInfo.anio, semanaInfo.semana)}
           </span>
-          <p className="text-xs sm:text-sm text-slate-400">
+          <p className="text-xs sm:text-sm text-zinc-400">
             Accesos directos guiados para tu perfil operativo en la semana activa.
           </p>
         </div>
@@ -125,14 +125,14 @@ export function InicioPanel({ perfil, nombreUsuario, onNavigate }: Props) {
           <button
             type="button"
             onClick={() => onNavigate('checador')}
-            className="text-left rounded-2xl border border-sky-500/30 bg-slate-900/80 hover:bg-slate-800/90 hover:border-sky-400 p-5 transition flex flex-col justify-between gap-4 cursor-pointer"
+            className="text-left rounded-2xl border border-[#D4AF37]/30 bg-zinc-900/80 hover:bg-zinc-800/90 hover:border-[#D4AF37] p-5 transition flex flex-col justify-between gap-4 cursor-pointer"
           >
-            <div className="w-11 h-11 rounded-xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-400">
+            <div className="w-11 h-11 rounded-xl bg-[#D4AF37]/15 border border-[#D4AF37]/30 flex items-center justify-center text-[#D4AF37]">
               <UserPlus className="w-6 h-6" />
             </div>
             <div>
               <div className="text-base font-extrabold text-white">Registrar apoyo o contingencia</div>
-              <div className="text-xs text-slate-400 mt-1">
+              <div className="text-xs text-zinc-400 mt-1">
                 Asistente guiado de 4 pasos para cubrir descansos, dobletes o contingencias.
               </div>
             </div>
@@ -142,7 +142,7 @@ export function InicioPanel({ perfil, nombreUsuario, onNavigate }: Props) {
         <button
           type="button"
           onClick={() => onNavigate('sabana')}
-          className="text-left rounded-2xl border border-white/10 bg-slate-900/80 hover:bg-slate-800/90 hover:border-sky-400 p-5 transition flex flex-col justify-between gap-4 cursor-pointer"
+          className="text-left rounded-2xl border border-white/10 bg-zinc-900/80 hover:bg-zinc-800/90 hover:border-[#D4AF37] p-5 transition flex flex-col justify-between gap-4 cursor-pointer"
         >
           <div className="flex items-center justify-between">
             <div className="w-11 h-11 rounded-xl bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center text-indigo-400">
@@ -156,7 +156,7 @@ export function InicioPanel({ perfil, nombreUsuario, onNavigate }: Props) {
           </div>
           <div>
             <div className="text-base font-extrabold text-white">Sábana y Excepciones</div>
-            <div className="text-xs text-slate-400 mt-1">
+            <div className="text-xs text-zinc-400 mt-1">
               Revisa asistencia semanal, vacíos pendientes y captura rápida de incidencias.
             </div>
           </div>
@@ -165,7 +165,7 @@ export function InicioPanel({ perfil, nombreUsuario, onNavigate }: Props) {
         <button
           type="button"
           onClick={() => onNavigate('sabana_alerta58')}
-          className="text-left rounded-2xl border border-amber-500/30 bg-slate-900/80 hover:bg-slate-800/90 hover:border-amber-400 p-5 transition flex flex-col justify-between gap-4 cursor-pointer"
+          className="text-left rounded-2xl border border-amber-500/30 bg-zinc-900/80 hover:bg-zinc-800/90 hover:border-amber-400 p-5 transition flex flex-col justify-between gap-4 cursor-pointer"
         >
           <div className="flex items-center justify-between">
             <div className="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-400">
@@ -179,7 +179,7 @@ export function InicioPanel({ perfil, nombreUsuario, onNavigate }: Props) {
           </div>
           <div>
             <div className="text-base font-extrabold text-white">Alertas de horas (&gt;=58h)</div>
-            <div className="text-xs text-slate-400 mt-1">
+            <div className="text-xs text-zinc-400 mt-1">
               Abre directo los guardias en límite preventivo semanal de horas.
             </div>
           </div>
@@ -189,7 +189,7 @@ export function InicioPanel({ perfil, nombreUsuario, onNavigate }: Props) {
           type="button"
           disabled={descargandoExcel}
           onClick={() => void descargarExcelNomina()}
-          className="text-left rounded-2xl border border-emerald-500/30 bg-slate-900/80 hover:bg-slate-800/90 hover:border-emerald-400 p-5 transition flex flex-col justify-between gap-4 cursor-pointer disabled:opacity-50"
+          className="text-left rounded-2xl border border-emerald-500/30 bg-zinc-900/80 hover:bg-zinc-800/90 hover:border-emerald-400 p-5 transition flex flex-col justify-between gap-4 cursor-pointer disabled:opacity-50"
         >
           <div className="w-11 h-11 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-emerald-400">
             <Download className="w-6 h-6" />
@@ -198,7 +198,7 @@ export function InicioPanel({ perfil, nombreUsuario, onNavigate }: Props) {
             <div className="text-base font-extrabold text-white">
               {descargandoExcel ? 'Descargando Excel...' : 'Descargar Excel Nómina (.xlsx)'}
             </div>
-            <div className="text-xs text-slate-400 mt-1">
+            <div className="text-xs text-zinc-400 mt-1">
               Descarga directa en 1 toque de la semana operativa activa.
             </div>
           </div>
@@ -208,14 +208,14 @@ export function InicioPanel({ perfil, nombreUsuario, onNavigate }: Props) {
           <button
             type="button"
             onClick={() => onNavigate('rondines')}
-            className="text-left rounded-2xl border border-indigo-500/30 bg-slate-900/80 hover:bg-slate-800/90 hover:border-indigo-400 p-5 transition flex flex-col justify-between gap-4 cursor-pointer"
+            className="text-left rounded-2xl border border-indigo-500/30 bg-zinc-900/80 hover:bg-zinc-800/90 hover:border-indigo-400 p-5 transition flex flex-col justify-between gap-4 cursor-pointer"
           >
             <div className="w-11 h-11 rounded-xl bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center text-indigo-400">
               <Compass className="w-6 h-6" />
             </div>
             <div>
               <div className="text-base font-extrabold text-white">Rondines y Patrullaje</div>
-              <div className="text-xs text-slate-400 mt-1">
+              <div className="text-xs text-zinc-400 mt-1">
                 Inicia recorridos por códigos QR o NFC y consulta el semáforo de cumplimiento por planta.
               </div>
             </div>
@@ -226,14 +226,14 @@ export function InicioPanel({ perfil, nombreUsuario, onNavigate }: Props) {
           <button
             type="button"
             onClick={() => onNavigate('reportes_stps')}
-            className="text-left rounded-2xl border border-white/10 bg-slate-900/80 hover:bg-slate-800/90 hover:border-sky-400 p-5 transition flex flex-col justify-between gap-4 cursor-pointer"
+            className="text-left rounded-2xl border border-white/10 bg-zinc-900/80 hover:bg-zinc-800/90 hover:border-[#D4AF37] p-5 transition flex flex-col justify-between gap-4 cursor-pointer"
           >
-            <div className="w-11 h-11 rounded-xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-400">
+            <div className="w-11 h-11 rounded-xl bg-[#D4AF37]/15 border border-[#D4AF37]/30 flex items-center justify-center text-[#D4AF37]">
               <ShieldCheck className="w-6 h-6" />
             </div>
             <div>
               <div className="text-base font-extrabold text-white">Reportes STPS</div>
-              <div className="text-xs text-slate-400 mt-1">
+              <div className="text-xs text-zinc-400 mt-1">
                 Cumplimiento laboral LFT, horas extra y reportes oficiales.
               </div>
             </div>
@@ -244,14 +244,14 @@ export function InicioPanel({ perfil, nombreUsuario, onNavigate }: Props) {
           <button
             type="button"
             onClick={() => onNavigate('personal')}
-            className="text-left rounded-2xl border border-white/10 bg-slate-900/80 hover:bg-slate-800/90 hover:border-sky-400 p-5 transition flex flex-col justify-between gap-4 cursor-pointer"
+            className="text-left rounded-2xl border border-white/10 bg-zinc-900/80 hover:bg-zinc-800/90 hover:border-[#D4AF37] p-5 transition flex flex-col justify-between gap-4 cursor-pointer"
           >
             <div className="w-11 h-11 rounded-xl bg-violet-500/15 border border-violet-400/30 flex items-center justify-center text-violet-400">
               <IdCard className="w-6 h-6" />
             </div>
             <div>
               <div className="text-base font-extrabold text-white">Padrón de Personal</div>
-              <div className="text-xs text-slate-400 mt-1">
+              <div className="text-xs text-zinc-400 mt-1">
                 Alta, bajas, credenciales QR y actualización de plantilla.
               </div>
             </div>
@@ -262,14 +262,14 @@ export function InicioPanel({ perfil, nombreUsuario, onNavigate }: Props) {
           <button
             type="button"
             onClick={() => onNavigate('consigna')}
-            className="text-left rounded-2xl border border-white/10 bg-slate-900/80 hover:bg-slate-800/90 hover:border-sky-400 p-5 transition flex flex-col justify-between gap-4 cursor-pointer"
+            className="text-left rounded-2xl border border-white/10 bg-zinc-900/80 hover:bg-zinc-800/90 hover:border-[#D4AF37] p-5 transition flex flex-col justify-between gap-4 cursor-pointer"
           >
             <div className="w-11 h-11 rounded-xl bg-cyan-500/15 border border-cyan-400/30 flex items-center justify-center text-cyan-400">
               <Smartphone className="w-6 h-6" />
             </div>
             <div>
               <div className="text-base font-extrabold text-white">Equipos en Consigna</div>
-              <div className="text-xs text-slate-400 mt-1">
+              <div className="text-xs text-zinc-400 mt-1">
                 Autoriza dispositivos de caseta por planta y genera acuses PDF.
               </div>
             </div>
@@ -280,14 +280,14 @@ export function InicioPanel({ perfil, nombreUsuario, onNavigate }: Props) {
         <button
           type="button"
           onClick={() => onNavigate('modo_caseta')}
-          className="text-left rounded-2xl border border-white/10 bg-slate-900/80 hover:bg-slate-800/90 hover:border-emerald-400 p-5 transition flex flex-col justify-between gap-4 cursor-pointer"
+          className="text-left rounded-2xl border border-white/10 bg-zinc-900/80 hover:bg-zinc-800/90 hover:border-emerald-400 p-5 transition flex flex-col justify-between gap-4 cursor-pointer"
         >
           <div className="w-11 h-11 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-emerald-400">
             <TabletSmartphone className="w-6 h-6" />
           </div>
           <div>
             <div className="text-base font-extrabold text-white">Abrir Modo Caseta (Kiosco)</div>
-            <div className="text-xs text-slate-400 mt-1">
+            <div className="text-xs text-zinc-400 mt-1">
               Cambia al asistente tipo cajero de 2 toques para demostración o tablet de caseta.
             </div>
           </div>

@@ -490,10 +490,10 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
 
   return (
     <div className="space-y-5">
-      <section className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 sm:p-6 shadow-xl">
+      <section className="rounded-2xl border border-white/10 bg-zinc-900/70 backdrop-blur-md p-4 sm:p-6 shadow-xl">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
           <div>
-            <span className="text-[11px] font-mono uppercase tracking-widest text-sky-400">Checador en Campo</span>
+            <span className="text-[11px] font-mono uppercase tracking-widest text-[#D4AF37]">Checador en Campo</span>
             <h2 className="text-lg sm:text-xl font-extrabold text-white">Registro de Asistencia QR / GPS / Consigna</h2>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -501,7 +501,7 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
               <button
                 type="button"
                 onClick={onToggleModoCaseta}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-sky-500/40 bg-sky-500/15 text-sky-300 hover:bg-sky-500/25 text-xs font-bold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#D4AF37]/40 bg-[#D4AF37]/15 text-[#E5C158] hover:bg-[#D4AF37]/25 text-xs font-bold cursor-pointer"
               >
                 Modo Caseta (Kiosco)
               </button>
@@ -537,10 +537,10 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
               onClick={() => setSupStep(s.n)}
               className={`py-2 px-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
                 supStep === s.n
-                  ? 'bg-sky-500 text-white border-sky-400'
+                  ? 'bg-[#D4AF37] text-[#111315] text-white border-[#D4AF37]'
                   : supStep > s.n
                     ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                    : 'bg-slate-950/60 text-slate-400 border-white/10'
+                    : 'bg-zinc-950/60 text-zinc-400 border-white/10'
               }`}
             >
               {s.t}
@@ -558,8 +558,8 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
                 onClick={() => setZonaFiltro(z)}
                 className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition ${
                   zonaFiltro === z
-                    ? 'bg-sky-500/20 border-sky-400 text-sky-300'
-                    : 'bg-slate-950/60 border-white/10 text-slate-400 hover:text-white'
+                    ? 'bg-[#D4AF37]/20 border-[#D4AF37] text-[#E5C158]'
+                    : 'bg-zinc-950/60 border-white/10 text-zinc-400 hover:text-white'
                 }`}
               >
                 {z}
@@ -569,19 +569,19 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 value={busquedaPlanta}
                 onChange={(e) => setBusquedaPlanta(e.target.value)}
                 placeholder="Buscar planta (ej. Inventec, BRP, Yazaki, 84)..."
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500/50"
+                className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-zinc-950/70 border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500/50"
               />
             </div>
 
             <select
               value={plantaId}
               onChange={(e) => setPlantaId(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500/50"
+              className="w-full px-3 py-2.5 rounded-xl bg-zinc-950/70 border border-white/10 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500/50"
             >
               {plantasFiltradas.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -594,7 +594,7 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
             <button
               type="button"
               onClick={() => setSupStep(2)}
-              className="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-extrabold cursor-pointer"
+              className="px-5 py-2.5 rounded-xl bg-[#D4AF37] text-[#111315] hover:bg-[#E5C158] text-white text-xs font-extrabold cursor-pointer"
             >
               Continuar a Paso 2 (Guardia) →
             </button>
@@ -603,9 +603,9 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
 
         {/* Step 2: Guardia + Otros + Puesto + Ajuste + Alerta 58h */}
         <div className={supStep === 2 ? 'space-y-4 mb-5' : 'hidden'}>
-          <div className="p-3 rounded-xl bg-slate-950/50 border border-white/10 space-y-2.5">
+          <div className="p-3 rounded-xl bg-zinc-950/50 border border-white/10 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-200 cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs font-bold text-zinc-200 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={esOtros}
@@ -615,7 +615,7 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
                   }}
                   className="w-4 h-4 rounded accent-sky-500"
                 />
-                <UserPlus className="w-4 h-4 text-sky-400" />
+                <UserPlus className="w-4 h-4 text-[#D4AF37]" />
                 Otros (Guardia Cubre-Descanso)
               </label>
 
@@ -637,30 +637,30 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
                 value={nombreExterno}
                 onChange={(e) => setNombreExterno(e.target.value)}
                 placeholder="Nombre completo del guardia cubre-descanso (excepción)"
-                className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-white/10 text-xs text-white"
+                className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-white/10 text-xs text-white"
               />
             )}
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-400 mb-1.5">
+            <label className="block text-xs font-semibold text-zinc-400 mb-1.5">
               {esOtros ? 'Buscar Guardia Cubre-Descanso (de otra planta o grupo Otros)' : 'Guardia en Padrón (Predictivo)'}
             </label>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   value={busquedaGuardia}
                   onChange={(e) => setBusquedaGuardia(e.target.value)}
                   placeholder="Buscar por nombre, No. emp o código..."
-                  className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500/50"
+                  className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-zinc-950/70 border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500/50"
                 />
               </div>
               <select
                 value={empleadoId}
                 onChange={(e) => setEmpleadoId(e.target.value)}
                 disabled={esOtros && manualOtros}
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-sm text-white disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-sky-500/50"
+                className="w-full px-3 py-2.5 rounded-xl bg-zinc-950/70 border border-white/10 text-sm text-white disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-sky-500/50"
               >
                 <option value="">Selecciona guardia...</option>
                 {empleadosOrdenados.map((e) => (
@@ -674,11 +674,11 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-400 mb-1.5">Puesto Cubierto Hoy</label>
+              <label className="block text-xs font-semibold text-zinc-400 mb-1.5">Puesto Cubierto Hoy</label>
               <select
                 value={puestoCubiertoSufijo}
                 onChange={(e) => setPuestoCubiertoSufijo(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-slate-950/70 border border-white/10 text-xs text-white"
+                className="w-full px-3 py-2 rounded-xl bg-zinc-950/70 border border-white/10 text-xs text-white"
               >
                 <option value="">Puesto base del guardia (Sin cambio)</option>
                 {puestos.map((p) => (
@@ -689,13 +689,13 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
               </select>
             </div>
             <div>
-              <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-400 mb-1.5">
+              <label className="flex items-center gap-1.5 text-xs font-semibold text-zinc-400 mb-1.5">
                 Ajuste por Cambio de Puesto
               </label>
               <select
                 value={ajustePuesto}
                 onChange={(e) => setAjustePuesto(e.target.value as '' | 'VPA' | 'VDA')}
-                className="w-full px-3 py-2 rounded-xl bg-slate-950/70 border border-white/10 text-xs text-white"
+                className="w-full px-3 py-2 rounded-xl bg-zinc-950/70 border border-white/10 text-xs text-white"
               >
                 <option value="">Sin ajuste</option>
                 <option value="VPA">VPA — Vale de Pago de Ajuste (Puesto superior)</option>
@@ -712,10 +712,10 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
           )}
 
           <div className="flex justify-between pt-1">
-            <button type="button" onClick={() => setSupStep(1)} className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer">
+            <button type="button" onClick={() => setSupStep(1)} className="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-bold cursor-pointer">
               ← Anterior
             </button>
-            <button type="button" onClick={() => setSupStep(3)} className="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-extrabold cursor-pointer">
+            <button type="button" onClick={() => setSupStep(3)} className="px-5 py-2.5 rounded-xl bg-[#D4AF37] text-[#111315] hover:bg-[#E5C158] text-white text-xs font-extrabold cursor-pointer">
               Continuar a Paso 3 (Cobertura) →
             </button>
           </div>
@@ -724,7 +724,7 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
         {/* Step 3: Cobertura (A, DT, /), Incidencia (15 Siglas), Turno y Eventos */}
         <div className={supStep === 3 ? 'space-y-3.5 mb-5' : 'hidden'}>
           <div>
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Tipo de Cobertura</label>
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Tipo de Cobertura</label>
             <div className="grid grid-cols-3 gap-2">
               {[
                 { id: 'A', label: 'Normal (A)' },
@@ -736,7 +736,7 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
                   type="button"
                   onClick={() => setIncidencia(c.id)}
                   className={`py-2.5 px-2 rounded-xl text-xs font-bold border cursor-pointer ${
-                    incidencia === c.id ? 'bg-sky-500 border-sky-400 text-white' : 'bg-slate-950 border-white/10 text-slate-300'
+                    incidencia === c.id ? 'bg-[#D4AF37] text-[#111315] border-[#D4AF37] text-white' : 'bg-zinc-950 border-white/10 text-zinc-300'
                   }`}
                 >
                   {c.label}
@@ -746,11 +746,11 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-400 mb-1.5">Incidencia (15 Siglas)</label>
+            <label className="block text-xs font-semibold text-zinc-400 mb-1.5">Incidencia (15 Siglas)</label>
             <select
               value={incidencia}
               onChange={(e) => setIncidencia(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-slate-950/70 border border-white/10 text-xs text-white"
+              className="w-full px-3 py-2 rounded-xl bg-zinc-950/70 border border-white/10 text-xs text-white"
             >
               {incidencias.map((i) => (
                 <option key={i.codigo} value={i.codigo}>
@@ -761,12 +761,12 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-            <div className="lg:col-span-4 grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-950/80 border border-white/10">
+            <div className="lg:col-span-4 grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-zinc-950/80 border border-white/10">
               <button
                 type="button"
                 onClick={() => setTurno('MATUTINO')}
                 className={`inline-flex items-center justify-center gap-1.5 py-2.5 rounded-lg text-xs font-bold transition ${
-                  turno === 'MATUTINO' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'text-slate-400'
+                  turno === 'MATUTINO' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'text-zinc-400'
                 }`}
               >
                 <Sun className="w-4 h-4" /> Matutino
@@ -775,21 +775,21 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
                 type="button"
                 onClick={() => setTurno('NOCTURNO')}
                 className={`inline-flex items-center justify-center gap-1.5 py-2.5 rounded-lg text-xs font-bold transition ${
-                  turno === 'NOCTURNO' ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/40' : 'text-slate-400'
+                  turno === 'NOCTURNO' ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/40' : 'text-zinc-400'
                 }`}
               >
                 <Moon className="w-4 h-4" /> Nocturno (12h)
               </button>
             </div>
 
-            <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-5 gap-1.5 p-1 rounded-xl bg-slate-950/80 border border-white/10">
+            <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-5 gap-1.5 p-1 rounded-xl bg-zinc-950/80 border border-white/10">
               {EVENTOS.map((ev) => (
                 <button
                   key={ev.id}
                   type="button"
                   onClick={() => setTipoEvento(ev.id)}
                   className={`py-2 px-2 rounded-lg text-[11px] font-bold transition ${
-                    tipoEvento === ev.id ? 'bg-sky-500 text-white shadow-sm' : 'text-slate-400 hover:text-white'
+                    tipoEvento === ev.id ? 'bg-[#D4AF37] text-[#111315] text-white shadow-sm' : 'text-zinc-400 hover:text-white'
                   }`}
                 >
                   {ev.label}
@@ -799,10 +799,10 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
           </div>
 
           <div className="flex justify-between pt-2">
-            <button type="button" onClick={() => setSupStep(2)} className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer">
+            <button type="button" onClick={() => setSupStep(2)} className="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-bold cursor-pointer">
               ← Anterior
             </button>
-            <button type="button" onClick={() => setSupStep(4)} className="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-extrabold cursor-pointer">
+            <button type="button" onClick={() => setSupStep(4)} className="px-5 py-2.5 rounded-xl bg-[#D4AF37] text-[#111315] hover:bg-[#E5C158] text-white text-xs font-extrabold cursor-pointer">
               Continuar a Paso 4 (Confirmar) →
             </button>
           </div>
@@ -810,13 +810,13 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
 
         {/* Step 4: Resumen + Contingencia + QR/GPS + Registrar */}
         <div className={supStep === 4 ? 'space-y-4 mb-2' : 'hidden'}>
-          <div className="rounded-xl border border-sky-500/30 bg-slate-950/70 p-3.5 grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+          <div className="rounded-xl border border-[#D4AF37]/30 bg-zinc-950/70 p-3.5 grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
             <div>
-              <div className="text-[10px] uppercase text-slate-400">Planta</div>
+              <div className="text-[10px] uppercase text-zinc-400">Planta</div>
               <div className="font-bold text-white truncate">{plantaSeleccionada?.nombre || '—'}</div>
             </div>
             <div>
-              <div className="text-[10px] uppercase text-slate-400">Guardia</div>
+              <div className="text-[10px] uppercase text-zinc-400">Guardia</div>
               <div className="font-bold text-white truncate">
                 {esOtros && manualOtros
                   ? (nombreExterno || 'Manual')
@@ -824,21 +824,21 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
               </div>
             </div>
             <div>
-              <div className="text-[10px] uppercase text-slate-400">Puesto / Clave</div>
-              <div className="font-mono font-bold text-sky-300">{`${plantaSeleccionada?.codigo_planta || ''}${puestoCubiertoSufijo || ''}` || incidencia} · {incidencia}</div>
+              <div className="text-[10px] uppercase text-zinc-400">Puesto / Clave</div>
+              <div className="font-mono font-bold text-[#E5C158]">{`${plantaSeleccionada?.codigo_planta || ''}${puestoCubiertoSufijo || ''}` || incidencia} · {incidencia}</div>
             </div>
             <div>
-              <div className="text-[10px] uppercase text-slate-400">Turno</div>
+              <div className="text-[10px] uppercase text-zinc-400">Turno</div>
               <div className="font-bold text-white">{turno}</div>
             </div>
             <div>
-              <div className="text-[10px] uppercase text-slate-400">Evento</div>
+              <div className="text-[10px] uppercase text-zinc-400">Evento</div>
               <div className="font-bold text-emerald-300">{EVENTOS.find((e) => e.id === tipoEvento)?.label || tipoEvento}</div>
             </div>
           </div>
 
           {canSupervisor && (
-            <div className="p-3 rounded-xl bg-slate-950/50 border border-white/10 space-y-2.5">
+            <div className="p-3 rounded-xl bg-zinc-950/50 border border-white/10 space-y-2.5">
               <label className="inline-flex items-center gap-2 text-xs font-bold text-rose-300 cursor-pointer">
                 <input
                   type="checkbox"
@@ -861,7 +861,7 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
                         className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
                           contingenciaMotivo === mot
                             ? 'bg-rose-500 text-white border-rose-400'
-                            : 'bg-slate-950 text-rose-200 border-rose-500/30'
+                            : 'bg-zinc-950 text-rose-200 border-rose-500/30'
                         }`}
                       >
                         {mot}
@@ -872,7 +872,7 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
                     value={contingenciaMotivo}
                     onChange={(e) => setContingenciaMotivo(e.target.value)}
                     placeholder="Motivo obligatorio de Contingencia..."
-                    className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-rose-500/40 text-xs text-white placeholder-rose-300/60"
+                    className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-rose-500/40 text-xs text-white placeholder-rose-300/60"
                   />
                 </div>
               )}
@@ -880,17 +880,17 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
           )}
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <button type="button" onClick={() => setSupStep(3)} className="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer">
+            <button type="button" onClick={() => setSupStep(3)} className="px-4 py-2.5 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-bold cursor-pointer">
               ← Anterior
             </button>
             <button
               type="button"
               onClick={() => void toggleScanner()}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-xs font-bold text-white transition cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-slate-700 border border-white/10 text-xs font-bold text-white transition cursor-pointer"
             >
-              <QrCode className="w-4 h-4 text-sky-400" /> {scanning ? 'Detener Cámara' : 'Escanear QR'}
+              <QrCode className="w-4 h-4 text-[#D4AF37]" /> {scanning ? 'Detener Cámara' : 'Escanear QR'}
             </button>
-            <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-xs font-bold text-sky-300 transition cursor-pointer">
+            <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-slate-700 border border-white/10 text-xs font-bold text-[#E5C158] transition cursor-pointer">
               <Camera className="w-4 h-4" /> Subir foto de gafete QR
               <input type="file" accept="image/*" className="hidden" onChange={(e) => void handleQrImageFile(e.target.files?.[0])} />
             </label>
@@ -902,7 +902,7 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
               className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs font-bold transition cursor-pointer ${
                 coords
                   ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                  : 'bg-slate-800 hover:bg-slate-700 border-white/10 text-white'
+                  : 'bg-zinc-800 hover:bg-slate-700 border-white/10 text-white'
               }`}
             >
               <MapPin className="w-4 h-4" /> {coords ? `${coords.lat}, ${coords.lng}` : 'Capturar GPS'}
@@ -912,26 +912,26 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
               type="button"
               disabled={guardando}
               onClick={() => void registrar()}
-              className="w-full sm:w-auto sm:ml-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-[0.98] text-white text-sm font-extrabold shadow-lg shadow-sky-500/25 transition disabled:opacity-50 cursor-pointer"
+              className="w-full sm:w-auto sm:ml-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#D4AF37] text-[#111315] hover:bg-[#E5C158] active:scale-[0.98] text-white text-sm font-extrabold shadow-lg shadow-[#D4AF37]/20 transition disabled:opacity-50 cursor-pointer"
             >
               <CheckCircle2 className="w-4 h-4" /> {guardando ? 'Guardando...' : 'Registrar Checada'}
             </button>
           </div>
         </div>
 
-        {scanning && <div id="ceps-qr-reader" className="max-w-xs mt-4 rounded-xl overflow-hidden border border-sky-500/40" />}
+        {scanning && <div id="ceps-qr-reader" className="max-w-xs mt-4 rounded-xl overflow-hidden border border-[#D4AF37]/40" />}
         {msg && <div className="mt-3 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold">{msg}</div>}
         {err && <div className="mt-3 px-3 py-2 rounded-xl bg-red-500/15 border border-red-500/30 text-red-300 text-xs font-bold">{err}</div>}
       </section>
 
       {/* Collapsible Log */}
-      <section className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 sm:p-6">
+      <section className="rounded-2xl border border-white/10 bg-zinc-900/70 backdrop-blur-md p-4 sm:p-6">
         <div className="flex items-center justify-between gap-3">
           <h3 className="text-sm font-extrabold text-white">Bitácora Reciente ({registrosFiltrados.length})</h3>
           <button
             type="button"
             onClick={() => setMostrarBitacora((v) => !v)}
-            className="px-3 py-1.5 rounded-lg border border-white/15 bg-slate-950 text-xs font-bold text-sky-300 cursor-pointer"
+            className="px-3 py-1.5 rounded-lg border border-white/15 bg-zinc-950 text-xs font-bold text-[#E5C158] cursor-pointer"
           >
             {mostrarBitacora ? 'Ocultar Bitácora Reciente' : 'Ver Bitácora Reciente'}
           </button>
@@ -940,38 +940,38 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
         {mostrarBitacora && (
         <div className="mt-4 space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-5 gap-2 text-xs">
-            <select value={bitPlantaId} onChange={(e) => { setBitPlantaId(e.target.value); setBitPagina(1) }} className="rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white">
+            <select value={bitPlantaId} onChange={(e) => { setBitPlantaId(e.target.value); setBitPagina(1) }} className="rounded-xl border border-white/10 bg-zinc-950 px-3 py-2 text-white">
               <option value="TODAS">Todas las plantas</option>
               {plantas.map((p) => (<option key={p.id} value={p.id}>{p.nombre}</option>))}
             </select>
-            <select value={bitTurno} onChange={(e) => { setBitTurno(e.target.value); setBitPagina(1) }} className="rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white">
+            <select value={bitTurno} onChange={(e) => { setBitTurno(e.target.value); setBitPagina(1) }} className="rounded-xl border border-white/10 bg-zinc-950 px-3 py-2 text-white">
               <option value="TODOS">Todos los turnos</option>
               <option value="MATUTINO">MATUTINO</option>
               <option value="NOCTURNO">NOCTURNO</option>
             </select>
-            <input type="date" value={bitFechaIni} onChange={(e) => { setBitFechaIni(e.target.value); setBitPagina(1) }} className="rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white" />
-            <input type="date" value={bitFechaFin} onChange={(e) => { setBitFechaFin(e.target.value); setBitPagina(1) }} className="rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white" />
+            <input type="date" value={bitFechaIni} onChange={(e) => { setBitFechaIni(e.target.value); setBitPagina(1) }} className="rounded-xl border border-white/10 bg-zinc-950 px-3 py-2 text-white" />
+            <input type="date" value={bitFechaFin} onChange={(e) => { setBitFechaFin(e.target.value); setBitPagina(1) }} className="rounded-xl border border-white/10 bg-zinc-950 px-3 py-2 text-white" />
             <input
               type="text"
               value={bitBusqueda}
               onChange={(e) => { setBitBusqueda(e.target.value); setBitPagina(1) }}
               placeholder="Buscar guardia o código..."
-              className="rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white placeholder:text-slate-500"
+              className="rounded-xl border border-white/10 bg-zinc-950 px-3 py-2 text-white placeholder:text-slate-500"
             />
           </div>
 
         <div className="grid grid-cols-1 gap-2.5 md:hidden">
           {registrosPaginados.map((r) => (
-            <div key={r.id} className="p-3.5 rounded-xl bg-slate-950/70 border border-white/10 space-y-1.5">
+            <div key={r.id} className="p-3.5 rounded-xl bg-zinc-950/70 border border-white/10 space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-xs font-extrabold text-sky-400">{r.codigo_desglose}</span>
-                <span className="text-[11px] text-slate-400">{r.fecha_operativa} · {r.hora_registro.slice(11, 16)}</span>
+                <span className="font-mono text-xs font-extrabold text-[#D4AF37]">{r.codigo_desglose}</span>
+                <span className="text-[11px] text-zinc-400">{r.fecha_operativa} · {r.hora_registro.slice(11, 16)}</span>
               </div>
               <div className="font-bold text-sm text-white">{r.guardia_nombre}</div>
-              <div className="text-xs text-slate-400">{r.planta_cubierta_nombre}</div>
+              <div className="text-xs text-zinc-400">{r.planta_cubierta_nombre}</div>
               <div className="flex flex-wrap items-center gap-2 pt-1">
-                <span className="px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-300 text-[10px] font-bold">{r.tipo_evento}</span>
-                <span className="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 text-[10px] font-bold">{r.turno}</span>
+                <span className="px-2 py-0.5 rounded-md bg-[#D4AF37]/15 text-[#E5C158] text-[10px] font-bold">{r.tipo_evento}</span>
+                <span className="px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-300 text-[10px] font-bold">{r.turno}</span>
                 <span className="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 text-[10px] font-bold">{r.incidencia_codigo}</span>
                 {Number(r.sincronizado_offline || 0) === 1 && (
                   <span className="px-2 py-0.5 rounded-md bg-purple-500/20 border border-purple-400/40 text-purple-200 text-[10px] font-bold">
@@ -1001,7 +1001,7 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-white/10 text-slate-400">
+              <tr className="border-b border-white/10 text-zinc-400">
                 <th className="py-2.5 px-3">Fecha / Hora</th>
                 <th className="py-2.5 px-3">Desglose</th>
                 <th className="py-2.5 px-3">Guardia</th>
@@ -1014,10 +1014,10 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
             <tbody className="divide-y divide-white/5">
               {registrosPaginados.map((r) => (
                 <tr key={r.id} className="hover:bg-white/[0.02]">
-                  <td className="py-2.5 px-3 font-mono text-slate-300">{r.fecha_operativa} {r.hora_registro.slice(11, 16)}</td>
-                  <td className="py-2.5 px-3 font-mono font-extrabold text-sky-400">{r.codigo_desglose}</td>
+                  <td className="py-2.5 px-3 font-mono text-zinc-300">{r.fecha_operativa} {r.hora_registro.slice(11, 16)}</td>
+                  <td className="py-2.5 px-3 font-mono font-extrabold text-[#D4AF37]">{r.codigo_desglose}</td>
                   <td className="py-2.5 px-3 font-semibold text-white">{r.guardia_nombre}</td>
-                  <td className="py-2.5 px-3 text-slate-300">{r.planta_cubierta_nombre}</td>
+                  <td className="py-2.5 px-3 text-zinc-300">{r.planta_cubierta_nombre}</td>
                   <td className="py-2.5 px-3">{r.tipo_evento} ({r.turno})</td>
                   <td className="py-2.5 px-3 font-bold text-amber-300">{r.incidencia_codigo}</td>
                   <td className="py-2.5 px-3">
@@ -1038,7 +1038,7 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
           </table>
         </div>
         {bitTotalPaginas > 1 && (
-          <div className="flex items-center justify-between pt-2 border-t border-white/10 text-xs text-slate-400">
+          <div className="flex items-center justify-between pt-2 border-t border-white/10 text-xs text-zinc-400">
             <span>
               Mostrando <strong className="text-white">{bitInicio + 1}–{Math.min(bitInicio + BIT_POR_PAGINA, registrosFiltrados.length)}</strong> de <strong className="text-white">{registrosFiltrados.length}</strong>
             </span>
@@ -1047,7 +1047,7 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
                 type="button"
                 disabled={bitPaginaActual <= 1}
                 onClick={() => setBitPagina((p) => Math.max(1, p - 1))}
-                className="px-2.5 py-1 rounded-lg border border-white/10 bg-slate-950 text-slate-300 hover:text-white disabled:opacity-40 cursor-pointer"
+                className="px-2.5 py-1 rounded-lg border border-white/10 bg-zinc-950 text-zinc-300 hover:text-white disabled:opacity-40 cursor-pointer"
               >
                 ‹ Anterior
               </button>
@@ -1056,7 +1056,7 @@ export function ChecadorPanel({ user, plantas, puestos, empleados, incidencias, 
                 type="button"
                 disabled={bitPaginaActual >= bitTotalPaginas}
                 onClick={() => setBitPagina((p) => Math.min(bitTotalPaginas, p + 1))}
-                className="px-2.5 py-1 rounded-lg border border-white/10 bg-slate-950 text-slate-300 hover:text-white disabled:opacity-40 cursor-pointer"
+                className="px-2.5 py-1 rounded-lg border border-white/10 bg-zinc-950 text-zinc-300 hover:text-white disabled:opacity-40 cursor-pointer"
               >
                 Siguiente ›
               </button>

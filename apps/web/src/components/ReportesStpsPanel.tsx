@@ -551,11 +551,11 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
   }
 
   return (
-    <div className="space-y-4 text-slate-100">
-      <div className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 sm:p-5 shadow-xl">
+    <div className="space-y-4 text-zinc-100">
+      <div className="rounded-2xl border border-white/10 bg-zinc-900/70 backdrop-blur-md p-4 sm:p-5 shadow-xl">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#0A162B] border border-[#D4AF37]/40 flex items-center justify-center p-1">
+            <div className="w-10 h-10 rounded-xl bg-[#18181B] border border-[#D4AF37]/40 flex items-center justify-center p-1">
               <ShieldCheck className="w-5 h-5 text-[#D4AF37]" />
             </div>
             <div>
@@ -563,7 +563,7 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
                 CEPS Paso del Norte · LFT / STPS
               </span>
               <h2 className="text-base sm:text-lg font-extrabold text-white">Reportes STPS y Cumplimiento LFT</h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-zinc-400">
                 Bitácora oficial íntegra LFT / STPS y extracto administrativo de excedentes (&gt;59h)
               </p>
             </div>
@@ -575,8 +575,8 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
               onClick={() => setSubTab('reporte1')}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 subTab === 'reporte1'
-                  ? 'bg-[#0A162B] text-white border border-[#D4AF37]/60 shadow-md shadow-sky-950/50'
-                  : 'bg-slate-800/80 text-slate-300 border border-white/10 hover:bg-slate-800'
+                  ? 'bg-[#18181B] text-white border border-[#D4AF37]/60 shadow-md shadow-black/50'
+                  : 'bg-zinc-800/80 text-zinc-300 border border-white/10 hover:bg-zinc-800'
               }`}
             >
               Reporte 1 — Bitácora Oficial LFT / STPS
@@ -597,9 +597,9 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:items-end gap-2 bg-slate-950/60 p-3 rounded-xl border border-white/10">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:items-end gap-2 bg-zinc-950/60 p-3 rounded-xl border border-white/10">
           <div className="lg:w-20 shrink-0">
-            <label className="block text-[11px] font-semibold text-slate-300 mb-1">Año</label>
+            <label className="block text-[11px] font-semibold text-zinc-300 mb-1">Año</label>
             <select
               value={anio}
               onChange={(e) => {
@@ -608,7 +608,7 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
                 const maxW = getIsoWeeksInYear(ny)
                 if (semana > maxW) setSemana(maxW)
               }}
-              className="w-full h-9 rounded-lg border border-white/15 px-2 text-xs bg-slate-900 text-white focus:outline-none focus:border-sky-400"
+              className="w-full h-9 rounded-lg border border-white/15 px-2 text-xs bg-zinc-900 text-white focus:outline-none focus:border-[#D4AF37]"
             >
               {[2025, 2026, 2027].map((y) => (
                 <option key={y} value={y}>{y}</option>
@@ -616,11 +616,11 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
             </select>
           </div>
           <div className="lg:w-32 shrink-0">
-            <label className="block text-[11px] font-semibold text-slate-300 mb-1">Semana Operativa</label>
+            <label className="block text-[11px] font-semibold text-zinc-300 mb-1">Semana Operativa</label>
             <select
               value={semana}
               onChange={(e) => setSemana(Number(e.target.value))}
-              className="w-full h-9 rounded-lg border border-white/15 px-2 text-xs bg-slate-900 text-white focus:outline-none focus:border-sky-400"
+              className="w-full h-9 rounded-lg border border-white/15 px-2 text-xs bg-zinc-900 text-white focus:outline-none focus:border-[#D4AF37]"
             >
               {Array.from({ length: getIsoWeeksInYear(anio) }, (_, i) => i + 1).map((w) => (
                 <option key={w} value={w}>
@@ -630,25 +630,25 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
             </select>
           </div>
           <div className="lg:w-36 shrink-0">
-            <label className="block text-[11px] font-semibold text-slate-300 mb-1">Fecha Inicio</label>
+            <label className="block text-[11px] font-semibold text-zinc-300 mb-1">Fecha Inicio</label>
             <input
               type="date"
               value={fechaInicio}
               onChange={(e) => setFechaInicio(e.target.value)}
-              className="w-full h-9 rounded-lg border border-white/15 px-2 text-xs bg-slate-900 text-white focus:outline-none focus:border-sky-400"
+              className="w-full h-9 rounded-lg border border-white/15 px-2 text-xs bg-zinc-900 text-white focus:outline-none focus:border-[#D4AF37]"
             />
           </div>
           <div className="lg:w-36 shrink-0">
-            <label className="block text-[11px] font-semibold text-slate-300 mb-1">Fecha Fin</label>
+            <label className="block text-[11px] font-semibold text-zinc-300 mb-1">Fecha Fin</label>
             <input
               type="date"
               value={fechaFin}
               onChange={(e) => setFechaFin(e.target.value)}
-              className="w-full h-9 rounded-lg border border-white/15 px-2 text-xs bg-slate-900 text-white focus:outline-none focus:border-sky-400"
+              className="w-full h-9 rounded-lg border border-white/15 px-2 text-xs bg-zinc-900 text-white focus:outline-none focus:border-[#D4AF37]"
             />
           </div>
           <div className="lg:w-40 shrink-0">
-            <label className="block text-[11px] font-semibold text-slate-300 mb-1">Zona</label>
+            <label className="block text-[11px] font-semibold text-zinc-300 mb-1">Zona</label>
             <select
               value={zonaId}
               onChange={(e) => {
@@ -659,7 +659,7 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
                   if (match && String(match.zona_id || '') !== nz) setPlantaId('')
                 }
               }}
-              className="w-full h-9 rounded-lg border border-white/15 px-2 text-xs bg-slate-900 text-white focus:outline-none focus:border-sky-400"
+              className="w-full h-9 rounded-lg border border-white/15 px-2 text-xs bg-zinc-900 text-white focus:outline-none focus:border-[#D4AF37]"
             >
               <option value="">Todas las Zonas</option>
               {zonas.map((z) => (
@@ -670,7 +670,7 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
             </select>
           </div>
           <div className="lg:flex-1 min-w-0">
-            <label className="block text-[11px] font-semibold text-slate-300 mb-1">Planta</label>
+            <label className="block text-[11px] font-semibold text-zinc-300 mb-1">Planta</label>
             <input
               type="text"
               list="stps-plantas-datalist"
@@ -682,7 +682,7 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
                 setPlantaId(match ? String(match.id) : '')
               }}
               placeholder={`Todas las Plantas (${plantasFiltradas.length}) — escribir para buscar...`}
-              className="w-full h-9 rounded-lg border border-white/15 px-2.5 text-xs bg-slate-900 text-white placeholder-slate-400 focus:outline-none focus:border-sky-400"
+              className="w-full h-9 rounded-lg border border-white/15 px-2.5 text-xs bg-zinc-900 text-white placeholder-slate-400 focus:outline-none focus:border-[#D4AF37]"
             />
             <datalist id="stps-plantas-datalist">
               {plantasFiltradas.map((pl) => (
@@ -693,7 +693,7 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
           <button
             type="button"
             onClick={() => { setR1Pagina(1); setAnexoBPagina(1); void cargarDatos() }}
-            className="h-9 flex items-center justify-center gap-1.5 bg-sky-600 hover:bg-sky-500 text-white px-4 rounded-lg text-xs font-semibold cursor-pointer shadow whitespace-nowrap shrink-0"
+            className="h-9 flex items-center justify-center gap-1.5 bg-sky-600 hover:bg-[#D4AF37] text-[#111315] text-white px-4 rounded-lg text-xs font-semibold cursor-pointer shadow whitespace-nowrap shrink-0"
           >
             <Filter className="w-3.5 h-3.5" />
             {cargando ? 'Cargando...' : 'Consultar'}
@@ -707,9 +707,9 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
 
       {subTab === 'reporte1' && r1Data && (
         <div className="space-y-4">
-          <div className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 shadow-xl">
+          <div className="rounded-2xl border border-white/10 bg-zinc-900/70 backdrop-blur-md p-4 shadow-xl">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <div className="text-xs text-slate-300">
+              <div className="text-xs text-zinc-300">
                 <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold mr-2">
                   100% Íntegro LFT / STPS
                 </span>
@@ -726,7 +726,7 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
                 <button
                   type="button"
                   onClick={() => void descargarPdfReporte1()}
-                  className="inline-flex items-center gap-1.5 bg-[#0A162B] hover:bg-slate-800 border border-[#D4AF37]/50 text-white px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 bg-[#18181B] hover:bg-zinc-800 border border-[#D4AF37]/50 text-white px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
                 >
                   <FileText className="w-3.5 h-3.5 text-[#D4AF37]" /> Descargar PDF Oficial Multipágina
                 </button>
@@ -757,16 +757,16 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
                       value={r1Search}
                       onChange={(e) => { setR1Search(e.target.value); setR1Pagina(1) }}
                       placeholder="Buscar trabajador o Folio RH..."
-                      className="w-full sm:w-80 h-9 rounded-lg border border-white/15 bg-slate-950 px-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-400"
+                      className="w-full sm:w-80 h-9 rounded-lg border border-white/15 bg-zinc-950 px-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#D4AF37]"
                     />
-                    <span className="text-xs text-slate-400">
+                    <span className="text-xs text-zinc-400">
                       Mostrando <strong className="text-white">{totalR1 === 0 ? 0 : iniR1 + 1}–{Math.min(iniR1 + STPS_POR_PAGINA, totalR1)}</strong> de <strong className="text-white">{totalR1}</strong> registros
                     </span>
                   </div>
                   <div className="overflow-x-auto rounded-xl border border-white/10">
                     <table className="w-full text-xs border-collapse">
                       <thead>
-                        <tr className="bg-[#0A162B] text-slate-200 text-left border-b border-[#D4AF37]/40">
+                        <tr className="bg-[#18181B] text-zinc-200 text-left border-b border-[#D4AF37]/40">
                           <th className="p-2.5">Folio RH</th>
                           <th className="p-2.5">Nombre Completo</th>
                           <th className="p-2.5">Punto Base</th>
@@ -785,7 +785,7 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
                       <tbody>
                         {pageRowsR1.length === 0 ? (
                           <tr>
-                            <td colSpan={13} className="p-4 text-center text-slate-400">
+                            <td colSpan={13} className="p-4 text-center text-zinc-400">
                               No se encontraron asistencias en el periodo o búsqueda seleccionada.
                             </td>
                           </tr>
@@ -795,19 +795,19 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
                             seenEmpOnPage.add(emp.empleado_id)
                             return (
                               <tr key={`${emp.empleado_id}-${idx}`} className="border-b border-white/5 hover:bg-white/5">
-                                <td className="p-2 font-mono text-sky-300">{emp.folio_rh}</td>
+                                <td className="p-2 font-mono text-[#E5C158]">{emp.folio_rh}</td>
                                 <td className="p-2 font-medium text-white">{emp.nombre_completo}</td>
-                                <td className="p-2 text-slate-400">{emp.punto_base}</td>
-                                <td className="p-2 font-mono text-slate-200">{j.fecha}</td>
-                                <td className="p-2 text-slate-300">{j.planta}</td>
-                                <td className="p-2 text-slate-300">{j.turno}</td>
+                                <td className="p-2 text-zinc-400">{emp.punto_base}</td>
+                                <td className="p-2 font-mono text-zinc-200">{j.fecha}</td>
+                                <td className="p-2 text-zinc-300">{j.planta}</td>
+                                <td className="p-2 text-zinc-300">{j.turno}</td>
                                 <td className="p-2 font-mono text-emerald-300">{j.entrada || '--'}</td>
-                                <td className="p-2 text-slate-300">{j.comida_30_min}</td>
-                                <td className="p-2 text-slate-300">{j.permisos_min} min</td>
-                                <td className="p-2 font-mono text-sky-300">{j.salida || '--'}</td>
+                                <td className="p-2 text-zinc-300">{j.comida_30_min}</td>
+                                <td className="p-2 text-zinc-300">{j.permisos_min} min</td>
+                                <td className="p-2 font-mono text-[#E5C158]">{j.salida || '--'}</td>
                                 <td className="p-2 font-semibold text-white">{esPrimeraVisible ? emp.horas_ordinarias : '—'}</td>
                                 <td className="p-2 font-semibold text-amber-300">{esPrimeraVisible ? emp.horas_festivo_lft : '—'}</td>
-                                <td className="p-2 font-semibold text-sky-300">{esPrimeraVisible ? emp.horas_adicionales : '—'}</td>
+                                <td className="p-2 font-semibold text-[#E5C158]">{esPrimeraVisible ? emp.horas_adicionales : '—'}</td>
                               </tr>
                             )
                           })
@@ -821,7 +821,7 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
                         type="button"
                         disabled={pagActR1 <= 1}
                         onClick={() => setR1Pagina((p) => Math.max(1, p - 1))}
-                        className="px-2.5 py-1 rounded-lg border border-white/10 bg-slate-950 text-slate-300 hover:text-white disabled:opacity-40 cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg border border-white/10 bg-zinc-950 text-zinc-300 hover:text-white disabled:opacity-40 cursor-pointer"
                       >
                         ‹ Anterior
                       </button>
@@ -830,7 +830,7 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
                         type="button"
                         disabled={pagActR1 >= totalPagsR1}
                         onClick={() => setR1Pagina((p) => Math.min(totalPagsR1, p + 1))}
-                        className="px-2.5 py-1 rounded-lg border border-white/10 bg-slate-950 text-slate-300 hover:text-white disabled:opacity-40 cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg border border-white/10 bg-zinc-950 text-zinc-300 hover:text-white disabled:opacity-40 cursor-pointer"
                       >
                         Siguiente ›
                       </button>
@@ -842,14 +842,14 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
           </div>
 
           {/* Anexo A */}
-          <div className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 shadow-xl">
+          <div className="rounded-2xl border border-white/10 bg-zinc-900/70 backdrop-blur-md p-4 shadow-xl">
             <h3 className="text-sm font-bold text-white mb-2.5">
               Anexo A — Inventario de Equipos Móviles en Consigna Activos ({r1Data.anexo_a.length})
             </h3>
             <div className="overflow-x-auto rounded-xl border border-white/10">
               <table className="w-full text-xs border-collapse">
                 <thead>
-                  <tr className="bg-[#0A162B] text-slate-200 text-left border-b border-[#D4AF37]/40">
+                  <tr className="bg-[#18181B] text-zinc-200 text-left border-b border-[#D4AF37]/40">
                     <th className="p-2.5">Serie / IMEI</th>
                     <th className="p-2.5">Modelo</th>
                     <th className="p-2.5">Línea</th>
@@ -860,11 +860,11 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
                 <tbody>
                   {r1Data.anexo_a.map((a) => (
                     <tr key={a.id} className="border-b border-white/5 hover:bg-white/5">
-                      <td className="p-2 font-mono text-sky-300">{a.serie_imei}</td>
+                      <td className="p-2 font-mono text-[#E5C158]">{a.serie_imei}</td>
                       <td className="p-2 text-white">{a.modelo}</td>
-                      <td className="p-2 text-slate-300">{a.linea_telefonica}</td>
-                      <td className="p-2 text-slate-300">{a.planta_asignada}</td>
-                      <td className="p-2 text-slate-400">{a.referencia_factura}</td>
+                      <td className="p-2 text-zinc-300">{a.linea_telefonica}</td>
+                      <td className="p-2 text-zinc-300">{a.planta_asignada}</td>
+                      <td className="p-2 text-zinc-400">{a.referencia_factura}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -873,7 +873,7 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
           </div>
 
           {/* Anexo B */}
-          <div className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 shadow-xl">
+          <div className="rounded-2xl border border-white/10 bg-zinc-900/70 backdrop-blur-md p-4 shadow-xl">
             {(() => {
               const qB = anexoBSearch.trim().toLowerCase()
               const filtradosB = r1Data.anexo_b.filter((b) => {
@@ -898,7 +898,7 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
                         value={anexoBSearch}
                         onChange={(e) => { setAnexoBSearch(e.target.value); setAnexoBPagina(1) }}
                         placeholder="Buscar trabajador o Folio RH..."
-                        className="w-full sm:w-60 h-8 rounded-lg border border-white/15 bg-slate-950 px-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-400"
+                        className="w-full sm:w-60 h-8 rounded-lg border border-white/15 bg-zinc-950 px-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#D4AF37]"
                       />
                       <button
                         type="button"
@@ -909,7 +909,7 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
                         <FileText className="w-3.5 h-3.5" />
                         Descargar Acuses Filtrados (PDF)
                       </button>
-                      <span className="text-xs text-slate-400 whitespace-nowrap">
+                      <span className="text-xs text-zinc-400 whitespace-nowrap">
                         {totalB === 0 ? '0' : `${iniB + 1}–${Math.min(iniB + STPS_POR_PAGINA, totalB)}`} de {totalB}
                       </span>
                     </div>
@@ -917,21 +917,21 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
                   {/* Mobile Cards (<768px) */}
                   <div className="md:hidden space-y-2.5 mb-3">
                     {pageRowsB.length === 0 ? (
-                      <div className="p-4 text-center text-xs text-slate-400 rounded-xl border border-white/10">
+                      <div className="p-4 text-center text-xs text-zinc-400 rounded-xl border border-white/10">
                         Sin manifiestos legales firmados registrados en este corte.
                       </div>
                     ) : (
                       pageRowsB.map((b) => (
-                        <div key={b.id} className="rounded-xl border border-white/10 bg-slate-950/60 p-3 space-y-1.5">
+                        <div key={b.id} className="rounded-xl border border-white/10 bg-zinc-950/60 p-3 space-y-1.5">
                           <div className="flex items-start justify-between gap-2">
                             <div>
                               <div className="text-xs font-bold text-white">{b.trabajador}</div>
-                              <div className="text-[11px] font-mono text-sky-300">Folio: {b.folio_rh}</div>
+                              <div className="text-[11px] font-mono text-[#E5C158]">Folio: {b.folio_rh}</div>
                             </div>
-                            <span className="text-[10px] font-mono text-slate-400">{b.firmado_at}</span>
+                            <span className="text-[10px] font-mono text-zinc-400">{b.firmado_at}</span>
                           </div>
-                          <div className="text-[11px] text-slate-300">Equipo: {b.equipo_consigna}</div>
-                          <div className="text-[10px] font-mono text-slate-400 truncate">Código: {b.codigo_verificacion}</div>
+                          <div className="text-[11px] text-zinc-300">Equipo: {b.equipo_consigna}</div>
+                          <div className="text-[10px] font-mono text-zinc-400 truncate">Código: {b.codigo_verificacion}</div>
                           <button
                             type="button"
                             disabled={generandoAcuses}
@@ -949,7 +949,7 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
                   <div className="hidden md:block overflow-x-auto rounded-xl border border-white/10">
                     <table className="w-full text-xs border-collapse">
                       <thead>
-                        <tr className="bg-[#0A162B] text-slate-200 text-left border-b border-[#D4AF37]/40">
+                        <tr className="bg-[#18181B] text-zinc-200 text-left border-b border-[#D4AF37]/40">
                           <th className="p-2.5">Folio RH</th>
                           <th className="p-2.5">Trabajador</th>
                           <th className="p-2.5">Fecha y Hora de Firma</th>
@@ -961,18 +961,18 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
                       <tbody>
                         {pageRowsB.length === 0 ? (
                           <tr>
-                            <td colSpan={6} className="p-3 text-center text-slate-400">
+                            <td colSpan={6} className="p-3 text-center text-zinc-400">
                               Sin manifiestos legales firmados registrados en este corte.
                             </td>
                           </tr>
                         ) : (
                           pageRowsB.map((b) => (
                             <tr key={b.id} className="border-b border-white/5 hover:bg-white/5">
-                              <td className="p-2 font-mono text-sky-300">{b.folio_rh}</td>
+                              <td className="p-2 font-mono text-[#E5C158]">{b.folio_rh}</td>
                               <td className="p-2 font-medium text-white">{b.trabajador}</td>
-                              <td className="p-2 font-mono text-slate-300">{b.firmado_at}</td>
-                              <td className="p-2 text-slate-300">{b.equipo_consigna}</td>
-                              <td className="p-2 font-mono text-[11px] text-slate-400">{b.codigo_verificacion}</td>
+                              <td className="p-2 font-mono text-zinc-300">{b.firmado_at}</td>
+                              <td className="p-2 text-zinc-300">{b.equipo_consigna}</td>
+                              <td className="p-2 font-mono text-[11px] text-zinc-400">{b.codigo_verificacion}</td>
                               <td className="p-2">
                                 <button
                                   type="button"
@@ -995,7 +995,7 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
                         type="button"
                         disabled={pagActB <= 1}
                         onClick={() => setAnexoBPagina((p) => Math.max(1, p - 1))}
-                        className="px-2.5 py-1 rounded-lg border border-white/10 bg-slate-950 text-slate-300 hover:text-white disabled:opacity-40 cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg border border-white/10 bg-zinc-950 text-zinc-300 hover:text-white disabled:opacity-40 cursor-pointer"
                       >
                         ‹ Anterior
                       </button>
@@ -1004,7 +1004,7 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
                         type="button"
                         disabled={pagActB >= totalPagsB}
                         onClick={() => setAnexoBPagina((p) => Math.min(totalPagsB, p + 1))}
-                        className="px-2.5 py-1 rounded-lg border border-white/10 bg-slate-950 text-slate-300 hover:text-white disabled:opacity-40 cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg border border-white/10 bg-zinc-950 text-zinc-300 hover:text-white disabled:opacity-40 cursor-pointer"
                       >
                         Siguiente ›
                       </button>
@@ -1018,7 +1018,7 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
       )}
 
       {subTab === 'reporte2' && puedeVerR2 && r2Data && (
-        <div className="rounded-2xl border border-rose-500/30 bg-slate-900/70 backdrop-blur-md p-4 shadow-xl space-y-3">
+        <div className="rounded-2xl border border-rose-500/30 bg-zinc-900/70 backdrop-blur-md p-4 shadow-xl space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs text-rose-200">
               <AlertTriangle className="w-4 h-4 text-rose-400" />
@@ -1047,7 +1047,7 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
           <div className="overflow-x-auto rounded-xl border border-white/10">
             <table className="w-full text-xs border-collapse">
               <thead>
-                <tr className="bg-[#0A162B] text-rose-200 text-left border-b border-rose-500/40">
+                <tr className="bg-[#18181B] text-rose-200 text-left border-b border-rose-500/40">
                   <th className="p-2.5">Folio RH</th>
                   <th className="p-2.5">Nombre Completo</th>
                   <th className="p-2.5">Punto Base</th>
@@ -1059,22 +1059,22 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
               <tbody>
                 {r2Data.empleados.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="p-4 text-center text-slate-400">
+                    <td colSpan={6} className="p-4 text-center text-zinc-400">
                       Ningún trabajador superó las 59:00 horas en el periodo seleccionado.
                     </td>
                   </tr>
                 ) : (
                   r2Data.empleados.map((emp) => (
                     <tr key={emp.empleado_id} className="border-b border-white/5 align-top hover:bg-white/5">
-                      <td className="p-2 font-mono text-sky-300">{emp.folio_rh}</td>
+                      <td className="p-2 font-mono text-[#E5C158]">{emp.folio_rh}</td>
                       <td className="p-2 font-semibold text-white">{emp.nombre_completo}</td>
-                      <td className="p-2 text-slate-300">{emp.punto_base}</td>
+                      <td className="p-2 text-zinc-300">{emp.punto_base}</td>
                       <td className="p-2 font-bold text-rose-300">{emp.total_horas_reales}</td>
                       <td className="p-2 font-bold text-amber-300">{emp.horas_excedentes_59}</td>
                       <td className="p-2 space-y-1">
                         {emp.turnos_excedentes.map((t, i) => (
-                          <div key={i} className="text-[11px] bg-slate-950/70 px-2 py-1 rounded border border-white/10 text-slate-200">
-                            <span className="font-mono font-semibold text-sky-300">{t.fecha}</span> · {t.planta_cubierta} ·{' '}
+                          <div key={i} className="text-[11px] bg-zinc-950/70 px-2 py-1 rounded border border-white/10 text-zinc-200">
+                            <span className="font-mono font-semibold text-[#E5C158]">{t.fecha}</span> · {t.planta_cubierta} ·{' '}
                             <span className="font-mono font-bold text-white">{t.clave_desglose}</span> ·{' '}
                             <span className="font-semibold text-rose-300">{t.tipo_excedente}</span> ({t.horas_post_59}h)
                           </div>

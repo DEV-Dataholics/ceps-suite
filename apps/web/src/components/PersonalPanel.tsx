@@ -7,6 +7,8 @@ import { apiFetch } from '../lib/api'
 interface PlantaOption {
   id: number
   codigo_planta: string
+  codigo_matutino?: string | null
+  codigo_nocturno?: string | null
   nombre: string
   zona_nombre: string
 }
@@ -308,10 +310,18 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
       }
 
       const plantaLookup = new Map<string, PlantaOption>()
+      const addPlantaKey = (rawKey: string | null | undefined, pl: PlantaOption) => {
+        if (!rawKey) return
+        const nk = norm(rawKey)
+        if (!nk) return
+        plantaLookup.set(nk, pl)
+        plantaLookup.set(stripZeros(nk), pl)
+      }
       plantas.forEach((pl) => {
         plantaLookup.set(norm(pl.nombre), pl)
-        plantaLookup.set(norm(pl.codigo_planta), pl)
-        plantaLookup.set(stripZeros(pl.codigo_planta), pl)
+        addPlantaKey(pl.codigo_planta, pl)
+        addPlantaKey(pl.codigo_matutino, pl)
+        addPlantaKey(pl.codigo_nocturno, pl)
       })
 
       const pick = (row: Record<string, unknown>, keys: string[]): string => {
@@ -444,16 +454,16 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
       ? `<div style="background:#15803D;color:#ffffff;font-weight:900;font-size:13px;letter-spacing:0.8px;padding:8px 12px;text-transform:uppercase;">NUEVO INGRESO — PROVISIONAL</div>`
       : ''
     const detalleNumero = esProv
-      ? `<p style="margin:0;font-size:13px;color:#0A162B;"><strong>Folio RH:</strong> ${qrEmp.folio_rh || qrEmp.numero_empleado} · <strong>Turno:</strong> ${qrEmp.turno}</p><p style="margin:4px 0;font-size:11px;font-weight:700;color:#15803D;">Pendiente de No. Empleado definitivo</p>`
-      : `<p style="margin:0;font-size:13px;color:#0A162B;"><strong>No.:</strong> ${qrEmp.numero_empleado} · <strong>Turno:</strong> ${qrEmp.turno}</p><p style="margin:5px 0;font-size:12px;color:#334155;"><strong>Punto Base:</strong> ${qrEmp.planta_nombre || 'OTROS'}</p>`
+      ? `<p style="margin:0;font-size:13px;color:#18181B;"><strong>Folio RH:</strong> ${qrEmp.folio_rh || qrEmp.numero_empleado} · <strong>Turno:</strong> ${qrEmp.turno}</p><p style="margin:4px 0;font-size:11px;font-weight:700;color:#15803D;">Pendiente de No. Empleado definitivo</p>`
+      : `<p style="margin:0;font-size:13px;color:#18181B;"><strong>No.:</strong> ${qrEmp.numero_empleado} · <strong>Turno:</strong> ${qrEmp.turno}</p><p style="margin:5px 0;font-size:12px;color:#334155;"><strong>Punto Base:</strong> ${qrEmp.planta_nombre || 'OTROS'}</p>`
     const w = window.open('', '_blank', 'width=420,height=560')
     if (!w) return
     w.document.write(`
       <html><head><title>Credencial ${qrEmp.numero_empleado}</title></head>
-      <body style="font-family:Arial,sans-serif;text-align:center;padding:20px;background:#f8fafc;color:#0A162B;">
-        <div style="max-width:340px;margin:0 auto;border:2px solid #0A162B;border-radius:14px;overflow:hidden;background:#ffffff;box-shadow:0 4px 16px rgba(10,22,43,0.12);">
+      <body style="font-family:Arial,sans-serif;text-align:center;padding:20px;background:#f8fafc;color:#18181B;">
+        <div style="max-width:340px;margin:0 auto;border:2px solid #18181B;border-radius:14px;overflow:hidden;background:#ffffff;box-shadow:0 4px 16px rgba(10,22,43,0.12);">
           ${bandaProvisional}
-          <div style="background:#0A162B;border-bottom:3px solid #D4AF37;padding:14px 16px;display:flex;align-items:center;justify-content:center;gap:12px;text-align:left;">
+          <div style="background:#18181B;border-bottom:3px solid #D4AF37;padding:14px 16px;display:flex;align-items:center;justify-content:center;gap:12px;text-align:left;">
             <img src="${window.location.origin}/ceps-logo.png" style="width:46px;height:46px;object-fit:contain;" />
             <div>
               <div style="color:#ffffff;font-weight:800;font-size:13px;letter-spacing:0.3px;">CEPS PASO DEL NORTE</div>
@@ -463,11 +473,11 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
           </div>
           <div style="padding:18px 16px;">
             <img src="${qrDataUrl}" style="width:205px;height:205px;border:1px solid #cbd5e1;border-radius:10px;" />
-            <h3 style="margin:14px 0 4px;color:#0A162B;font-size:16px;">${qrEmp.nombre_completo}</h3>
+            <h3 style="margin:14px 0 4px;color:#18181B;font-size:16px;">${qrEmp.nombre_completo}</h3>
             ${detalleNumero}
             <p style="margin:10px 0 0;font-family:monospace;font-size:10px;color:#64748b;">${qrEmp.qr_token}</p>
           </div>
-          <div style="background:#0A162B;color:#cbd5e1;font-size:9px;padding:6px 10px;">
+          <div style="background:#18181B;color:#cbd5e1;font-size:9px;padding:6px 10px;">
             CEPS PASO DEL NORTE S. DE R.L. DE C.V. · RFC: CPN110524SLA
           </div>
         </div>
@@ -479,12 +489,12 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
 
   return (
     <div className="space-y-5">
-      <section className="rounded-2xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-4 sm:p-6 shadow-xl">
+      <section className="rounded-2xl border border-white/10 bg-zinc-900/70 backdrop-blur-md p-4 sm:p-6 shadow-xl">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
           <div className="flex items-center gap-2.5">
-            <Users className="w-5 h-5 text-sky-400" />
+            <Users className="w-5 h-5 text-[#D4AF37]" />
             <div>
-              <span className="text-[11px] font-mono uppercase tracking-widest text-sky-400">Recursos Humanos y Operación</span>
+              <span className="text-[11px] font-mono uppercase tracking-widest text-[#D4AF37]">Recursos Humanos y Operación</span>
               <h2 className="text-lg sm:text-xl font-extrabold text-white">Padrón de Personal ({empleados.length})</h2>
             </div>
           </div>
@@ -508,7 +518,7 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
                 <button
                   type="button"
                   onClick={openNew}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold transition"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#D4AF37] text-[#111315] hover:bg-[#E5C158] text-white text-xs font-bold transition"
                 >
                   <Plus className="w-4 h-4" /> Alta Guardia
                 </button>
@@ -524,19 +534,19 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
         <div className="space-y-2.5 mb-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:items-center gap-2">
             <div className="relative flex-1 min-w-0">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={busqueda}
                 onChange={(e) => { setBusqueda(e.target.value); setPagina(1) }}
                 placeholder="Buscar por nombre, No. Empleado, Folio RH o Punto Base..."
-                className="w-full h-9 rounded-xl border border-white/10 bg-slate-950/70 pl-9 pr-3 text-xs text-white placeholder-slate-500"
+                className="w-full h-9 rounded-xl border border-white/10 bg-zinc-950/70 pl-9 pr-3 text-xs text-white placeholder-slate-500"
               />
             </div>
             <select
               value={filtroZona}
               onChange={(e) => { setFiltroZona(e.target.value); setFiltroPlantaId('TODAS'); setPagina(1) }}
-              className="h-9 rounded-xl border border-white/10 bg-slate-950/70 px-3 text-xs font-semibold text-white lg:w-44 shrink-0"
+              className="h-9 rounded-xl border border-white/10 bg-zinc-950/70 px-3 text-xs font-semibold text-white lg:w-44 shrink-0"
             >
               <option value="TODAS">Todas las Zonas</option>
               {zonasUnicas.map((z) => (
@@ -549,12 +559,12 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
                 value={filtroPlantaQ}
                 onChange={(e) => setFiltroPlantaQ(e.target.value)}
                 placeholder="Filtrar planta..."
-                className="w-28 h-9 rounded-xl border border-white/10 bg-slate-950/70 px-2.5 text-xs text-white placeholder-slate-500 shrink-0"
+                className="w-28 h-9 rounded-xl border border-white/10 bg-zinc-950/70 px-2.5 text-xs text-white placeholder-slate-500 shrink-0"
               />
               <select
                 value={filtroPlantaId}
                 onChange={(e) => { setFiltroPlantaId(e.target.value); setPagina(1) }}
-                className="flex-1 min-w-0 h-9 rounded-xl border border-white/10 bg-slate-950/70 px-2.5 text-xs font-semibold text-white"
+                className="flex-1 min-w-0 h-9 rounded-xl border border-white/10 bg-zinc-950/70 px-2.5 text-xs font-semibold text-white"
               >
                 <option value="TODAS">Todas las Plantas ({plantasFiltro.length})</option>
                 {plantasFiltro.map((p) => (
@@ -575,10 +585,10 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
                   filtroEstatus === st
                     ? st === 'Nuevos Ingresos'
                       ? 'bg-[#15803D] border-[#16A34A] text-white'
-                      : 'bg-sky-500/20 border-sky-400 text-sky-300'
+                      : 'bg-[#D4AF37]/20 border-[#D4AF37] text-[#E5C158]'
                     : st === 'Nuevos Ingresos'
                     ? 'bg-[#15803D]/20 border-[#16A34A]/50 text-emerald-300 hover:bg-[#15803D]/35'
-                    : 'bg-slate-950/50 border-white/10 text-slate-400 hover:text-white'
+                    : 'bg-zinc-950/50 border-white/10 text-zinc-400 hover:text-white'
                 }`}
               >
                 <span>{st}</span>
@@ -605,10 +615,10 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
                 <div className="text-xs font-bold text-emerald-300">
                   Vista previa lista para importar: {importRows.length} registros detectados
                 </div>
-                <div className="flex flex-wrap gap-2 text-[11px] text-slate-300">
+                <div className="flex flex-wrap gap-2 text-[11px] text-zinc-300">
                   <span className="px-2 py-0.5 rounded bg-white/5">Total filas: <strong className="text-white">{importRows.length}</strong></span>
                   <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300">Activos: <strong>{totalActivos}</strong></span>
-                  <span className="px-2 py-0.5 rounded bg-sky-500/15 text-sky-300">Incapacidad: <strong>{totalIncap}</strong></span>
+                  <span className="px-2 py-0.5 rounded bg-[#D4AF37]/15 text-[#E5C158]">Incapacidad: <strong>{totalIncap}</strong></span>
                   <span className="px-2 py-0.5 rounded bg-white/5">Plantas identificadas: <strong className="text-white">{plantasSet.size}</strong></span>
                   {unknownCodes.length > 0 && (
                     <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">
@@ -621,7 +631,7 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
                 <button
                   type="button"
                   onClick={() => { setImportRows([]); setMarkMissingBaja(false) }}
-                  className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold"
+                  className="px-3 py-1.5 rounded-lg bg-zinc-800 text-zinc-300 text-xs font-bold"
                 >
                   Cancelar
                 </button>
@@ -648,7 +658,7 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
             <div className="max-h-48 overflow-y-auto text-[11px]">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-white/10 text-slate-400">
+                  <tr className="border-b border-white/10 text-zinc-400">
                     <th className="py-1.5 px-2">Clave / No.</th>
                     <th className="py-1.5 px-2">Nombre</th>
                     <th className="py-1.5 px-2">Punto Base</th>
@@ -659,7 +669,7 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
                 </thead>
                 <tbody>
                   {importRows.slice(0, 50).map((r, i) => (
-                    <tr key={i} className="border-b border-white/5 text-slate-200">
+                    <tr key={i} className="border-b border-white/5 text-zinc-200">
                       <td className="py-1 px-2 font-mono">{r.numero_empleado || r.folio_rh}</td>
                       <td className="py-1 px-2">{r.nombre_completo}</td>
                       <td className="py-1 px-2">{r.planta_label || r.punto_base}</td>
@@ -676,9 +686,9 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
         })()}
 
         {loading ? (
-          <div className="py-8 text-center text-xs text-slate-400">Cargando padrón de personal...</div>
+          <div className="py-8 text-center text-xs text-zinc-400">Cargando padrón de personal...</div>
         ) : filtrados.length === 0 ? (
-          <div className="py-8 text-center text-xs text-slate-400">
+          <div className="py-8 text-center text-xs text-zinc-400">
             No hay guardias registrados que coincidan con el filtro. Use "Alta Guardia" o "Importar Padrón Excel / CSV".
           </div>
         ) : (
@@ -686,11 +696,11 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
           {/* Tarjetas Móviles (<768px) */}
           <div className="md:hidden space-y-2.5">
             {filtradosPaginados.map((e) => (
-              <div key={e.id} className="rounded-xl border border-white/10 bg-slate-950/80 p-3.5 space-y-2.5">
+              <div key={e.id} className="rounded-xl border border-white/10 bg-zinc-950/80 p-3.5 space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="text-sm font-bold text-white truncate">{e.nombre_completo}</div>
-                    <div className="text-[11px] font-mono text-sky-300">
+                    <div className="text-[11px] font-mono text-[#E5C158]">
                       #{e.numero_empleado}{e.folio_rh ? ` · RH: ${e.folio_rh}` : ''}
                     </div>
                   </div>
@@ -698,7 +708,7 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
                     e.estatus === 'Activo'
                       ? 'bg-emerald-500/15 text-emerald-300'
                       : e.estatus === 'Incapacidad'
-                      ? 'bg-sky-500/15 text-sky-300'
+                      ? 'bg-[#D4AF37]/15 text-[#E5C158]'
                       : e.estatus === 'Suspendido'
                       ? 'bg-amber-500/15 text-amber-300'
                       : 'bg-rose-500/15 text-rose-300'
@@ -706,13 +716,13 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
                     {e.estatus}
                   </span>
                 </div>
-                <div className="text-xs text-slate-300">
+                <div className="text-xs text-zinc-300">
                   <div>{e.planta_nombre || 'OTROS'}</div>
-                  <div className="text-[11px] text-slate-400">{e.turno} · {e.puesto_nombre || 'Oficial'} {e.codigo_sufijo ? `(${e.codigo_sufijo})` : ''}</div>
+                  <div className="text-[11px] text-zinc-400">{e.turno} · {e.puesto_nombre || 'Oficial'} {e.codigo_sufijo ? `(${e.codigo_sufijo})` : ''}</div>
                 </div>
                 <div className="flex flex-wrap gap-2 pt-1">
                   {!readOnly && (
-                    <button type="button" onClick={() => openEdit(e)} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-white/15 text-slate-200 hover:bg-white/10 text-xs font-bold">
+                    <button type="button" onClick={() => openEdit(e)} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-white/15 text-zinc-200 hover:bg-white/10 text-xs font-bold">
                       <Edit2 className="w-3.5 h-3.5" /> Editar
                     </button>
                   )}
@@ -721,7 +731,7 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
                       <UserCheck className="w-3.5 h-3.5" /> Asignar No. Empleado
                     </button>
                   )}
-                  <button type="button" onClick={() => setQrEmp(e)} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 text-sky-300 text-xs font-bold">
+                  <button type="button" onClick={() => setQrEmp(e)} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#D4AF37]/30 bg-[#D4AF37]/10 text-[#E5C158] text-xs font-bold">
                     <QrCode className="w-3.5 h-3.5" /> Credencial QR
                   </button>
                 </div>
@@ -732,7 +742,7 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-white/10 text-slate-400">
+                <tr className="border-b border-white/10 text-zinc-400">
                   <th className="py-2.5 px-3">No. Empleado / Folio</th>
                   <th className="py-2.5 px-3">Nombre Completo</th>
                   <th className="py-2.5 px-3">Punto Base</th>
@@ -744,13 +754,13 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
               <tbody>
                 {filtradosPaginados.map((e) => (
                   <tr key={e.id} className="border-b border-white/5 hover:bg-white/[0.02]">
-                    <td className="py-2.5 px-3 font-mono font-bold text-sky-300">
+                    <td className="py-2.5 px-3 font-mono font-bold text-[#E5C158]">
                       {e.numero_empleado}
-                      {e.folio_rh && <div className="text-[10px] text-slate-400">RH: {e.folio_rh}</div>}
+                      {e.folio_rh && <div className="text-[10px] text-zinc-400">RH: {e.folio_rh}</div>}
                     </td>
                     <td className="py-2.5 px-3 text-white font-semibold">{e.nombre_completo}</td>
-                    <td className="py-2.5 px-3 text-slate-300">{e.planta_nombre || 'OTROS'}</td>
-                    <td className="py-2.5 px-3 text-slate-300">
+                    <td className="py-2.5 px-3 text-zinc-300">{e.planta_nombre || 'OTROS'}</td>
+                    <td className="py-2.5 px-3 text-zinc-300">
                       {e.turno} · {e.puesto_nombre || 'Oficial'} {e.codigo_sufijo ? `(${e.codigo_sufijo})` : ''}
                     </td>
                     <td className="py-2.5 px-3">
@@ -777,7 +787,7 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
                           <button
                             type="button"
                             onClick={() => openEdit(e)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-white/15 text-slate-200 hover:bg-white/10 text-[11px] font-bold"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-white/15 text-zinc-200 hover:bg-white/10 text-[11px] font-bold"
                           >
                             <Edit2 className="w-3 h-3" /> Editar
                           </button>
@@ -794,7 +804,7 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
                         <button
                           type="button"
                           onClick={() => setQrEmp(e)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-sky-500/30 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20 text-[11px] font-bold"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#D4AF37]/30 bg-[#D4AF37]/10 text-[#E5C158] hover:bg-[#D4AF37]/20 text-[11px] font-bold"
                         >
                           <QrCode className="w-3 h-3" /> Credencial QR
                         </button>
@@ -805,7 +815,7 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
               </tbody>
             </table>
           </div>
-          <div className="mt-3 pt-3 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
+          <div className="mt-3 pt-3 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-zinc-400">
             <span>
               Mostrando <strong className="text-white">{inicioIdx + 1}–{Math.min(inicioIdx + POR_PAGINA, filtrados.length)}</strong> de <strong className="text-white">{filtrados.length}</strong> guardias
             </span>
@@ -815,7 +825,7 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
                   type="button"
                   disabled={paginaActual <= 1}
                   onClick={() => setPagina((p) => Math.max(1, p - 1))}
-                  className="px-2.5 py-1 rounded-lg border border-white/10 bg-slate-950 text-slate-300 hover:text-white disabled:opacity-40 cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg border border-white/10 bg-zinc-950 text-zinc-300 hover:text-white disabled:opacity-40 cursor-pointer"
                 >
                   ‹ Anterior
                 </button>
@@ -824,7 +834,7 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
                   type="button"
                   disabled={paginaActual >= totalPaginas}
                   onClick={() => setPagina((p) => Math.min(totalPaginas, p + 1))}
-                  className="px-2.5 py-1 rounded-lg border border-white/10 bg-slate-950 text-slate-300 hover:text-white disabled:opacity-40 cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg border border-white/10 bg-zinc-950 text-zinc-300 hover:text-white disabled:opacity-40 cursor-pointer"
                 >
                   Siguiente ›
                 </button>
@@ -838,34 +848,34 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
       {/* Create / Edit Modal */}
       {editId !== null && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <form onSubmit={(ev) => void guardarEmpleado(ev)} className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#0B1120] p-6 space-y-4">
+          <form onSubmit={(ev) => void guardarEmpleado(ev)} className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#181A1F] p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-extrabold text-white">{editId === 0 ? 'Alta de Guardia' : 'Editar Guardia'}</h3>
-              <button type="button" onClick={() => setEditId(null)} className="text-slate-400 hover:text-white"><X className="w-5 h-5" /></button>
+              <button type="button" onClick={() => setEditId(null)} className="text-zinc-400 hover:text-white"><X className="w-5 h-5" /></button>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-bold text-slate-400 mb-1">No. Empleado</label>
-                <input type="text" value={fNum} onChange={(e) => setFNum(e.target.value)} placeholder="Ej. 10452" className="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white" />
+                <label className="block text-[11px] font-bold text-zinc-400 mb-1">No. Empleado</label>
+                <input type="text" value={fNum} onChange={(e) => setFNum(e.target.value)} placeholder="Ej. 10452" className="w-full rounded-xl border border-white/10 bg-zinc-950 px-3 py-2 text-xs text-white" />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-slate-400 mb-1">Folio RH (Recién ingreso)</label>
-                <input type="text" value={fFolio} onChange={(e) => setFFolio(e.target.value)} placeholder="Opcional" className="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white" />
+                <label className="block text-[11px] font-bold text-zinc-400 mb-1">Folio RH (Recién ingreso)</label>
+                <input type="text" value={fFolio} onChange={(e) => setFFolio(e.target.value)} placeholder="Opcional" className="w-full rounded-xl border border-white/10 bg-zinc-950 px-3 py-2 text-xs text-white" />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-[11px] font-bold text-slate-400 mb-1">Nombre Completo *</label>
-                <input type="text" required value={fNombre} onChange={(e) => setFNombre(e.target.value)} className="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white" />
+                <label className="block text-[11px] font-bold text-zinc-400 mb-1">Nombre Completo *</label>
+                <input type="text" required value={fNombre} onChange={(e) => setFNombre(e.target.value)} className="w-full rounded-xl border border-white/10 bg-zinc-950 px-3 py-2 text-xs text-white" />
               </div>
               <div className="sm:col-span-2 space-y-1.5">
-                <label className="block text-[11px] font-bold text-slate-400">Punto Base</label>
+                <label className="block text-[11px] font-bold text-zinc-400">Punto Base</label>
                 <input
                   type="text"
                   value={modalPlantaQ}
                   onChange={(e) => setModalPlantaQ(e.target.value)}
                   placeholder="Buscar planta por código o nombre (ej. 84.7, Yazaki)..."
-                  className="w-full rounded-xl border border-white/10 bg-slate-900 px-3 py-1.5 text-xs text-white placeholder-slate-500"
+                  className="w-full rounded-xl border border-white/10 bg-zinc-900 px-3 py-1.5 text-xs text-white placeholder-slate-500"
                 />
-                <select value={fPlanta} onChange={(e) => setFPlanta(e.target.value)} className="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white">
+                <select value={fPlanta} onChange={(e) => setFPlanta(e.target.value)} className="w-full rounded-xl border border-white/10 bg-zinc-950 px-3 py-2 text-xs text-white">
                   {plantas.filter((p) => {
                     const q = modalPlantaQ.trim().toLowerCase()
                     if (!q) return true
@@ -878,24 +888,24 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-slate-400 mb-1">Turno</label>
-                <select value={fTurno} onChange={(e) => setFTurno(e.target.value as 'MATUTINO' | 'NOCTURNO' | 'MIXTO')} className="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white">
+                <label className="block text-[11px] font-bold text-zinc-400 mb-1">Turno</label>
+                <select value={fTurno} onChange={(e) => setFTurno(e.target.value as 'MATUTINO' | 'NOCTURNO' | 'MIXTO')} className="w-full rounded-xl border border-white/10 bg-zinc-950 px-3 py-2 text-xs text-white">
                   <option value="MATUTINO">MATUTINO</option>
                   <option value="NOCTURNO">NOCTURNO</option>
                   <option value="MIXTO">MIXTO</option>
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-slate-400 mb-1">Puesto</label>
-                <select value={fPuesto} onChange={(e) => setFPuesto(e.target.value)} className="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white">
+                <label className="block text-[11px] font-bold text-zinc-400 mb-1">Puesto</label>
+                <select value={fPuesto} onChange={(e) => setFPuesto(e.target.value)} className="w-full rounded-xl border border-white/10 bg-zinc-950 px-3 py-2 text-xs text-white">
                   {puestos.map((p) => (
                     <option key={p.id} value={p.id}>{p.nombre} {p.codigo_sufijo ? `(${p.codigo_sufijo})` : ''}</option>
                   ))}
                 </select>
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-[11px] font-bold text-slate-400 mb-1">Estatus</label>
-                <select value={fEstatus} onChange={(e) => setFEstatus(e.target.value as 'Activo' | 'Incapacidad' | 'Suspendido' | 'Baja')} className="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white">
+                <label className="block text-[11px] font-bold text-zinc-400 mb-1">Estatus</label>
+                <select value={fEstatus} onChange={(e) => setFEstatus(e.target.value as 'Activo' | 'Incapacidad' | 'Suspendido' | 'Baja')} className="w-full rounded-xl border border-white/10 bg-zinc-950 px-3 py-2 text-xs text-white">
                   <option value="Activo">Activo</option>
                   <option value="Incapacidad">Incapacidad</option>
                   <option value="Suspendido">Suspendido</option>
@@ -904,8 +914,8 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
               </div>
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setEditId(null)} className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">Cancelar</button>
-              <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold">
+              <button type="button" onClick={() => setEditId(null)} className="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-bold">Cancelar</button>
+              <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-[#D4AF37] text-[#111315] hover:bg-[#E5C158] text-white text-xs font-bold">
                 {saving ? 'Guardando...' : 'Guardar'}
               </button>
             </div>
@@ -916,7 +926,7 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
       {/* QR Credential Modal */}
       {qrEmp && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-2xl border border-white/15 bg-[#0A162B] overflow-hidden text-center shadow-2xl">
+          <div className="w-full max-w-sm rounded-2xl border border-white/15 bg-[#18181B] overflow-hidden text-center shadow-2xl">
             {esNuevoIngreso(qrEmp) && (
               <div className="bg-[#15803D] text-white font-black text-xs tracking-wider py-2.5 px-4 uppercase">
                 NUEVO INGRESO — PROVISIONAL
@@ -928,14 +938,14 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
                   <img src="/ceps-logo.png" alt="CEPS" className="w-7 h-7 object-contain" />
                   <span className="text-xs font-bold text-[#D4AF37] uppercase tracking-wider">Credencial QR</span>
                 </div>
-                <button type="button" onClick={() => setQrEmp(null)} className="text-slate-400 hover:text-white"><X className="w-5 h-5" /></button>
+                <button type="button" onClick={() => setQrEmp(null)} className="text-zinc-400 hover:text-white"><X className="w-5 h-5" /></button>
               </div>
               {qrDataUrl && <img src={qrDataUrl} alt={qrEmp.qr_token} className="w-52 h-52 mx-auto rounded-xl border border-white/15 bg-white p-2" />}
               <div>
                 <div className="text-base font-extrabold text-white">{qrEmp.nombre_completo}</div>
                 {esNuevoIngreso(qrEmp) ? (
                   <>
-                    <div className="text-xs text-slate-200 mt-1">
+                    <div className="text-xs text-zinc-200 mt-1">
                       Folio RH: <span className="font-mono font-bold text-emerald-300">{qrEmp.folio_rh || qrEmp.numero_empleado}</span> · {qrEmp.turno}
                     </div>
                     <div className="text-[11px] font-bold text-emerald-300 mt-1">
@@ -944,16 +954,16 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
                   </>
                 ) : (
                   <>
-                    <div className="text-xs text-slate-300 mt-0.5">No.: {qrEmp.numero_empleado} · {qrEmp.turno}</div>
-                    <div className="text-xs text-slate-400">{qrEmp.planta_nombre || 'OTROS'}</div>
+                    <div className="text-xs text-zinc-300 mt-0.5">No.: {qrEmp.numero_empleado} · {qrEmp.turno}</div>
+                    <div className="text-xs text-zinc-400">{qrEmp.planta_nombre || 'OTROS'}</div>
                   </>
                 )}
-                <div className="text-[11px] font-mono text-sky-400 mt-1">{qrEmp.qr_token}</div>
+                <div className="text-[11px] font-mono text-[#D4AF37] mt-1">{qrEmp.qr_token}</div>
               </div>
               <button
                 type="button"
                 onClick={imprimirCredencial}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-sky-500 hover:bg-sky-400 px-4 py-2.5 text-xs font-bold text-white cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#D4AF37] text-[#111315] hover:bg-[#E5C158] px-4 py-2.5 text-xs font-bold text-white cursor-pointer"
               >
                 <Printer className="w-4 h-4" /> Imprimir Credencial QR
               </button>
@@ -965,47 +975,47 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
       {/* Assign Definitive Employee Number Modal */}
       {asignarEmp && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <form onSubmit={(ev) => void guardarAsignacionDefinitiva(ev)} className="w-full max-w-md rounded-2xl border border-white/15 bg-[#0B1120] p-6 space-y-4">
+          <form onSubmit={(ev) => void guardarAsignacionDefinitiva(ev)} className="w-full max-w-md rounded-2xl border border-white/15 bg-[#181A1F] p-6 space-y-4">
             <div className="flex items-center justify-between">
               <div>
                 <div className="text-[11px] font-mono uppercase text-emerald-400">Conversión sin pérdida de historial</div>
                 <h3 className="text-base font-extrabold text-white">Asignar No. Empleado Definitivo</h3>
               </div>
-              <button type="button" onClick={() => setAsignarEmp(null)} className="text-slate-400 hover:text-white"><X className="w-5 h-5" /></button>
+              <button type="button" onClick={() => setAsignarEmp(null)} className="text-zinc-400 hover:text-white"><X className="w-5 h-5" /></button>
             </div>
-            <div className="rounded-xl bg-slate-900/80 border border-white/10 p-3 text-xs">
+            <div className="rounded-xl bg-zinc-900/80 border border-white/10 p-3 text-xs">
               <div className="font-bold text-white">{asignarEmp.nombre_completo}</div>
-              <div className="text-slate-400">Folio RH actual: {asignarEmp.folio_rh || asignarEmp.numero_empleado}</div>
+              <div className="text-zinc-400">Folio RH actual: {asignarEmp.folio_rh || asignarEmp.numero_empleado}</div>
             </div>
             {asigErr && (
               <div className="rounded-xl border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-xs font-bold text-rose-200">{asigErr}</div>
             )}
             <div className="space-y-3">
               <div>
-                <label className="block text-[11px] font-bold text-slate-300 mb-1">No. Empleado Definitivo *</label>
+                <label className="block text-[11px] font-bold text-zinc-300 mb-1">No. Empleado Definitivo *</label>
                 <input
                   type="text"
                   required
                   value={asigNum}
                   onChange={(e) => setAsigNum(e.target.value)}
                   placeholder="Ej. 10452"
-                  className="w-full rounded-xl border border-white/15 bg-slate-950 px-3 py-2 text-xs text-white font-mono"
+                  className="w-full rounded-xl border border-white/15 bg-zinc-950 px-3 py-2 text-xs text-white font-mono"
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="block text-[11px] font-bold text-slate-300">Punto Base Definitivo *</label>
+                <label className="block text-[11px] font-bold text-zinc-300">Punto Base Definitivo *</label>
                 <input
                   type="text"
                   value={asigPlantaQ}
                   onChange={(e) => setAsigPlantaQ(e.target.value)}
                   placeholder="Buscar planta por código o nombre (ej. 84.7, Yazaki)..."
-                  className="w-full rounded-xl border border-white/15 bg-slate-900 px-3 py-1.5 text-xs text-white placeholder-slate-500"
+                  className="w-full rounded-xl border border-white/15 bg-zinc-900 px-3 py-1.5 text-xs text-white placeholder-slate-500"
                 />
                 <select
                   required
                   value={asigPlanta}
                   onChange={(e) => setAsigPlanta(e.target.value)}
-                  className="w-full rounded-xl border border-white/15 bg-slate-950 px-3 py-2 text-xs text-white"
+                  className="w-full rounded-xl border border-white/15 bg-zinc-950 px-3 py-2 text-xs text-white"
                 >
                   {plantas.filter((p) => {
                     const q = asigPlantaQ.trim().toLowerCase()
@@ -1020,11 +1030,11 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-300 mb-1">Turno</label>
+                  <label className="block text-[11px] font-bold text-zinc-300 mb-1">Turno</label>
                   <select
                     value={asigTurno}
                     onChange={(e) => setAsigTurno(e.target.value as 'MATUTINO' | 'NOCTURNO' | 'MIXTO')}
-                    className="w-full rounded-xl border border-white/15 bg-slate-950 px-3 py-2 text-xs text-white"
+                    className="w-full rounded-xl border border-white/15 bg-zinc-950 px-3 py-2 text-xs text-white"
                   >
                     <option value="MATUTINO">MATUTINO</option>
                     <option value="NOCTURNO">NOCTURNO</option>
@@ -1032,11 +1042,11 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-300 mb-1">Puesto</label>
+                  <label className="block text-[11px] font-bold text-zinc-300 mb-1">Puesto</label>
                   <select
                     value={asigPuesto}
                     onChange={(e) => setAsigPuesto(e.target.value)}
-                    className="w-full rounded-xl border border-white/15 bg-slate-950 px-3 py-2 text-xs text-white"
+                    className="w-full rounded-xl border border-white/15 bg-zinc-950 px-3 py-2 text-xs text-white"
                   >
                     {puestos.map((ps) => (
                       <option key={ps.id} value={ps.id}>{ps.nombre}</option>
@@ -1046,7 +1056,7 @@ export function PersonalPanel({ plantas, puestos, onCatalogRefresh, readOnly = f
               </div>
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setAsignarEmp(null)} className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">Cancelar</button>
+              <button type="button" onClick={() => setAsignarEmp(null)} className="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-bold">Cancelar</button>
               <button type="submit" disabled={asigSaving} className="px-4 py-2 rounded-xl bg-[#15803D] hover:bg-[#16A34A] text-white text-xs font-bold cursor-pointer">
                 {asigSaving ? 'Guardando...' : 'Guardar Definitivo'}
               </button>
