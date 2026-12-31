@@ -59,6 +59,10 @@ interface AnexoB {
   firmado_at: string
   equipo_consigna: string
   codigo_verificacion: string
+  planta_nombre?: string
+  latitud?: string | null
+  longitud?: string | null
+  firma_base64?: string
 }
 
 interface EmpleadoR2 {
@@ -101,6 +105,7 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
   const [r1Pagina, setR1Pagina] = useState(1)
   const [anexoBSearch, setAnexoBSearch] = useState('')
   const [anexoBPagina, setAnexoBPagina] = useState(1)
+  const [generandoAcuses, setGenerandoAcuses] = useState(false)
   const STPS_POR_PAGINA = 25
   const [cargando, setCargando] = useState(false)
   const [error, setError] = useState('')
@@ -196,6 +201,110 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
       URL.revokeObjectURL(url)
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Error al descargar Excel')
+    }
+  }
+
+
+  const drawAcusePage = (
+    doc: any,
+    logo: string | null,
+    b: AnexoB,
+    helpers: {
+      drawCepsLetterhead: any
+      drawAlignedTable: any
+      drawSignatureBlock: any
+      formatJuarezTimestamp: any
+    }
+  ) => {
+    const addHeader = () =>
+      helpers.drawCepsLetterhead(doc, logo, {
+        title: 'ACUSE INDIVIDUAL DE MANIFIESTO LEGAL LFT',
+        subtitle: 'Inspección STPS · Uso de Equipo Móvil en Consigna (Cero Biometría)',
+        rightLines: [
+          `Folio RH: ${b.folio_rh}`,
+          `Firma: ${b.firmado_at}`,
+          `Emitido: ${helpers.formatJuarezTimestamp()}`,
+        ],
+      })
+
+    let y = addHeader()
+    y = helpers.drawAlignedTable(
+      doc,
+      y,
+      [
+        { header: 'Concepto', width: 58 },
+        { header: 'Detalle Oficial Registrado', width: 138 },
+      ],
+      [
+        ['Guardia / Trabajador', `${b.trabajador} (${b.folio_rh})`],
+        ['Planta Asignada', b.planta_nombre || 'Sin asignar'],
+        ['Fecha y Hora Oficial (Cd. Juárez)', b.firmado_at],
+        ['Equipo en Consigna (Serie/IMEI)', b.equipo_consigna || 'N/A'],
+        ['Coordenadas GPS', b.latitud && b.longitud ? `${b.latitud}, ${b.longitud}` : 'No capturadas'],
+        ['Código de Verificación SHA-256', b.codigo_verificacion],
+      ],
+      addHeader
+    )
+
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(8.5)
+    doc.setTextColor(10, 22, 43)
+    doc.text('DECLARACIÓN DE CUMPLIMIENTO LEGAL (LFT ARTS. 60 Y 62)', 10, y + 3)
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(8)
+    const declLines = doc.splitTextToSize(
+      'Uso exclusivo de lectura QR / código de barras en equipo móvil en consigna asignado al servicio, cumpliendo con los artículos 60 y 62 de la Ley Federal del Trabajo y política de cero biometría facial.',
+      195
+    )
+    doc.text(declLines, 10, y + 8.5)
+    y += 10 + declLines.length * 4
+
+    doc.setFillColor(248, 250, 252)
+    doc.setDrawColor(10, 22, 43)
+    doc.setLineWidth(0.35)
+    doc.roundedRect(10, y, 92, 38, 1.5, 1.5, 'FD')
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(7.5)
+    doc.text('FIRMA AUTÓGRAFA DIGITAL DEL TRABAJADOR', 14, y + 5.5)
+    if (b.firma_base64?.startsWith('data:image/')) {
+      doc.addImage(b.firma_base64, 'PNG', 14, y + 8, 82, 26)
+    }
+
+    y += 45
+    helpers.drawSignatureBlock(doc, y, addHeader)
+  }
+
+  const descargarAcuseIndividual = async (b: AnexoB) => {
+    setGenerandoAcuses(true)
+    try {
+      const { jsPDF } = await import('jspdf')
+      const helpers = await import('../lib/cepsPdf')
+      const logo = await helpers.loadCepsLogoDataUrl()
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' })
+      drawAcusePage(doc, logo, b, helpers)
+      helpers.addPageFooters(doc)
+      doc.save(`Acuse_LFT_${b.folio_rh}.pdf`)
+    } finally {
+      setGenerandoAcuses(false)
+    }
+  }
+
+  const descargarAcusesLote = async (items: AnexoB[]) => {
+    if (items.length === 0) return
+    setGenerandoAcuses(true)
+    try {
+      const { jsPDF } = await import('jspdf')
+      const helpers = await import('../lib/cepsPdf')
+      const logo = await helpers.loadCepsLogoDataUrl()
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' })
+      items.forEach((b, idx) => {
+        if (idx > 0) doc.addPage()
+        drawAcusePage(doc, logo, b, helpers)
+      })
+      helpers.addPageFooters(doc)
+      doc.save(`Acuses_LFT_Lote_Sem${r1Data?.periodo.semana || ''}_${r1Data?.periodo.anio || ''}.pdf`)
+    } finally {
+      setGenerandoAcuses(false)
     }
   }
 
@@ -779,24 +888,65 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
 
               return (
                 <>
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 mb-3">
                     <h3 className="text-sm font-bold text-white">
                       Anexo B — Relación de Manifiestos Legales LFT Firmados ({totalB})
                     </h3>
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
                       <input
                         type="text"
                         value={anexoBSearch}
                         onChange={(e) => { setAnexoBSearch(e.target.value); setAnexoBPagina(1) }}
                         placeholder="Buscar trabajador o Folio RH..."
-                        className="w-full sm:w-64 h-8 rounded-lg border border-white/15 bg-slate-950 px-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-400"
+                        className="w-full sm:w-60 h-8 rounded-lg border border-white/15 bg-slate-950 px-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-400"
                       />
+                      <button
+                        type="button"
+                        disabled={filtradosB.length === 0 || generandoAcuses}
+                        onClick={() => void descargarAcusesLote(filtradosB)}
+                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-orange-500/20 border border-orange-500/40 text-orange-300 hover:bg-orange-500/30 disabled:opacity-40 text-xs font-bold whitespace-nowrap cursor-pointer"
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        Descargar Acuses Filtrados (PDF)
+                      </button>
                       <span className="text-xs text-slate-400 whitespace-nowrap">
                         {totalB === 0 ? '0' : `${iniB + 1}–${Math.min(iniB + STPS_POR_PAGINA, totalB)}`} de {totalB}
                       </span>
                     </div>
                   </div>
-                  <div className="overflow-x-auto rounded-xl border border-white/10">
+                  {/* Mobile Cards (<768px) */}
+                  <div className="md:hidden space-y-2.5 mb-3">
+                    {pageRowsB.length === 0 ? (
+                      <div className="p-4 text-center text-xs text-slate-400 rounded-xl border border-white/10">
+                        Sin manifiestos legales firmados registrados en este corte.
+                      </div>
+                    ) : (
+                      pageRowsB.map((b) => (
+                        <div key={b.id} className="rounded-xl border border-white/10 bg-slate-950/60 p-3 space-y-1.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <div className="text-xs font-bold text-white">{b.trabajador}</div>
+                              <div className="text-[11px] font-mono text-sky-300">Folio: {b.folio_rh}</div>
+                            </div>
+                            <span className="text-[10px] font-mono text-slate-400">{b.firmado_at}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-300">Equipo: {b.equipo_consigna}</div>
+                          <div className="text-[10px] font-mono text-slate-400 truncate">Código: {b.codigo_verificacion}</div>
+                          <button
+                            type="button"
+                            disabled={generandoAcuses}
+                            onClick={() => void descargarAcuseIndividual(b)}
+                            className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-orange-500/15 border border-orange-500/30 text-orange-300 text-xs font-bold"
+                          >
+                            <FileText className="w-3.5 h-3.5" /> Acuse PDF
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  {/* Desktop & Tablet Table (>=768px) */}
+                  <div className="hidden md:block overflow-x-auto rounded-xl border border-white/10">
                     <table className="w-full text-xs border-collapse">
                       <thead>
                         <tr className="bg-[#0A162B] text-slate-200 text-left border-b border-[#D4AF37]/40">
@@ -805,12 +955,13 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
                           <th className="p-2.5">Fecha y Hora de Firma</th>
                           <th className="p-2.5">Equipo en Consigna</th>
                           <th className="p-2.5">Código Único de Verificación</th>
+                          <th className="p-2.5">Acuse</th>
                         </tr>
                       </thead>
                       <tbody>
                         {pageRowsB.length === 0 ? (
                           <tr>
-                            <td colSpan={5} className="p-3 text-center text-slate-400">
+                            <td colSpan={6} className="p-3 text-center text-slate-400">
                               Sin manifiestos legales firmados registrados en este corte.
                             </td>
                           </tr>
@@ -822,6 +973,16 @@ export default function ReportesStpsPanel({ zonas, plantas, perfil }: Props) {
                               <td className="p-2 font-mono text-slate-300">{b.firmado_at}</td>
                               <td className="p-2 text-slate-300">{b.equipo_consigna}</td>
                               <td className="p-2 font-mono text-[11px] text-slate-400">{b.codigo_verificacion}</td>
+                              <td className="p-2">
+                                <button
+                                  type="button"
+                                  disabled={generandoAcuses}
+                                  onClick={() => void descargarAcuseIndividual(b)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-orange-500/15 border border-orange-500/30 text-orange-300 hover:bg-orange-500/25 text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                                >
+                                  <FileText className="w-3.5 h-3.5" /> Acuse PDF
+                                </button>
+                              </td>
                             </tr>
                           ))
                         )}

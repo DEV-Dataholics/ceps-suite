@@ -354,6 +354,7 @@ final class ReportesStpsController
         }
         $anexoBStmt = $pdo->prepare("
             SELECT m.*, e.numero_empleado, e.folio_rh, e.nombre_completo AS trabajador,
+                   pz.nombre AS planta_nombre,
                    eq.serie_imei AS eq_serie_imei, eq.marca_modelo AS eq_marca_modelo
             FROM ceps_manifiestos_lft m
             JOIN ceps_empleados e ON e.id = m.empleado_id
