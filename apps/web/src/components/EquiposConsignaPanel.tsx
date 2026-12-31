@@ -19,6 +19,7 @@ interface EquipoRow {
   referencia_factura: string | null
   device_token: string
   estatus: 'Activo' | 'Mantenimiento' | 'Baja'
+  solo_qr?: number
 }
 
 interface ManifiestoRow {
@@ -52,6 +53,7 @@ export function EquiposConsignaPanel({ plantas, readOnly = false }: { plantas: P
   const [plantaId, setPlantaId] = useState<string>(plantas[0] ? String(plantas[0].id) : '')
   const [factura, setFactura] = useState('')
   const [estatus] = useState<'Activo' | 'Mantenimiento' | 'Baja'>('Activo')
+  const [soloQr, setSoloQr] = useState(false)
 
   const [equipoPlantaFiltro, setEquipoPlantaFiltro] = useState<string>('TODAS')
   const [equipoPlantaSearch, setEquipoPlantaSearch] = useState('')
@@ -166,6 +168,7 @@ export function EquiposConsignaPanel({ plantas, readOnly = false }: { plantas: P
           planta_id: plantaId ? Number(plantaId) : null,
           referencia_factura: factura.trim(),
           estatus,
+          solo_qr: soloQr ? 1 : 0,
         }),
       })
       const d = await r.json()
@@ -175,6 +178,7 @@ export function EquiposConsignaPanel({ plantas, readOnly = false }: { plantas: P
       setMarca('')
       setLinea('')
       setFactura('')
+      setSoloQr(false)
       await cargar()
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Error registrando equipo')
@@ -186,6 +190,15 @@ export function EquiposConsignaPanel({ plantas, readOnly = false }: { plantas: P
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ estatus: nuevo }),
+    })
+    await cargar()
+  }
+
+  const actualizarSoloQr = async (id: number, val: boolean) => {
+    await apiFetch(`/api/v1/equipos-consigna/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ solo_qr: val ? 1 : 0 }),
     })
     await cargar()
   }
@@ -331,6 +344,15 @@ export function EquiposConsignaPanel({ plantas, readOnly = false }: { plantas: P
           <button type="submit" className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 px-3 py-2 text-xs font-bold text-white">
             <Plus className="w-4 h-4" /> Registrar Equipo
           </button>
+          <label className="sm:col-span-2 lg:col-span-7 flex items-center gap-2 text-xs text-slate-300 cursor-pointer pt-1">
+            <input
+              type="checkbox"
+              checked={soloQr}
+              onChange={(e) => setSoloQr(e.target.checked)}
+              className="rounded border-white/20"
+            />
+            <span>Solo escaneo de gafete QR (oculta búsqueda manual y apoyo en Modo Caseta)</span>
+          </label>
         </form>
         )}
 
@@ -361,6 +383,17 @@ export function EquiposConsignaPanel({ plantas, readOnly = false }: { plantas: P
                 </div>
                 <div className="text-xs text-slate-300">Planta: <span className="text-white font-semibold">{eq.planta_nombre || '—'}</span></div>
                 <div className="text-[11px] text-slate-400">Línea / Factura: {eq.numero_linea || '—'} · {eq.referencia_factura || '—'}</div>
+                {!readOnly && (
+                  <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Number(eq.solo_qr) === 1}
+                      onChange={(e) => void actualizarSoloQr(eq.id, e.target.checked)}
+                      className="rounded border-white/20"
+                    />
+                    <span>Solo escaneo de gafete QR</span>
+                  </label>
+                )}
                 {!readOnly && (
                   <div className="pt-1">
                     <div className="text-[10px] uppercase tracking-wider text-slate-400 mb-1">Dispositivo de Caseta</div>
@@ -394,6 +427,7 @@ export function EquiposConsignaPanel({ plantas, readOnly = false }: { plantas: P
                 <th className="py-2 px-3">Planta</th>
                 <th className="py-2 px-3">Línea / Factura</th>
                 <th className="py-2 px-3">Estatus</th>
+                <th className="py-2 px-3">Solo QR</th>
                 {!readOnly && <th className="py-2 px-3">Dispositivo de Caseta</th>}
               </tr>
             </thead>
@@ -419,6 +453,21 @@ export function EquiposConsignaPanel({ plantas, readOnly = false }: { plantas: P
                           <option value="Mantenimiento">Mantenimiento</option>
                           <option value="Baja">Baja</option>
                         </select>
+                      )}
+                    </td>
+                    <td className="py-2 px-3">
+                      {readOnly ? (
+                        <span className="text-slate-300 font-semibold">{Number(eq.solo_qr) === 1 ? 'Solo QR' : 'Completo'}</span>
+                      ) : (
+                        <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-200 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Number(eq.solo_qr) === 1}
+                            onChange={(e) => void actualizarSoloQr(eq.id, e.target.checked)}
+                            className="rounded border-white/20"
+                          />
+                          <span>Solo escaneo de gafete QR</span>
+                        </label>
                       )}
                     </td>
                     {!readOnly && (

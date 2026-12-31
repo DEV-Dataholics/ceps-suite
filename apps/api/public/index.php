@@ -146,6 +146,10 @@ try {
         echo json_encode(\CepsSuite\Controllers\ChecadasController::togglePlantaSelfie($actor, (int) $m[1]), JSON_UNESCAPED_UNICODE);
         exit;
     }
+    if ($method === 'GET' && $route === '/equipos-consigna/dispositivo') {
+        echo json_encode(\CepsSuite\Controllers\ConsignaController::verificarDispositivo($actor), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
     if ($method === 'GET' && $route === '/equipos-consigna') {
         echo json_encode(\CepsSuite\Controllers\ConsignaController::indexEquipos($actor), JSON_UNESCAPED_UNICODE);
         exit;

@@ -72,7 +72,7 @@ function suggestTurno(hour: number): 'MATUTINO' | 'NOCTURNO' {
   return hour >= 4 && hour <= 14 ? 'MATUTINO' : 'NOCTURNO'
 }
 
-export function ChecadorCasetaWizard({ plantas, empleados, registros, onRegistered }: Props) {
+export function ChecadorCasetaWizard({ user, plantas, empleados, registros, onRegistered }: Props) {
   const [step, setStep] = useState<'IDENTIFY' | 'ACTION' | 'RECEIPT'>('IDENTIFY')
   const [subMode, setSubMode] = useState<'MENU' | 'QR' | 'BUSCAR' | 'APOYO'>('MENU')
   const [juarez, setJuarez] = useState(getJuarezNow)
@@ -81,6 +81,8 @@ export function ChecadorCasetaWizard({ plantas, empleados, registros, onRegister
   const [showTurnoEdit, setShowTurnoEdit] = useState(false)
 
   const [consignaPlantaId, setConsignaPlantaId] = useState<number | null>(null)
+  const [consignaChecking, setConsignaChecking] = useState<boolean>(() => Boolean(localStorage.getItem('ceps_device_token')))
+  const [soloQrModo, setSoloQrModo] = useState<boolean>(false)
   const [plantaId, setPlantaId] = useState<string>('')
   const [plantaFiltro, setPlantaFiltro] = useState('')
   const [busqueda, setBusqueda] = useState('')
@@ -125,21 +127,31 @@ export function ChecadorCasetaWizard({ plantas, empleados, registros, onRegister
     return () => window.clearInterval(id)
   }, [turnoManual])
 
-  // Check Equipos en Consigna binding for this browser
+  // Check Equipos en Consigna binding for this browser (works for all authenticated roles)
   useEffect(() => {
     const devTok = localStorage.getItem('ceps_device_token')
-    if (!devTok) return
-    apiFetch('/api/v1/equipos-consigna')
+    if (!devTok) {
+      setConsignaChecking(false)
+      return
+    }
+    setConsignaChecking(true)
+    apiFetch(`/api/v1/equipos-consigna/dispositivo?token=${encodeURIComponent(devTok)}`)
       .then((r) => r.json())
       .then((d) => {
-        const list = Array.isArray(d?.data) ? d.data : []
-        const match = list.find((eq: any) => eq.device_token === devTok && Number(eq.activo) === 1 && eq.planta_id)
-        if (match) {
-          setConsignaPlantaId(Number(match.planta_id))
-          setPlantaId(String(match.planta_id))
+        if (d?.status === 'ok' && d?.autorizado && d?.equipo?.planta_id) {
+          setConsignaPlantaId(Number(d.equipo.planta_id))
+          setPlantaId(String(d.equipo.planta_id))
+          setSoloQrModo(Number(d.equipo.solo_qr) === 1)
+        } else {
+          setConsignaPlantaId(null)
+          setSoloQrModo(false)
         }
       })
-      .catch(() => {})
+      .catch(() => {
+        setConsignaPlantaId(null)
+        setSoloQrModo(false)
+      })
+      .finally(() => setConsignaChecking(false))
   }, [])
 
   useEffect(() => {
@@ -462,6 +474,28 @@ export function ChecadorCasetaWizard({ plantas, empleados, registros, onRegister
     reader.readAsDataURL(file)
   }
 
+  const esCasetaGuardia = user?.perfil === 'Caseta / Guardia'
+  if (esCasetaGuardia && consignaChecking) {
+    return (
+      <div className="min-h-[50dvh] flex items-center justify-center text-sm text-slate-300">
+        Verificando autorización del dispositivo de caseta...
+      </div>
+    )
+  }
+  if (esCasetaGuardia && !consignaPlantaId) {
+    return (
+      <div className="min-h-[55dvh] flex items-center justify-center px-4">
+        <div className="max-w-lg w-full rounded-2xl border border-rose-500/40 bg-rose-950/30 p-6 sm:p-8 text-center space-y-3 shadow-2xl">
+          <AlertTriangle className="w-10 h-10 text-rose-400 mx-auto" />
+          <h2 className="text-xl font-extrabold text-white">Dispositivo no autorizado para caseta</h2>
+          <p className="text-sm text-rose-100/90 leading-relaxed">
+            Este equipo no está vinculado como dispositivo oficial activo. Solicite a Administración o Sistemas vincular este equipo desde Equipos en Consigna para poder registrar asistencias.
+          </p>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="min-h-[calc(100dvh-110px)] flex flex-col justify-between pb-[env(safe-area-inset-bottom)]">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 items-stretch">
@@ -593,22 +627,26 @@ export function ChecadorCasetaWizard({ plantas, empleados, registros, onRegister
                     <QrCode className="w-7 h-7" />
                     <span>Escanear mi gafete (QR)</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => { setErr(''); setBusqueda(''); setSubMode('BUSCAR') }}
-                    className="w-full py-5 px-5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-white font-extrabold text-lg sm:text-xl flex items-center justify-center gap-3 cursor-pointer"
-                  >
-                    <Search className="w-7 h-7 text-sky-400" />
-                    <span>Buscar mi nombre</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { setErr(''); setBusqueda(''); setSubMode('APOYO') }}
-                    className="w-full py-4 px-5 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-white/10 text-slate-200 font-bold text-base sm:text-lg flex items-center justify-center gap-3 cursor-pointer"
-                  >
-                    <Users className="w-6 h-6 text-amber-400" />
-                    <span>Soy apoyo / Otro punto</span>
-                  </button>
+                  {!soloQrModo && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => { setErr(''); setBusqueda(''); setSubMode('BUSCAR') }}
+                        className="w-full py-5 px-5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-white font-extrabold text-lg sm:text-xl flex items-center justify-center gap-3 cursor-pointer"
+                      >
+                        <Search className="w-7 h-7 text-sky-400" />
+                        <span>Buscar mi nombre</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setErr(''); setBusqueda(''); setSubMode('APOYO') }}
+                        className="w-full py-4 px-5 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-white/10 text-slate-200 font-bold text-base sm:text-lg flex items-center justify-center gap-3 cursor-pointer"
+                      >
+                        <Users className="w-6 h-6 text-amber-400" />
+                        <span>Soy apoyo / Otro punto</span>
+                      </button>
+                    </>
+                  )}
                 </div>
               )}
 

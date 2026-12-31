@@ -34,6 +34,13 @@ class ConsignaController
                 CONSTRAINT fk_consigna_planta FOREIGN KEY (planta_id) REFERENCES ceps_plantas(id) ON DELETE SET NULL
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         ");
+        try {
+            $colSolo = $pdo->query("SHOW COLUMNS FROM ceps_equipos_consigna LIKE 'solo_qr'")->fetch();
+            if (!$colSolo) {
+                $pdo->exec("ALTER TABLE ceps_equipos_consigna ADD COLUMN solo_qr TINYINT(1) NOT NULL DEFAULT 0 AFTER estatus");
+            }
+        } catch (\Throwable $e) {
+        }
         $pdo->exec("
             CREATE TABLE IF NOT EXISTS ceps_manifiestos_lft (
                 id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -63,6 +70,32 @@ class ConsignaController
         }
     }
 
+
+    public static function verificarDispositivo(array $actor): array
+    {
+        self::ensureSchema();
+        $token = trim((string) ($_GET['token'] ?? ''));
+        if ($token === '') {
+            return ['status' => 'ok', 'autorizado' => false, 'equipo' => null];
+        }
+        $pdo = Database::conn();
+        $st = $pdo->prepare("
+            SELECT eq.id, eq.serie_imei, eq.marca_modelo, eq.planta_id, eq.estatus, COALESCE(eq.solo_qr, 0) AS solo_qr,
+                   p.nombre AS planta_nombre, p.codigo_planta
+            FROM ceps_equipos_consigna eq
+            LEFT JOIN ceps_plantas p ON p.id = eq.planta_id
+            WHERE eq.device_token = ?
+            LIMIT 1
+        ");
+        $st->execute([$token]);
+        $eq = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$eq) {
+            return ['status' => 'ok', 'autorizado' => false, 'equipo' => null];
+        }
+        $autorizado = ($eq['estatus'] === 'Activo' && !empty($eq['planta_id']));
+        return ['status' => 'ok', 'autorizado' => $autorizado, 'equipo' => $eq];
+    }
+
     public static function indexEquipos(array $actor): array
     {
         self::requireConsignaAccess($actor);
@@ -88,6 +121,7 @@ class ConsignaController
         $plantaId = !empty($raw['planta_id']) ? (int) $raw['planta_id'] : null;
         $factura = trim((string) ($raw['referencia_factura'] ?? '')) ?: null;
         $estatus = in_array($raw['estatus'] ?? 'Activo', ['Activo', 'Mantenimiento', 'Baja'], true) ? $raw['estatus'] : 'Activo';
+        $soloQr = !empty($raw['solo_qr']) ? 1 : 0;
 
         if ($serie === '' || $marca === '') {
             http_response_code(422);
@@ -103,8 +137,8 @@ class ConsignaController
         }
 
         $token = 'CEPS-DEV-' . strtoupper(bin2hex(random_bytes(8)));
-        $stmt = $pdo->prepare("INSERT INTO ceps_equipos_consigna (serie_imei, marca_modelo, numero_linea, planta_id, referencia_factura, device_token, estatus) VALUES (?, ?, ?, ?, ?, ?, ?)");
-        $stmt->execute([$serie, $marca, $linea, $plantaId, $factura, $token, $estatus]);
+        $stmt = $pdo->prepare("INSERT INTO ceps_equipos_consigna (serie_imei, marca_modelo, numero_linea, planta_id, referencia_factura, device_token, estatus, solo_qr) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+        $stmt->execute([$serie, $marca, $linea, $plantaId, $factura, $token, $estatus, $soloQr]);
 
         return ['status' => 'ok', 'id' => (int) $pdo->lastInsertId(), 'device_token' => $token];
     }
@@ -129,9 +163,10 @@ class ConsignaController
         $plantaId = array_key_exists('planta_id', $raw) ? (!empty($raw['planta_id']) ? (int) $raw['planta_id'] : null) : $cur['planta_id'];
         $factura = array_key_exists('referencia_factura', $raw) ? (trim((string) $raw['referencia_factura']) ?: null) : $cur['referencia_factura'];
         $estatus = isset($raw['estatus']) && in_array($raw['estatus'], ['Activo', 'Mantenimiento', 'Baja'], true) ? $raw['estatus'] : $cur['estatus'];
+        $soloQr = array_key_exists('solo_qr', $raw) ? (!empty($raw['solo_qr']) ? 1 : 0) : (int) ($cur['solo_qr'] ?? 0);
 
-        $pdo->prepare("UPDATE ceps_equipos_consigna SET serie_imei = ?, marca_modelo = ?, numero_linea = ?, planta_id = ?, referencia_factura = ?, estatus = ? WHERE id = ?")
-            ->execute([$serie, $marca, $linea, $plantaId, $factura, $estatus, $id]);
+        $pdo->prepare("UPDATE ceps_equipos_consigna SET serie_imei = ?, marca_modelo = ?, numero_linea = ?, planta_id = ?, referencia_factura = ?, estatus = ?, solo_qr = ? WHERE id = ?")
+            ->execute([$serie, $marca, $linea, $plantaId, $factura, $estatus, $soloQr, $id]);
 
         return ['status' => 'ok'];
     }
