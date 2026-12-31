@@ -440,6 +440,7 @@ class ChecadasController
                         $salida = $hhmm;
                         $tSal = $ts;
                         break;
+                    case 'COMIDA':
                     case 'COMIDA_30':
                         if ($salComida === '') {
                             $salComida = $hhmm;

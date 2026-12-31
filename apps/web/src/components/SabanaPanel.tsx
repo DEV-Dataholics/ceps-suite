@@ -81,6 +81,7 @@ export function SabanaPanel({ zonas, plantas, puestos = [], perfil, initialFiltr
   const [semana, setSemana] = useState<number>(() => getJuarezIsoWeekAndYear().semana)
   const [zona, setZona] = useState('TODAS')
   const [plantaId, setPlantaId] = useState('0')
+  const [modoFiltro, setModoFiltro] = useState<'BASE' | 'CUBIERTA'>('BASE')
   const [busqueda, setBusqueda] = useState('')
   const [soloVacios, setSoloVacios] = useState(false)
   const [pagina, setPagina] = useState(1)
@@ -122,6 +123,7 @@ export function SabanaPanel({ zonas, plantas, puestos = [], perfil, initialFiltr
         semana: String(semana),
         zona,
         planta_id: plantaId,
+        modo_filtro: plantaId !== '0' ? modoFiltro : 'BASE',
       })
       const r = await apiFetch(`/api/v1/sabana?${qs.toString()}`)
       const d = (await r.json()) as SabanaResp
@@ -131,7 +133,7 @@ export function SabanaPanel({ zonas, plantas, puestos = [], perfil, initialFiltr
     } finally {
       setCargando(false)
     }
-  }, [anio, semana, zona, plantaId])
+  }, [anio, semana, zona, plantaId, modoFiltro])
 
   useEffect(() => {
     void cargar()
@@ -323,7 +325,7 @@ export function SabanaPanel({ zonas, plantas, puestos = [], perfil, initialFiltr
 
   const descargarExcelSabana = async () => {
     try {
-      const qs = new URLSearchParams({ anio: String(anio), semana: String(semana), zona, planta_id: plantaId })
+      const qs = new URLSearchParams({ anio: String(anio), semana: String(semana), zona, planta_id: plantaId, modo_filtro: plantaId !== '0' ? modoFiltro : 'BASE' })
       const r = await apiFetch(`/api/v1/checadas/export-excel?${qs.toString()}`)
       if (!r.ok) throw new Error('Error generando Excel')
       const blob = await r.blob()
@@ -432,7 +434,7 @@ export function SabanaPanel({ zonas, plantas, puestos = [], perfil, initialFiltr
 
           <select
             value={plantaId}
-            onChange={(e) => { setPlantaId(e.target.value); setPagina(1) }}
+            onChange={(e) => { const v = e.target.value; setPlantaId(v); if (v === '0') setModoFiltro('BASE'); setPagina(1) }}
             className="h-9 px-2.5 rounded-xl bg-zinc-950/70 border border-white/10 text-xs font-semibold text-white lg:w-44 shrink-0"
           >
             <option value="0">Todas las Plantas</option>
@@ -440,6 +442,16 @@ export function SabanaPanel({ zonas, plantas, puestos = [], perfil, initialFiltr
               <option key={p.id} value={p.id}>{p.codigo_planta} — {p.nombre}</option>
             ))}
           </select>
+          {plantaId !== '0' && (
+            <select
+              value={modoFiltro}
+              onChange={(e) => { setModoFiltro(e.target.value as 'BASE' | 'CUBIERTA'); setPagina(1) }}
+              className="h-9 px-2.5 rounded-xl bg-zinc-950/70 border border-[#D4AF37]/40 text-xs font-bold text-[#E5C158] lg:w-56 shrink-0"
+            >
+              <option value="BASE" className="bg-zinc-900 text-white">Por Punto Base (Nómina)</option>
+              <option value="CUBIERTA" className="bg-zinc-900 text-white">Por Planta Cubierta (Cliente)</option>
+            </select>
+          )}
 
           <div className="relative flex-1 min-w-0">
             <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-2.5" />

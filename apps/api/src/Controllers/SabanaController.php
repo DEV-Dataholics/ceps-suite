@@ -48,6 +48,7 @@ class SabanaController
         $semana = (int) ($_GET['semana'] ?? date('W'));
         $zona = trim((string) ($_GET['zona'] ?? ''));
         $plantaId = (int) ($_GET['planta_id'] ?? 0);
+        $modoFiltro = strtoupper(trim((string) ($_GET['modo_filtro'] ?? 'BASE')));
 
         [$lunes, $domingo, $dias] = self::weekBounds($anio, $semana);
 
@@ -64,9 +65,14 @@ class SabanaController
             $sqlEmp .= ' AND z.nombre = ?';
             $params[] = $zona;
         }
-        if ($plantaId > 0) {
+        if ($plantaId > 0 && $modoFiltro !== 'CUBIERTA') {
             $sqlEmp .= ' AND e.planta_base_id = ?';
             $params[] = $plantaId;
+        } elseif ($plantaId > 0 && $modoFiltro === 'CUBIERTA') {
+            $sqlEmp .= ' AND EXISTS (SELECT 1 FROM ceps_checadas cc WHERE cc.empleado_id = e.id AND cc.planta_cubierta_id = ? AND cc.fecha_operativa BETWEEN ? AND ?)';
+            $params[] = $plantaId;
+            $params[] = $lunes;
+            $params[] = $domingo;
         }
         $sqlEmp .= ' ORDER BY e.nombre_completo ASC';
         $stEmp = $pdo->prepare($sqlEmp);
@@ -74,7 +80,7 @@ class SabanaController
         $empleados = $stEmp->fetchAll();
 
         $stChec = $pdo->prepare("
-            SELECT empleado_id, fecha_operativa, codigo_desglose, incidencia_codigo, turno, horas_laboradas_min, tipo_evento, hora_registro
+            SELECT empleado_id, planta_cubierta_id, fecha_operativa, codigo_desglose, incidencia_codigo, turno, horas_laboradas_min, tipo_evento, hora_registro
             FROM ceps_checadas
             WHERE empleado_id IS NOT NULL AND fecha_operativa BETWEEN ? AND ?
             ORDER BY hora_registro ASC
@@ -116,6 +122,9 @@ class SabanaController
 
             foreach ($dias as $fecha) {
                 $listaC = $checMap[$eid][$fecha] ?? [];
+                if ($plantaId > 0 && $modoFiltro === 'CUBIERTA') {
+                    $listaC = array_values(array_filter($listaC, static fn ($c) => (int) ($c['planta_cubierta_id'] ?? 0) === $plantaId));
+                }
                 if (! empty($listaC)) {
                     $primera = $listaC[0];
                     $turnoPred = (string) ($primera['turno'] ?: $turnoPred);
@@ -152,6 +161,15 @@ class SabanaController
                         'detalle'                => "{$inc} · {$turnoPred}",
                         'ajuste_puesto'          => $ajusteDia,
                         'puesto_cubierto_sufijo' => $sufijoDia,
+                    ];
+                } elseif ($plantaId > 0 && $modoFiltro === 'CUBIERTA') {
+                    $celdas[$fecha] = [
+                        'tipo'               => 'EXCEPCION',
+                        'valor'              => '—',
+                        'observaciones'      => 'Sin cobertura en la planta filtrada',
+                        'descuento_nomina'   => false,
+                        'aplica_facturacion' => false,
+                        'registrado_por'     => 'Filtro Cliente',
                     ];
                 } elseif (isset($excMap[$eid][$fecha])) {
                     $ex = $excMap[$eid][$fecha];
